@@ -1,0 +1,136 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Templates as T
+import Seaglass
+
+/// Asks the person before something doubtful happens.
+Rectangle {
+    id: notice
+
+    required property TerminalView view
+    readonly property bool isQuestion: view.ask !== TerminalView.Ask.Nothing && view.ask !== TerminalView.Ask.HiddenInCopy
+
+    function close(answer) {
+        view.answer(answer);
+        view.forceActiveFocus();
+    }
+
+    objectName: "notice"
+    visible: view.ask !== TerminalView.Ask.Nothing
+    // What happened already needs no answer, so typing goes on.
+    onIsQuestionChanged: if (isQuestion)
+        cancel.forceActiveFocus()
+    Keys.onEscapePressed: close(TerminalView.Answer.No)
+    Keys.onUpPressed: shown.scroll(-1)
+    Keys.onDownPressed: shown.scroll(1)
+
+    width: Math.min(parent.width - 48, 640)
+    implicitHeight: content.implicitHeight + 32
+    radius: Look.page
+    color: Look.notice
+    border.color: Look.edge
+
+    ColumnLayout {
+        id: content
+
+        anchors.fill: parent
+        anchors.margins: 16
+        spacing: 12
+
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            color: Look.text
+            font.weight: Font.DemiBold
+            text: {
+                switch (notice.view.ask) {
+                case TerminalView.Ask.SeveralLines:
+                    return qsTr("This text has several lines, and the shell would run each one at once.");
+                case TerminalView.Ask.HiddenInPaste:
+                    return qsTr("This text has hidden signs that change the order of its letters. They are written out here.");
+                case TerminalView.Ask.HiddenInCopy:
+                    return qsTr("The copied text has hidden signs that change the order of its letters.");
+                case TerminalView.Ask.OtherAddress:
+                    return qsTr("This link leads to another address than the one it shows.");
+                default:
+                    return "";
+                }
+            }
+        }
+        ListView {
+            id: shown
+
+            readonly property bool overflows: contentHeight > height + 1
+            // The line at the lower edge.
+            readonly property Item lastShown: itemAt(0, contentY + height - 1)
+
+            function scroll(lines) {
+                const lowest = originY + Math.max(0, contentHeight - height);
+                contentY = Math.max(originY, Math.min(contentY + lines * metrics.lineSpacing, lowest));
+            }
+
+            objectName: "shown"
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(Math.max(contentHeight, metrics.lineSpacing), 8 * metrics.lineSpacing)
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            model: notice.view.askText.split("\n")
+            delegate: Text {
+                required property string modelData
+
+                width: ListView.view.width - 16
+                // It comes from elsewhere, so nothing in it may act.
+                textFormat: Text.PlainText
+                wrapMode: Text.WrapAnywhere
+                horizontalAlignment: Text.AlignLeft
+                color: Look.dim
+                font: metrics.font
+                text: modelData
+            }
+            T.ScrollBar.vertical: T.ScrollBar {
+                objectName: "more"
+                visible: shown.overflows
+                implicitWidth: 6
+                minimumSize: 0.1
+                contentItem: Rectangle {
+                    implicitWidth: 6
+                    radius: 3
+                    color: Look.dim
+                }
+            }
+
+            FontMetrics {
+                id: metrics
+
+                font.family: "IBM Plex Mono"
+            }
+        }
+        RowLayout {
+            Layout.alignment: Qt.AlignRight
+            spacing: 8
+
+            Choice {
+                id: cancel
+
+                objectName: "cancel"
+                text: notice.isQuestion ? qsTr("Cancel") : qsTr("Keep it")
+                onClicked: notice.close(TerminalView.Answer.No)
+            }
+            Choice {
+                objectName: "yes"
+                visible: notice.isQuestion
+                text: notice.view.ask === TerminalView.Ask.OtherAddress ? qsTr("Open") : qsTr("Paste")
+                onClicked: notice.close(TerminalView.Answer.Yes)
+            }
+            Choice {
+                objectName: "safe"
+                visible: notice.view.ask === TerminalView.Ask.HiddenInPaste || notice.view.ask === TerminalView.Ask.HiddenInCopy
+                strong: true
+                text: notice.isQuestion ? qsTr("Paste safe copy") : qsTr("Use a safe copy")
+                onClicked: notice.close(TerminalView.Answer.Safe)
+            }
+        }
+    }
+}

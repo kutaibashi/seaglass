@@ -1,0 +1,3 @@
+# The compiler that builds the Ghostty engine; tools/get-zig.sh puts it there.
+[env]
+ZIG = { value = "tools/zig/zig", relative = true }

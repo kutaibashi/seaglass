@@ -1,0 +1,32 @@
+name: Something doesn't work
+description: Anything but Arabic text, which has a form of its own
+labels: [bug]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do, and what happened?
+      description: One step after the other, so that it can be repeated. A picture helps.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `seaglass --version`
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: Ubuntu 26.04, KDE Plasma 6.4, Wayland, NVIDIA
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: Please look through your text and pictures for keys, names and paths that others should not see.

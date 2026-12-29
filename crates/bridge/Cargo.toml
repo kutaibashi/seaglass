@@ -1,0 +1,47 @@
+[package]
+name = "bridge"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+arabic.workspace = true
+assistants.workspace = true
+changes.workspace = true
+claude.workspace = true
+cxx.workspace = true
+find.workspace = true
+grid.workspace = true
+projects.workspace = true
+pulldown-cmark.workspace = true
+settings.workspace = true
+term.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[build-dependencies]
+cxx-build.workspace = true
+
+# The same rules as everywhere, except that the code `cxx` generates for the
+# joint with C++ is allowed to be `unsafe`. See the `ffi` module.
+[lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+await_holding_lock = "warn"
+await_holding_refcell_ref = "warn"
+let_underscore_must_use = "warn"
+let_underscore_future = "warn"
+dbg_macro = "warn"
+allow_attributes_without_reason = "warn"

@@ -1,0 +1,295 @@
+//! Watches how full conversations are and how much of the limits is used. A
+//! thread of its own reads and asks, because both take their time.
+
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant, SystemTime};
+
+use claude::{Asker, Held, Limit, Room, file_of, first_message, held, limits};
+
+use crate::post::lock;
+
+/// How often conversations are looked at.
+const OFTEN: Duration = Duration::from_secs(2);
+/// How often the limits are asked for while Claude Code runs.
+const LIMITS: Duration = Duration::from_secs(5 * 60);
+/// An older answer says nothing any more.
+const STALE: Duration = Duration::from_secs(30 * 60);
+/// When to ask again for the room of a model after no answer came.
+const LATER: Duration = Duration::from_secs(60 * 60);
+
+/// A conversation that runs: its account and its name.
+pub(crate) type Talk = (PathBuf, String);
+
+/// What is known now.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Known {
+    /// How full conversations are, in percent.
+    pub(crate) full: HashMap<Talk, u8>,
+    /// What the person wrote first in each.
+    pub(crate) first: HashMap<Talk, String>,
+    /// The limits of accounts.
+    pub(crate) limits: BTreeMap<PathBuf, Vec<Limit>>,
+}
+
+#[derive(Default)]
+struct Wishes {
+    /// The conversations that run now.
+    talks: Vec<Talk>,
+    /// Claude Code may be asked about itself.
+    asks: bool,
+    /// The person wants to know the limits now.
+    fresh: bool,
+    changed: bool,
+    over: bool,
+}
+
+struct Shared {
+    wishes: Mutex<Wishes>,
+    called: Condvar,
+    known: Mutex<Known>,
+}
+
+pub(crate) struct Watcher {
+    shared: Arc<Shared>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Watcher {
+    /// Begins with nothing to watch. The room of each model is kept in a file.
+    pub(crate) fn start(asker: Option<Asker>, file: PathBuf) -> std::io::Result<Self> {
+        let shared = Arc::new(Shared {
+            wishes: Mutex::default(),
+            called: Condvar::new(),
+            known: Mutex::default(),
+        });
+        let thread = std::thread::Builder::new().name("watcher".into()).spawn({
+            let shared = Arc::clone(&shared);
+            move || work(&shared, asker, file)
+        })?;
+        Ok(Self {
+            shared,
+            thread: Some(thread),
+        })
+    }
+
+    /// Says which conversations run now. Others are forgotten. With `asks`,
+    /// Claude Code is asked how much they hold and how much is used.
+    pub(crate) fn watch(&self, talks: Vec<Talk>, asks: bool) {
+        let mut wishes = lock(&self.shared.wishes);
+        if wishes.talks != talks || wishes.asks != asks {
+            wishes.talks = talks;
+            wishes.asks = asks;
+            wishes.changed = true;
+            self.shared.called.notify_one();
+        }
+    }
+
+    /// Asks for the limits again.
+    pub(crate) fn refresh(&self) {
+        let mut wishes = lock(&self.shared.wishes);
+        wishes.fresh = true;
+        wishes.changed = true;
+        self.shared.called.notify_one();
+    }
+
+    pub(crate) fn known(&self) -> Known {
+        lock(&self.shared.known).clone()
+    }
+}
+
+impl Drop for Watcher {
+    fn drop(&mut self) {
+        lock(&self.shared.wishes).over = true;
+        self.shared.called.notify_one();
+        if let Some(thread) = self.thread.take() {
+            // It has nothing to say when it broke.
+            let _broke = thread.join().is_err();
+        }
+    }
+}
+
+impl Shared {
+    fn is_over(&self) -> bool {
+        lock(&self.wishes).over
+    }
+
+    /// Waits for something new, or for the time to look again. Gives what to
+    /// watch, whether to ask about it, and whether the limits are wanted now.
+    fn next(&self) -> (Vec<Talk>, bool, bool) {
+        let idle = |wishes: &mut Wishes| !wishes.changed && !wishes.over;
+        let (mut wishes, _) = (self.called)
+            .wait_timeout_while(lock(&self.wishes), OFTEN, idle)
+            .unwrap_or_else(PoisonError::into_inner);
+        wishes.changed = false;
+        let fresh = std::mem::take(&mut wishes.fresh);
+        (wishes.talks.clone(), wishes.asks, fresh)
+    }
+}
+
+/// A conversation's file as it was read last.
+struct Read {
+    file: PathBuf,
+    size: u64,
+    changed: Option<SystemTime>,
+    held: Option<Held>,
+    first: Option<String>,
+}
+
+fn work(shared: &Shared, asker: Option<Asker>, file: PathBuf) {
+    let mut read: HashMap<Talk, Read> = HashMap::new();
+    let mut rooms = Rooms::open(file, asker.as_ref().map(|asker| asker.program.as_path()));
+    let mut asked: HashMap<PathBuf, (Instant, Instant)> = HashMap::new();
+    let goes_on = || !shared.is_over();
+    loop {
+        let (talks, asks, fresh) = shared.next();
+        if shared.is_over() {
+            return;
+        }
+        read.retain(|talk, _| talks.contains(talk));
+        for talk in &talks {
+            look(&mut read, talk);
+        }
+        let full = |rooms: &Rooms| {
+            let share = |(talk, read): (&Talk, &Read)| {
+                let held = read.held.as_ref()?;
+                let room = rooms.of(&talk.0, &held.model)?;
+                Some((talk.clone(), room.share(held.tokens)?))
+            };
+            read.iter().filter_map(share).collect()
+        };
+        let first = |(talk, read): (&Talk, &Read)| Some((talk.clone(), read.first.clone()?));
+        {
+            let mut known = lock(&shared.known);
+            known.full = full(&rooms);
+            known.first = read.iter().filter_map(first).collect();
+        }
+        let Some(asker) = asker.as_ref().filter(|_| asks) else {
+            continue;
+        };
+        for (talk, read) in &read {
+            if let Some(held) = &read.held {
+                rooms.learn(asker, &talk.0, &held.model, goes_on);
+                lock(&shared.known).full = full(&rooms);
+            }
+        }
+        for (account, _) in &talks {
+            let last = asked.get(account).copied();
+            if last.is_some_and(|(asked, _)| asked.elapsed() < LIMITS && !fresh) {
+                continue;
+            }
+            let answer = asker.ask(account, &["/usage"], goes_on);
+            let found = limits(&answer.unwrap_or_default());
+            let now = Instant::now();
+            let mut known = lock(&shared.known);
+            if !found.is_empty() {
+                known.limits.insert(account.clone(), found);
+                asked.insert(account.clone(), (now, now));
+                continue;
+            }
+            // Perhaps there is no network at this moment.
+            let answered = last.map_or(now, |(_, answered)| answered);
+            asked.insert(account.clone(), (now, answered));
+            if answered.elapsed() > STALE {
+                known.limits.remove(account);
+            }
+        }
+    }
+}
+
+/// Reads how much a conversation holds, if its file has changed.
+fn look(read: &mut HashMap<Talk, Read>, talk: &Talk) {
+    let file = match read.get(talk) {
+        Some(known) => known.file.clone(),
+        None => match file_of(&talk.0, &talk.1) {
+            Some(file) => file,
+            // Before its first message, it has none.
+            None => return,
+        },
+    };
+    let Ok(facts) = std::fs::metadata(&file) else {
+        read.remove(talk);
+        return;
+    };
+    let (size, changed) = (facts.len(), facts.modified().ok());
+    let same = |known: &Read| known.size == size && known.changed == changed;
+    if read.get(talk).is_some_and(same) {
+        return;
+    }
+    let held = held(&file).ok().flatten();
+    // It never changes.
+    let first = read.get_mut(talk).and_then(|known| known.first.take());
+    let first = first.or_else(|| first_message(&file).ok().flatten());
+    let new = Read {
+        file,
+        size,
+        changed,
+        held,
+        first,
+    };
+    read.insert(talk.clone(), new);
+}
+
+/// How much each model can hold, for each account. Asked once for each version
+/// of Claude Code.
+struct Rooms {
+    file: PathBuf,
+    /// The version these are from: the program behind its link.
+    version: String,
+    known: BTreeMap<(String, String), Room>,
+    failed: HashMap<(String, String), Instant>,
+}
+
+impl Rooms {
+    fn open(file: PathBuf, program: Option<&Path>) -> Self {
+        let version = program.and_then(|program| std::fs::canonicalize(program).ok());
+        let version = version.map_or_else(String::new, |path| path.to_string_lossy().into_owned());
+        let text = std::fs::read_to_string(&file).unwrap_or_default();
+        let mut lines = text.lines();
+        let same = lines.next() == Some(&version);
+        let known = lines.filter(|_| same).filter_map(|line| {
+            let mut parts = line.split('\t');
+            let mut next = || parts.next().map(str::to_owned);
+            let name = (next()?, next()?);
+            let tokens = next()?.parse().ok()?;
+            let spare = next()?.parse().ok()?;
+            Some((name, Room { tokens, spare }))
+        });
+        Self {
+            known: known.collect(),
+            file,
+            version,
+            failed: HashMap::new(),
+        }
+    }
+
+    fn name(account: &Path, model: &str) -> (String, String) {
+        (account.to_string_lossy().into_owned(), model.to_owned())
+    }
+
+    fn of(&self, account: &Path, model: &str) -> Option<&Room> {
+        self.known.get(&Self::name(account, model))
+    }
+
+    fn learn(&mut self, asker: &Asker, account: &Path, model: &str, goes_on: impl Fn() -> bool) {
+        let name = Self::name(account, model);
+        let waits = self.failed.get(&name);
+        if self.known.contains_key(&name) || waits.is_some_and(|at| at.elapsed() < LATER) {
+            return;
+        }
+        let answer = asker.ask(account, &["/context", "--model", model], goes_on);
+        let Some(room) = answer.as_deref().and_then(Room::read) else {
+            self.failed.insert(name, Instant::now());
+            return;
+        };
+        self.known.insert(name, room);
+        let mut text = format!("{}\n", self.version);
+        for ((account, model), room) in &self.known {
+            text += &format!("{account}\t{model}\t{}\t{}\n", room.tokens, room.spare);
+        }
+        // Without the file, it is asked again the next time.
+        let _asked_again = std::fs::write(&self.file, text).is_err();
+    }
+}

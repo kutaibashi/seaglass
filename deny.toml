@@ -1,0 +1,44 @@
+# Reviewed policy for projects created by the rust-pro plugin.
+# Started from `cargo deny init` (cargo-deny 0.20.2), trimmed to what we use.
+
+[graph]
+all-features = false
+
+[advisories]
+# Known-vulnerability and yanked-crate checks are on (defaults are deny).
+ignore = []
+
+[licenses]
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+]
+confidence-threshold = 0.8
+# Come with the terminal engine (ghostty-vt). Allowed by name, not in general:
+# MPL-2.0 asks only that changes to its own files stay open, and we change none;
+# the other two are lists of web certificates used while building.
+exceptions = [
+    { crate = "option-ext", allow = ["MPL-2.0"] },
+    { crate = "webpki-root-certs", allow = ["CDLA-Permissive-2.0"] },
+    { crate = "webpki-roots", allow = ["CDLA-Permissive-2.0"] },
+]
+
+[licenses.private]
+# The licence of the project itself is in LICENSE; its own parts are not checked here.
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "allow"
+
+[sources]
+# crates.io only: no other registries, no git dependencies.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

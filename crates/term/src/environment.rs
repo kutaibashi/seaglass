@@ -1,0 +1,102 @@
+//! What a program started here learns about its surroundings.
+
+use std::ffi::OsString;
+
+/// Names other terminals leave behind. Programs change their behaviour when they
+/// see them; Claude Code even reverses Arabic itself for some of them.
+const FOREIGN: [&str; 15] = [
+    "ALACRITTY_LOG",
+    "ALACRITTY_SOCKET",
+    "ALACRITTY_WINDOW_ID",
+    "COLORFGBG",
+    "COLUMNS",
+    "KITTY_PID",
+    "KITTY_WINDOW_ID",
+    "LINES",
+    "STY",
+    "TERMCAP",
+    "TERMINFO",
+    "TMUX",
+    "TMUX_PANE",
+    "VTE_VERSION",
+    "WINDOWID",
+];
+const FOREIGN_BEGINNINGS: [&str; 7] = [
+    "CLAUDECODE",
+    "CLAUDE_CODE_",
+    "GHOSTTY_",
+    "KONSOLE_",
+    "TERM_",
+    "WEZTERM_",
+    "WT_",
+];
+
+/// The parent's variables, without the names of other terminals and with ours.
+#[must_use]
+pub fn child_environment(
+    parent: impl Iterator<Item = (OsString, OsString)>,
+) -> Vec<(OsString, OsString)> {
+    let ours = [
+        ("TERM", "xterm-256color"),
+        ("COLORTERM", "truecolor"),
+        ("TERM_PROGRAM", "seaglass"),
+        ("TERM_PROGRAM_VERSION", env!("CARGO_PKG_VERSION")),
+    ];
+    parent
+        .filter(|(name, _)| {
+            let name = name.to_string_lossy();
+            !FOREIGN.contains(&&*name)
+                && !FOREIGN_BEGINNINGS
+                    .iter()
+                    .any(|beginning| name.starts_with(beginning))
+                && !ours.iter().any(|(our, _)| *our == name)
+        })
+        .chain(ours.map(|(name, value)| (name.into(), value.into())))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn environment(names: &[(&str, &str)]) -> Vec<(String, String)> {
+        let text = |value: &OsString| value.to_string_lossy().into_owned();
+        child_environment(names.iter().map(|(n, v)| (n.into(), v.into())))
+            .iter()
+            .map(|(name, value)| (text(name), text(value)))
+            .collect()
+    }
+
+    #[test]
+    fn does_not_leak_other_terminals_names() {
+        let ours = environment(&[
+            ("TERM_PROGRAM", "vscode"),
+            ("TERM_PROGRAM_VERSION", "1.9"),
+            ("WT_SESSION", "1"),
+            ("KONSOLE_VERSION", "1"),
+            ("KONSOLE_DBUS_SESSION", "/Sessions/1"),
+            ("VTE_VERSION", "1"),
+            ("CLAUDECODE", "1"),
+            ("CLAUDE_CODE_ENTRYPOINT", "cli"),
+            ("COLUMNS", "80"),
+            ("LINES", "24"),
+            ("TERM", "dumb"),
+        ]);
+        let mut names: Vec<&str> = ours.iter().map(|(name, _)| name.as_str()).collect();
+        names.sort_unstable();
+        assert_eq!(
+            names,
+            ["COLORTERM", "TERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION"]
+        );
+        assert!(ours.contains(&("TERM_PROGRAM".into(), "seaglass".into())));
+        assert!(ours.contains(&("TERM".into(), "xterm-256color".into())));
+        assert!(ours.contains(&("COLORTERM".into(), "truecolor".into())));
+    }
+
+    #[test]
+    fn keeps_everything_else() {
+        let ours = environment(&[("HOME", "/home/me"), ("CLAUDE_CONFIG_DIR", "/home/me/.c")]);
+        assert!(ours.contains(&("HOME".into(), "/home/me".into())));
+        assert!(ours.contains(&("CLAUDE_CONFIG_DIR".into(), "/home/me/.c".into())));
+    }
+}

@@ -1,0 +1,458 @@
+#pragma once
+
+#include <QBasicTimer>
+#include <QColor>
+#include <QFont>
+#include <QList>
+#include <QObject>
+#include <QSize>
+#include <QSocketNotifier>
+#include <QStringList>
+#include <QUrl>
+#include <QVariantList>
+#include <QtQml/qqmlparserstatus.h>
+#include <QtQml/qqmlregistration.h>
+
+#include <memory>
+
+#include "bridge/src/lib.rs.h"
+#include "account_limits.h"
+#include "colours.h"
+#include "inside.h"
+#include "rows_model.h"
+#include "rust/cxx.h"
+
+/// All projects and sessions, for the window. What they are and how they stand
+/// is known in the core; this passes it on.
+class Workspace : public QObject, public QQmlParserStatus
+{
+    Q_OBJECT
+    Q_INTERFACES(QQmlParserStatus)
+    QML_ELEMENT
+    /// Projects and their sessions, as in the sidebar.
+    Q_PROPERTY(RowsModel *rows READ rows CONSTANT)
+    /// Every session, for the panels.
+    Q_PROPERTY(RowsModel *panes READ panes CONSTANT)
+    /// The sessions side by side now, in their order.
+    Q_PROPERTY(QList<int> shown READ shown NOTIFY changed)
+    /// Those that belong side by side, even while one of them hides the others.
+    Q_PROPERTY(QList<int> together READ together NOTIFY changed)
+    /// The session with the keyboard hides those beside it.
+    Q_PROPERTY(bool whole READ whole NOTIFY changed)
+    /// What the first column and the upper row have of the place.
+    Q_PROPERTY(double across READ across NOTIFY changed)
+    Q_PROPERTY(double down READ down NOTIFY changed)
+    /// Those in windows of their own.
+    Q_PROPERTY(QList<int> apart READ apart NOTIFY apartChanged)
+    /// The one that comes down from the upper edge, or 0.
+    Q_PROPERTY(int dropped READ dropped NOTIFY apartChanged)
+    /// The session that has the keyboard, or 0.
+    Q_PROPERTY(int focused READ focused NOTIFY changed)
+    /// The limits of the accounts of Claude Code in use.
+    Q_PROPERTY(QList<AccountLimits> limits READ limits NOTIFY changed)
+    /// How many sessions need the person.
+    Q_PROPERTY(int waitingCount READ waitingCount NOTIFY changed)
+    /// The one that waits longest, where that is if it is known, and since when.
+    Q_PROPERTY(int waitingSession READ waitingSession NOTIFY changed)
+    /// The same in words, or empty.
+    Q_PROPERTY(QString waitingWords READ waitingWords NOTIFY changed)
+    /// The same for those among them that are not before the eyes of the person.
+    Q_PROPERTY(int waitingElsewhere READ waitingElsewhere NOTIFY changed)
+    Q_PROPERTY(int elsewhereSession READ elsewhereSession NOTIFY changed)
+    Q_PROPERTY(QString elsewhereWords READ elsewhereWords NOTIFY changed)
+    Q_PROPERTY(bool sidebarHidden READ sidebarHidden WRITE setSidebarHidden NOTIFY changed)
+    Q_PROPERTY(double textSize READ textSize NOTIFY settingsChanged)
+    /// For text that is read or written outside of the grid.
+    Q_PROPERTY(QFont textFont READ textFont NOTIFY settingsChanged)
+    /// For code outside of the grid, where there is less room.
+    Q_PROPERTY(QFont codeFont READ codeFont NOTIFY settingsChanged)
+    /// Arabic letters as in books.
+    Q_PROPERTY(bool naskh READ naskh NOTIFY settingsChanged)
+    Q_PROPERTY(Workspace::Theme theme READ theme NOTIFY settingsChanged)
+    Q_PROPERTY(Workspace::Tint tint READ tint NOTIFY settingsChanged)
+    Q_PROPERTY(bool solidPanels READ solidPanels NOTIFY settingsChanged)
+    /// As in the settings file.
+    Q_PROPERTY(QString language READ language NOTIFY settingsChanged)
+    Q_PROPERTY(bool alerts READ alerts NOTIFY settingsChanged)
+    Q_PROPERTY(bool keepOutput READ keepOutput NOTIFY settingsChanged)
+    Q_PROPERTY(bool stayAwake READ stayAwake NOTIFY settingsChanged)
+    Q_PROPERTY(bool claudeLimits READ claudeLimits NOTIFY settingsChanged)
+    Q_PROPERTY(bool keepRunning READ keepRunning NOTIFY settingsChanged)
+    /// The letters of everything but Arabic in sessions, and the height of a
+    /// line as a share of their size.
+    Q_PROPERTY(QString latinFont READ latinFont NOTIFY settingsChanged)
+    Q_PROPERTY(double lineSpace READ lineSpace NOTIFY settingsChanged)
+    /// The colours of sessions as the settings file calls them, and their grounds.
+    Q_PROPERTY(QString nightColours READ nightColours NOTIFY settingsChanged)
+    Q_PROPERTY(QString dayColours READ dayColours NOTIFY settingsChanged)
+    Q_PROPERTY(QColor nightGround READ nightGround NOTIFY settingsChanged)
+    Q_PROPERTY(QColor dayGround READ dayGround NOTIFY settingsChanged)
+    /// About how many lines of output a session keeps.
+    Q_PROPERTY(int scrollback READ scrollback NOTIFY settingsChanged)
+    /// The advanced features that are on, as the settings file calls them.
+    Q_PROPERTY(QStringList extras READ extras NOTIFY settingsChanged)
+    /// Where the helper asks, and which model.
+    Q_PROPERTY(QString aiAddress READ aiAddress NOTIFY settingsChanged)
+    Q_PROPERTY(QString aiModel READ aiModel NOTIFY settingsChanged)
+    Q_PROPERTY(bool arrowsFollowText READ arrowsFollowText NOTIFY settingsChanged)
+    Q_PROPERTY(QString settingsFile READ settingsFile NOTIFY settingsChanged)
+    /// What the person should know about saved data and settings, in words.
+    Q_PROPERTY(QStringList notices READ notices NOTIFY noticesChanged)
+
+public:
+    /// How a session stands. The numbers are those of `core::StateKind`.
+    enum class State { Idle, Working, NeedsYou, Finished, Failed };
+    Q_ENUM(State)
+    enum class Theme { Desktop, Day, Night };
+    Q_ENUM(Theme)
+    /// The colour of the window. The numbers are those of `core::Tint`.
+    enum class Tint { Smoke, Blue, Teal };
+    Q_ENUM(Tint)
+    /// What a key does. The numbers are those of `core::ActKind`.
+    enum class Act {
+        None,
+        NewSession,
+        Split,
+        Close,
+        NextWaiting,
+        Sidebar,
+        Switch,
+        Next,
+        Previous,
+        Copy,
+        Paste,
+        Flip,
+        Bigger,
+        Smaller,
+        NormalSize,
+        Palette,
+        Find,
+        Write,
+        Read,
+        Settings,
+        GoLeft,
+        GoRight,
+        GoUp,
+        GoDown,
+        Whole,
+        Reopen,
+        CommandBefore,
+        CommandAfter,
+        CopyOutput,
+        Changes,
+        Fold,
+        Hints,
+        /// To a session, by its place in the sidebar. The first stands for all.
+        Go1,
+        Go9 = Go1 + 8,
+        // Without keys, only in the palette.
+        Rename = 100,
+        AddProject,
+        MakeProject,
+        Projects,
+        ReadFile,
+        StopAll,
+        SaveText,
+        EditText,
+        OwnWindow,
+        KeepCommand,
+        Ask,
+    };
+    Q_ENUM(Act)
+
+    /// Whether the person named the folder to start in.
+    inline static bool folderNamed = false;
+    /// What it was started to run, if anything, and what that is called.
+    inline static QStringList firstCommand;
+    inline static QString firstTitle;
+    /// The program with which sessions go on without the window. Without one,
+    /// they end with it.
+    inline static QString keeper;
+
+    /// Whether the person has turned on what this belongs to.
+    bool offers(Act act) const;
+    explicit Workspace(QObject *parent = nullptr);
+    ~Workspace() override;
+
+    void classBegin() override {}
+    void componentComplete() override;
+
+    RowsModel *rows() { return &m_rows; }
+    RowsModel *panes() { return &m_panes; }
+    QList<int> shown() const { return m_shown; }
+    QList<int> apart() const { return m_apart; }
+    int dropped() const { return m_dropped; }
+    QList<int> together() const { return m_together; }
+    bool whole() const { return m_whole; }
+    double across() const { return m_across; }
+    double down() const { return m_down; }
+    bool canReopen() const { return m_canReopen; }
+    int focused() const { return m_focused; }
+    QList<AccountLimits> limits() const { return m_limits; }
+    /// Where a session works now. Claude Code may have gone to another folder
+    /// than the one it was started in.
+    QString workFolder(int session) const;
+    Q_INVOKABLE void refreshLimits() { m_desk->refresh_limits(); }
+    bool claudeLimits() const { return m_claudeLimits; }
+    bool keepRunning() const { return m_keepRunning; }
+    QString latinFont() const { return m_latinFont; }
+    double lineSpace() const { return m_lineSpace; }
+    QString nightColours() const { return m_nightColours; }
+    QString dayColours() const { return m_dayColours; }
+    QColor nightGround() const { return m_night.ground; }
+    QColor dayGround() const { return m_day.ground; }
+    const Colours &colours(bool night) const { return night ? m_night : m_day; }
+    /// The fonts whose letters are all equally wide.
+    Q_INVOKABLE static QStringList latinFonts();
+    /// What colours there are for the night or the day: `value` and `text`.
+    Q_INVOKABLE static QVariantList colourChoices(bool night);
+    int scrollback() const { return m_scrollback; }
+    QStringList extras() const { return m_extras; }
+    QString aiAddress() const { return m_aiAddress; }
+    QString aiModel() const { return m_aiModel; }
+    bool has(QLatin1StringView extra) const { return m_extras.contains(extra); }
+    /// Asks the other sessions how often a text is in them.
+    Q_INVOKABLE void countElsewhere(int but, const QString &text, bool pattern);
+    /// Those that have it so far: `session`, `name` and `count`. Nothing at all
+    /// until every one has answered.
+    Q_INVOKABLE QVariant countedElsewhere() const;
+    /// Whether something works that goes on without the window.
+    Q_INVOKABLE bool works() const { return m_desk->works(); }
+    int waitingCount() const { return m_waiting.count; }
+    int waitingSession() const { return m_waiting.session; }
+    QString waitingWords() const { return told(m_waiting, false); }
+    QString elsewhereWords() const { return told(m_elsewhere, true); }
+    int waitingElsewhere() const { return m_elsewhere.count; }
+    int elsewhereSession() const { return m_elsewhere.session; }
+    bool sidebarHidden() const { return m_sidebarHidden; }
+    void setSidebarHidden(bool hidden);
+    double textSize() const { return m_textSize; }
+    QFont textFont() const;
+    QFont codeFont() const;
+    bool naskh() const { return m_naskh; }
+    /// The command that opens a file.
+    QString editor() const { return m_editor; }
+    Theme theme() const { return m_theme; }
+    Tint tint() const { return m_tint; }
+    bool solidPanels() const { return m_solidPanels; }
+    QString language() const { return m_language; }
+    bool alerts() const { return m_alerts; }
+    bool keepOutput() const { return m_keepOutput; }
+    bool stayAwake() const { return m_stayAwake; }
+    bool arrowsFollowText() const { return m_arrowsFollowText; }
+    QString settingsFile() const { return m_settingsFile; }
+    QStringList notices() const;
+
+    /// Changes a setting, with a value as it stands in the file. Returns whether
+    /// that worked. If not, a notice says why.
+    /// Gives an act other keys as people write them, or none.
+    Q_INVOKABLE bool changeKeys(Workspace::Act act, const QString &keys);
+    Q_INVOKABLE static QString usualKeys(Workspace::Act act);
+    Q_INVOKABLE bool changeSetting(const QString &name, const QString &value);
+    Q_INVOKABLE void openSettingsFile() const;
+    /// The search forgets what it knows.
+    Q_INVOKABLE void clearSearch();
+    /// The size of the window the last time. Empty the first time.
+    Q_INVOKABLE QSize windowSize() const;
+    Q_INVOKABLE bool windowMaximised() const;
+    Q_INVOKABLE void keepWindow(int width, int height, bool maximised);
+
+    /// Does what a key asks for, as far as no question comes first. Returns
+    /// whether that was all.
+    Q_INVOKABLE bool act(Workspace::Act act);
+    /// Whether a text has all the words that a person looks for.
+    Q_INVOKABLE static bool fits(const QString &wanted, const QString &text);
+    /// A name or path inside a sentence, so that neither turns the other around.
+    Q_INVOKABLE QString isolated(const QString &text) const;
+    /// Whether things may move, as the desktop is set.
+    Q_INVOKABLE static bool animates();
+    /// The keys of an act, as people write them.
+    Q_INVOKABLE QString keysOf(Workspace::Act act) const;
+    /// Goes on with a conversation, or shows it where it runs.
+    void resume(const QString &account, const QString &conversation, const QString &folder);
+    /// Puts a command at a prompt. The person runs it, or not.
+    /// At the prompt of a session, or of the focused one, which is then shown.
+    Q_INVOKABLE void putCommand(const QString &line, int session = 0);
+    /// Asks what a person may want who typed this in a session.
+    void guess(int session, const QString &line);
+    Q_INVOKABLE void openIn(int project);
+    Q_INVOKABLE void openAt(const QString &folder);
+    /// Opens a session that runs a command, and goes when that went well.
+    void runAt(const QString &folder, const QStringList &command, const QString &title);
+    /// Where a session is.
+    Q_INVOKABLE QString folderOf(int session) const;
+    Q_INVOKABLE void show(int session);
+    Q_INVOKABLE void showBeside(int session, int other);
+    Q_INVOKABLE void showAlone(int session);
+    /// What was saved for the project of a session and for all projects: `id`,
+    /// `isCommand`, `text` and `project`, which is empty for all.
+    Q_INVOKABLE QVariantList savedTexts(int session) const;
+    /// Saves a text for the project of a session, or for all with 0. Says when it
+    /// can't.
+    Q_INVOKABLE void keepText(const QString &text, bool isCommand, int session);
+    Q_INVOKABLE void forgetText(int id);
+    /// The project of a session in words, or empty.
+    Q_INVOKABLE QString projectOf(int session) const;
+    /// What a session ran last, or empty.
+    Q_INVOKABLE QString lastCommand(int session) const;
+    /// The names of the blanks in a command, and the command with these in them.
+    /// A program in one of our sessions asks for something.
+    Inside::Answer askedFromInside(uint process, Inside::Wish wish, const QString &text, const QString &line);
+    Q_INVOKABLE static QStringList blanks(const QString &command);
+    Q_INVOKABLE static QString filled(const QString &command, const QStringList &values);
+    /// Gives a session a window of its own, or takes it back among the others.
+    Q_INVOKABLE void setApart(int session, bool apart);
+    /// Takes the session that comes down from the upper edge out of the window.
+    Q_INVOKABLE void dropDown();
+    /// Which of those apart is out of sight, or 0.
+    Q_INVOKABLE void setHidden(int session);
+    /// Moves the lines between the sessions side by side.
+    Q_INVOKABLE void setLines(double across, double down);
+    Q_INVOKABLE void rename(int session, const QString &name);
+    /// Moves a session before another one of its project, or to its end with 0.
+    Q_INVOKABLE void moveSession(int session, int before);
+    /// Adds a folder and opens a session in it.
+    Q_INVOKABLE void addProject(const QUrl &folder);
+    Q_INVOKABLE void makeProject(int session);
+    Q_INVOKABLE void removeProject(int project);
+    Q_INVOKABLE void moveProject(int project, int before);
+    Q_INVOKABLE void setKeeps(int project, bool keeps);
+    /// See `Look.ofProject`. 0 takes it away.
+    Q_INVOKABLE void setColour(int project, int colour);
+    /// The folders of the accounts of Claude Code there are now.
+    Q_INVOKABLE QStringList accounts();
+    /// What such a folder is called in the window.
+    Q_INVOKABLE static QString accountName(const QString &account);
+    /// Without an account, it is up to the shell.
+    Q_INVOKABLE void setAccount(int project, const QString &account);
+    /// Whether a message was written in a session and not sent.
+    Q_INVOKABLE bool hasDraft(int session);
+    /// What closing a session would stop, or closing the window with 0.
+    Q_INVOKABLE QStringList stops(int session) const;
+    /// What ending all sessions would stop.
+    Q_INVOKABLE QStringList stopsEverything() const;
+    Q_INVOKABLE void close(int session);
+    /// Saves everything and leaves the sessions. Those that can't go on alone
+    /// end, or all of them if `stop` is set. The window closes after it.
+    Q_INVOKABLE void quit(bool stop = false);
+    Q_INVOKABLE void dismissNotices();
+    /// Tells the person something in a sentence.
+    Q_INVOKABLE void advise(const QString &words);
+    /// Where a session is, for a sentence about it. Empty when it says nothing.
+    QString placeOf(int session) const;
+    /// That a session waits for the person, in words.
+    QString needsYou(int session) const;
+    QString finishedReply(int session) const;
+    /// The word for a state, or empty for an idle session.
+    static QString wordFor(core::StateKind state, bool reply);
+    /// How long something is so, or empty with less than nothing.
+    static QString sinceWords(int minutes);
+
+    // For the views.
+    core::Desk &desk() { return *m_desk; }
+    void noteNews(int session);
+    /// The program of a session has ended.
+    void noteEnd(int session);
+    void changeTextSize(double points);
+
+Q_SIGNALS:
+    void changed();
+    void apartChanged();
+    /// A program in a session wants a page shown beside it, or says something
+    /// while the person has that session before them.
+    void pageWanted(int session, const QUrl &file, const QString &name);
+    void said(int session, const QString &words);
+    /// Something was saved to use again, or deleted.
+    /// What could go on like a line: `line`, `shown` and `isFile` of each.
+    void guessed(int session, const QString &line, const QVariantList &guesses);
+    void textsChanged();
+    /// The person wants to see a session that has a window of its own.
+    void apartWanted(int session);
+    void settingsChanged();
+    /// The letters or colours of sessions are others now.
+    void styleChanged();
+    void noticesChanged();
+    /// Somebody asks about drafts. What is not saved must be.
+    void draftsWanted();
+    /// Everything ends now. What is not saved must be.
+    void ending();
+    /// The person should hear about a session that is out of sight.
+    void alerted(int session, int kind, int code, const QString &text);
+    /// The person has the session before them.
+    void seen(int session);
+
+protected:
+    void timerEvent(QTimerEvent *event) override;
+
+private:
+    /// Whether the person looks at our window.
+    static bool isActive();
+    void tick();
+    void take(const core::News &news);
+    void look();
+    void readSettings();
+    void addNotice(const QString &text, bool ofSettings);
+
+    rust::Box<core::Desk> m_desk;
+    RowsModel m_rows;
+    RowsModel m_panes;
+    QList<int> m_shown;
+    QList<int> m_apart;
+    int m_dropped = 0;
+    /// It is out of sight in spite of its own window.
+    int m_hidden = 0;
+    QList<int> m_together;
+    bool m_whole = false;
+    double m_across = 0.5;
+    double m_down = 0.5;
+    bool m_canReopen = false;
+    int m_focused = 0;
+    struct Waiting
+    {
+        int count = 0;
+        int session = 0;
+        int minutes = 0;
+
+        bool operator==(const Waiting &) const = default;
+    };
+    /// Who waits, in a sentence, by its own name or by where it is.
+    QString told(const Waiting &waiting, bool byName) const;
+    Waiting m_waiting;
+    Waiting m_elsewhere;
+    bool m_sidebarHidden = false;
+    std::unique_ptr<QSocketNotifier> m_guessWake;
+    double m_textSize = 0;
+    bool m_naskh = false;
+    QString m_language;
+    bool m_alerts = true;
+    bool m_keepOutput = true;
+    bool m_stayAwake = true;
+    bool m_claudeLimits = true;
+    bool m_keepRunning = true;
+    QString m_latinFont;
+    double m_lineSpace = 1.45;
+    QString m_nightColours;
+    QString m_dayColours;
+    Colours m_night = Colours::of(::Tint::Smoke, true);
+    Colours m_day = Colours::of(::Tint::Smoke, false);
+    int m_scrollback = 0;
+    QStringList m_extras;
+    QString m_aiAddress;
+    QString m_aiModel;
+    QList<AccountLimits> m_limits;
+    QString m_editor;
+    Theme m_theme = Theme::Desktop;
+    Tint m_tint = Tint::Smoke;
+    bool m_solidPanels = false;
+    bool m_arrowsFollowText = true;
+    QString m_settingsFile;
+    struct Notice
+    {
+        QString text;
+        /// About the settings, so the next change of them ends it.
+        bool ofSettings;
+    };
+    QList<Notice> m_notices;
+    QBasicTimer m_second;
+    bool m_over = false;
+};

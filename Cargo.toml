@@ -1,0 +1,56 @@
+[workspace]
+resolver = "3"
+members = ["crates/arabic", "crates/assistants", "crates/bridge", "crates/changes", "crates/claude", "crates/find", "crates/grid", "crates/projects", "crates/settings", "crates/term"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.0"
+publish = false
+
+[workspace.dependencies]
+arabic = { path = "crates/arabic" }
+assistants = { path = "crates/assistants" }
+changes = { path = "crates/changes" }
+claude = { path = "crates/claude" }
+find = { path = "crates/find" }
+grid = { path = "crates/grid" }
+projects = { path = "crates/projects" }
+settings = { path = "crates/settings" }
+term = { path = "crates/term" }
+base64 = "0.23"
+cxx = "=1.0.206"
+cxx-build = "=1.0.206"
+ghostty-vt = { version = "=0.9.0", features = ["png"] }
+pulldown-cmark = { version = "0.13.6", default-features = false }
+memchr = "2"
+percent-encoding = "2"
+pty-process = "=0.5.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+regex = "1.13"
+rustix = { version = "=1.1.7", features = ["system", "event", "net", "process", "termios"] }
+tempfile = "3"
+thiserror = "2"
+toml = { version = "1", default-features = false, features = ["std", "serde", "parse"] }
+unicode-normalization = "0.1"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+await_holding_lock = "warn"
+await_holding_refcell_ref = "warn"
+let_underscore_must_use = "warn"
+let_underscore_future = "warn"
+dbg_macro = "warn"
+allow_attributes_without_reason = "warn"
+
+[profile.release]
+debug = "line-tables-only"

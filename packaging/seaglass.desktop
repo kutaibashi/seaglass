@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Seaglass
+Name[ar]=Seaglass
+GenericName=Terminal
+GenericName[ar]=طرفية
+Comment=A terminal that shows Arabic as it is read, and a home for Claude Code
+Comment[ar]=طرفية تعرض العربية كما تُقرأ، ومكان عمل لأداة Claude Code
+Exec=seaglass
+Icon=seaglass
+Terminal=false
+Categories=Qt;KDE;System;TerminalEmulator;
+Keywords=shell;prompt;command;console;claude;terminal;
+Keywords[ar]=طرفية;أوامر;سطر الأوامر;ترمنال;كونسول;
+StartupNotify=true
+SingleMainWindow=true

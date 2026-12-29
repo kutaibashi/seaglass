@@ -1,0 +1,167 @@
+# Using Seaglass
+
+[What it is and how to install it](../README.md) is in the README. This page is for everyday use.
+
+`seaglass FOLDER` opens a session in a folder; if the window is open already, the session opens there. `seaglass -e COMMAND` runs
+a command in a session of its own, which closes if it went well and stays if it failed.
+
+`sudo apt remove seaglass` takes the program away and leaves your settings and sessions where they are.
+
+## Make it the default terminal
+
+In KDE, choose it in System Settings under Default Applications. `Ctrl+Alt+T` is set there too, under Shortcuts. Some programs
+ask Ubuntu instead:
+
+```sh
+sudo update-alternatives --install /usr/bin/x-terminal-emulator x-terminal-emulator /usr/bin/seaglass 50
+```
+
+## Projects and sessions
+
+A project is a folder: add one with "Add a project" at the bottom of the sidebar. A session belongs to the project it was
+started in. Drag sessions and projects to put them in order, or drag a session onto the stage to see it beside another. A
+right click offers the rest. There, a project also gets its own Claude account, if you have several (`~/.claude`,
+`~/.claude-work`): `claude` then uses it in every session of the project, also in those that are open already.
+
+While no session is open, the page shows what you can go on with: the last conversations and your projects. Typing there is a
+search. `Ctrl+Shift+1` to `9` go to the first nine sessions; hold `Ctrl+Shift` to see their numbers.
+
+The icon of a session says which AI works in it: Claude Code, Codex, Antigravity, Gemini, Copilot, OpenCode, Cursor or Qwen,
+or none. The word below its name is the profile, if you have several of Claude (`~/.claude-work` is "work") or for Codex
+(`codex -p work`, or its `CODEX_HOME`).
+
+Every session shows how it stands: one that needs you says so in amber words, one that works, failed or is done has a sign,
+and a quiet one has nothing. When one needs you and you are not looking at it, the search bar at the top turns amber and says
+which one; "Go there" takes you to it. If the window is out of sight, the desktop tells you, too.
+
+Closing the window stops nothing: sessions go on without it, also when it crashes, and are there again as they were when you
+open it. While Claude or a command works, the program stays without a window, so that the desktop can tell you how it ends.
+Closing a session ends it, and "Stop everything and close" in the search ends them all. Logging out ends them, too.
+
+After a restart of the computer everything is where it was, with the old output dimmed above the new prompt. A conversation
+with Claude Code waits for `Enter` to go on, in the same account and folder. Other commands are only offered. Old output is
+kept for 14 days and can be turned off for each project. Closing asks first when something would stop. A closed session can
+come back, with its output, until the window closes.
+
+## While Claude works
+
+The computer does not go to sleep by itself during a reply. Below the projects stands how much of your limits is used, the
+five hours and the week, for each account in use; rest on it to see when they begin anew, click it to ask again. When a
+conversation is 80% full, its session says so, before Claude Code shortens it by itself. For both, the window asks Claude Code
+itself every five minutes while it runs. That reaches no model and costs nothing.
+
+What you said to Claude stands on a band of its own, so that your place in a long conversation is easy to find. The head of a
+session says how many files changed and how much of the limits is used.
+
+## Arabic in a session
+
+An Arabic paragraph is set from the right with the blanks and full stops of its own font. A word that a program or a narrow
+window cuts at the edge is drawn whole, as long as the row has room, and the next line starts below the text and not below its
+bullet. Only the picture changes: what you copy, click and search are the letters the program sent. The row of the cursor
+stays as it is typed.
+
+## Writing, reading, finding
+
+**Long messages:** `Ctrl+Shift+E` opens a real text box under Claude Code. `Enter` is a new line, `Ctrl+Enter` sends. It
+sends only while Claude rests, never into a question, and looks whether the text arrived before it presses `Enter`. The
+draft stays when the box is closed, even over a restart. Pictures can be pasted or dropped into it and go with the message.
+`Ctrl+Shift+V` gives a copied picture straight to Claude Code. Pictures without a file of their own are kept for 14 days,
+readable only by you.
+
+**Long replies:** `Ctrl+Shift+L` shows Claude's newest reply as a page beside the session: every paragraph from its own
+side, real tables, code with a copy button. `Alt+Left` and `Alt+Right` go through the replies. Links show where they lead.
+
+**Plans and notes:** a Markdown file opens as such a page, too: `Ctrl` and a click on its name, or "Read a Markdown file" in
+the search. It follows the file as it changes. The pencil opens it in your editor.
+
+**What changed:** `Ctrl+Shift+G` shows the files that changed around the session, with their new and old lines, since the
+last commit or since the conversation with Claude began. Changed lines have the colours of their language. It uses Git,
+which only reads and runs nothing of the project. Click a line, or drag over several, and write what you think of them. "Put
+into the message" takes all your notes into the writing box, each with its file and lines; you read them there and send
+them. Until then they are kept, like a draft.
+
+**Saved text:** a message or a command you need again is saved from the writing box or the search, for all projects or for
+one. `{{name}}` in a command is a blank that is asked for. A message goes into the box and is never sent, a command goes to
+the prompt and is never run.
+
+**Everything else:** `Ctrl+Shift+P` finds sessions, projects, actions, what was said in every saved conversation, and the
+commands you ran. `Enter` goes there: a conversation goes on where it was, a command is put at the prompt and never run.
+`Ctrl+Enter` opens a conversation only for reading. أحمد is found by احمد, too. `Ctrl+Shift+F` finds in the session alone,
+also with patterns, and says which other sessions have it.
+
+**Output:** a command that failed has a sign beside it and in the scroll bar; rest on it to see when it ran and how long.
+`Alt` and a drag select a rectangle. The search saves all of a session's text in a file or opens it in your editor.
+
+## Keys
+
+| Keys | Action |
+|---|---|
+| `Ctrl+Shift+T` / `D` / `W` | New session / split / close |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous session |
+| `Ctrl+Alt` and an arrow | The session on that side |
+| `Ctrl+Shift+Enter` | Give the session the whole place, or show the others again |
+| `Ctrl+Shift+Z` | Bring back the session closed last |
+| `Ctrl+Shift+J` | The session that has waited longest for you |
+| `Ctrl+Shift+B` | Show or hide the sidebar |
+| `Ctrl+Shift+P` | Search or run anything |
+| `Ctrl+Shift+K` | Go to a session or project |
+| `Ctrl+Shift+F` | Find in the session |
+| `Ctrl+Shift+E` | Write a long message to Claude |
+| `Ctrl+Shift+L` | Read Claude's reply as a page |
+| `Ctrl+Shift+G` | Show what changed in the files |
+| `Ctrl+Shift+,` | Settings |
+| `F2` in the sidebar | Rename the session |
+| `Ctrl+Shift+C` / `V` | Copy / paste |
+| `Ctrl+Shift+O` | Copy the last output, or Claude's last reply |
+| `Ctrl+Shift+Up` / `Down` | The command before / after |
+| `Ctrl+Shift+X` | Move the paragraph under the mouse or cursor to the other side |
+| `Ctrl` and a click | Open a link or a file; a Markdown file opens as a page |
+| `Shift` and a drag | Select, even in a program that uses the mouse |
+| `Alt` and a drag | Select a rectangle |
+| `Ctrl+Plus` / `Minus` / `0` | Bigger / smaller / normal text |
+
+A click in the command you are typing puts the cursor there. The middle button pastes what you selected last, the right one
+opens a menu. Drop a file on a session to get its path. Rest on a link to see where it leads. Drag the gap between two
+sessions to give one of them more room; two clicks make them equal again.
+
+The keys work with the Arabic layout too. The strip at the top moves the window, its edges resize it, and a double
+click makes it fill the screen.
+
+## Settings
+
+`Ctrl+Shift+,` or "Settings" in the sidebar opens the panel, in groups and with a search of its own: language, day or night,
+the colour of the glass (smoke, blue or teal), text size, fonts, the space between lines, the colours of sessions (also
+those of Konsole), solid panels, alerts, staying awake, Claude's limits, sessions that go on, how many lines are kept, saved
+output and every shortcut. Everything counts at once.
+
+**Advanced** is a part of its own, and all of it is off until you turn it on:
+
+| Setting | What it does |
+|---|---|
+| `copy_on_select` | What you select is copied at once |
+| `command_on_top` | The command stays above its long output |
+| `fold_output` | `Ctrl+Shift+Y` folds the output by commands and shows only lines with your words |
+| `hints` | `Ctrl+Shift+H` puts letters on paths and links: a letter copies one, with `Shift` it opens |
+| `row_details` | The sidebar also shows the last line that was printed in each session |
+| `tray` | A sign beside the clock says who waits |
+| `more_windows` | A session can have a window of its own |
+| `drop_down` | One key brings a session down from the upper edge. The desktop asks you for the key |
+| `fixes` | After a common mistake, a line below the prompt says what helps. `Tab` puts it there |
+| `sessions_from_inside` | Claude, or any program in a session, can open a session, show a page or tell you something |
+| `command_box` | Commands are written in a box with suggestions while Bash waits. `Esc` goes on in Bash |
+| `press_answers` | The answers below a question of Claude become rows. A press types the number, and nothing more. It stands with the settings for Claude |
+| `ai` | A helper explains the last command or finds one |
+
+The helper asks the Claude API with your own key, which costs money for each question, or a model on this computer. A Claude
+subscription doesn't work there. The key is in the wallet of the desktop. You see and can change everything before it is
+sent, and nothing it says runs by itself.
+
+The panel writes `~/.config/seaglass/settings.toml`, which has every setting explained in it. The program that opens files
+is changed there. It counts as soon as it is saved. The panel changes only the line it has to and keeps the rest of the file
+as you wrote it. A line that can't be used is named in the window and costs nothing else. Projects, sessions and old output
+are in `~/.local/share/seaglass`, readable only by you.
+
+## Screen readers
+
+A session can be read by a screen reader such as Orca: in reading order, with the cursor, and of new output only what is new.
+This is there as soon as the desktop says that a reader runs.

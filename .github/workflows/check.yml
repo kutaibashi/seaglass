@@ -1,0 +1,77 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  core:
+    name: The core
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            tools/zig
+            target
+          key: core-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'tools/get-zig.sh') }}
+      - run: rustup toolchain install
+      - run: tools/get-zig.sh
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked
+        env:
+          CARGO_BUILD_WARNINGS: deny
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest
+      - run: cargo nextest run --workspace --locked --no-fail-fast
+      - run: cargo test --doc --workspace --locked
+
+  window:
+    name: The window and the package
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            tools/zig
+            target
+          key: window-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'tools/get-zig.sh') }}
+      - name: Qt, KDE and the fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build qt6-base-dev qt6-declarative-dev qt6-l10n-tools \
+            libkf6windowsystem-dev qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-shapes \
+            qml6-module-qtquick-templates qml6-module-qtquick-layouts qml6-module-qtquick-dialogs \
+            qml6-module-org-kde-layershell fonts-ibm-plex fonts-noto-core desktop-file-utils appstream
+      - run: rustup toolchain install
+      - run: tools/get-zig.sh
+      - run: cmake -B build -G Ninja
+      - run: cmake --build build
+      - run: ctest --test-dir build -j 2 --output-on-failure --repeat until-pass:2
+      - run: cmake --build build --target package
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: build/*.deb

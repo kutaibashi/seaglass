@@ -1,0 +1,23 @@
+//! Reads what Claude Code keeps about itself on this computer.
+//!
+//! None of these files are documented, so whatever is missing, damaged or
+//! different is simply not known. Nothing here writes to them.
+
+mod asking;
+mod choices;
+mod conversation;
+mod fullness;
+mod limits;
+mod resume;
+mod running;
+
+pub use asking::{Asker, find_program};
+pub use choices::{Choice, choices};
+pub use conversation::{
+    Part, Piece, Reply, Saved, Speaker, accounts, began, conversations, first_message, read_from,
+    replies,
+};
+pub use fullness::{Held, Room, held};
+pub use limits::{Limit, limits};
+pub use resume::{file_of, is_saved, resume_line};
+pub use running::{Activity, Running, account, running};

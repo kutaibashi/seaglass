@@ -1,0 +1,26 @@
+Seaglass, a terminal with native Arabic support
+Copyright 2026 Kutaiba Shikhani
+https://github.com/kutaibashi/seaglass
+
+Licensed under the Apache License 2.0 with the Commons Clause (LICENSE): use it,
+change it and share it, but do not sell it.
+
+Credit line. Section 4(d) of the licence asks that every copy, fork and derived
+work keeps it, where people can read it (its NOTICE file, its documentation, or
+its own "About"):
+
+    Based on Seaglass by Kutaiba Shikhani, https://github.com/kutaibashi/seaglass
+
+The name Seaglass and its icon stand for this project. A fork that is given to
+others needs a name and an icon of its own (section 6 of the licence).
+
+Parts by others keep their own licences:
+
+- Ghostty's engine, libghostty-vt (https://ghostty.org), MIT
+- The marks of the AI programs from Lobe Icons (https://github.com/lobehub/lobe-icons),
+  MIT. The marks belong to the makers of those programs and only say which one runs.
+- Libraries written in Rust, under MIT, Apache 2.0, BSD, ISC, Zlib, Unicode and MPL 2.0
+
+The package brings the whole text of each of them, in
+/usr/share/doc/seaglass/copyright. Qt, KDE Frameworks and the fonts IBM Plex and
+Noto are not part of it: it uses those of the system.

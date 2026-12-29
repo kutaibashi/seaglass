@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.kutaibashi.Seaglass</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary=https://github.com/kutaibashi/seaglass/blob/main/LICENSE</project_license>
+  <name>Seaglass</name>
+  <name xml:lang="ar">Seaglass</name>
+  <summary>A terminal that shows Arabic as it is read</summary>
+  <summary xml:lang="ar">طرفية تعرض العربية كما تُقرأ</summary>
+  <description>
+    <p>Letters are joined, Arabic sentences begin on the right, and commands and code stay on the left. Many sessions
+      stand in projects, and the state of each is always in sight. It is made to be a good home for Claude Code.</p>
+    <p xml:lang="ar">الحروف متصلة، والجمل العربية تبدأ من اليمين، والأوامر والكود تبقى على اليسار. الجلسات مرتبة في
+      مشاريع، وحال كل منها ظاهرة دائمًا. وهي مهيأة لتكون مكان عمل لأداة Claude Code.</p>
+    <ul>
+      <li>Long messages in a real text box</li>
+      <li xml:lang="ar">مربّع نص حقيقي للرسائل الطويلة</li>
+      <li>Claude's replies as a page</li>
+      <li xml:lang="ar">ردود Claude في صفحة</li>
+      <li>One search for sessions, conversations and commands</li>
+      <li xml:lang="ar">بحث واحد في الجلسات والمحادثات والأوامر</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">seaglass.desktop</launchable>
+  <url type="homepage">https://github.com/kutaibashi/seaglass</url>
+  <url type="bugtracker">https://github.com/kutaibashi/seaglass/issues</url>
+  <url type="vcs-browser">https://github.com/kutaibashi/seaglass</url>
+  <categories>
+    <category>System</category>
+    <category>TerminalEmulator</category>
+  </categories>
+  <icon type="stock">seaglass</icon>
+  <developer id="io.github.kutaibashi">
+    <name>Kutaiba Shikhani</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <provides>
+    <binary>seaglass</binary>
+  </provides>
+  <releases>
+    <release version="0.1.0" date="2026-12-29"/>
+  </releases>
+</component>

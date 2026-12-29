@@ -1,0 +1,9 @@
+/target/
+/build/
+/tools/zig/
+/spike/
+/.superpowers/
+/.remember/
+.directory
+/tools/zig-download/
+/private/

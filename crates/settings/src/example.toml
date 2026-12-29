@@ -1,0 +1,156 @@
+# Settings of Seaglass. Changes count as soon as you save this file.
+# إعدادات Seaglass. يسري كل تغيير عند حفظ الملف.
+
+# "system", "ar" or "en"
+language = "system"
+
+# "system", "day" or "night"
+theme = "system"
+
+# The colour of the window: "smoke", "blue" or "teal"
+glass = "smoke"
+
+# In points, from 6 to 72
+text_size = 17
+
+# The letters of Arabic text: "plex" or "naskh"
+arabic_font = "plex"
+
+# Panels you can't see through
+solid_panels = false
+
+# Desktop alerts when a session out of sight needs you or has finished
+alerts = true
+
+# The Left and Right keys follow the text you see, also in Arabic
+arrows_follow_text = true
+
+# Keep the output of sessions for 14 days, so that it is there after a restart.
+# false also deletes, at once, what was kept so far
+keep_output = true
+
+# The computer doesn't go to sleep by itself while Claude works on a reply
+stay_awake = true
+
+# Shows how much of Claude's limits is used, and when a conversation is nearly
+# full. For this, Claude Code is asked every five minutes while it runs
+claude_limits = true
+
+# Sessions go on when the window closes, and are there again when it opens.
+# With false, closing the window ends them
+keep_running = true
+
+# Other letters in sessions. Only fonts whose letters are all equally wide fit
+latin_font = "IBM Plex Mono"
+
+# The height of a line, from 1 to 2.5 times the size of its letters
+line_space = 1.45
+
+# The colours of sessions at night and by day: "glass" for those of the window,
+# "gruvbox", "solarized", "catppuccin", or the name of a file of Konsole such as
+# "Mine.colorscheme"
+night_colours = "glass"
+day_colours = "glass"
+
+# About how many lines of output can still be seen in a session, from 1000 to
+# 1000000. Many lines take much memory: 100000 up to 70 MB in each session
+scrollback = 14000
+
+# Opens a file at a line. With empty text the desktop opens plain text, and the
+# folder of everything else. Don't put {file} inside a command for a shell:
+# a file name could run there.
+editor = "code --goto {file}:{line}"
+
+# Advanced. All of these are off until you turn them on.
+
+# What you select with the mouse is copied at once.
+copy_on_select = false
+
+# The command stays above its output when it leaves at the top.
+command_on_top = false
+
+# Ctrl+Shift+Y shows the commands with their output folded away, and only the
+# lines that have the words you type.
+fold_output = false
+
+# Ctrl+Shift+H puts letters on the paths and links in sight. A letter copies
+# one, with Shift it opens it.
+hints = false
+
+# Below each session, the sidebar also shows the last line that was printed there.
+row_details = false
+
+# A sign beside the clock says who waits for you. A click on it leads there.
+tray = false
+
+# A session can have a window of its own, from its menu in the sidebar.
+more_windows = false
+
+# One key brings a session down from the upper edge, wherever you are, and hides
+# it again. The desktop asks you for the key.
+drop_down = false
+
+# After a common mistake, such as a mistyped word of Git, a line below the prompt
+# says what could help. Tab puts it at the prompt, and nothing runs by itself.
+fixes = false
+
+# Claude, or any other program in a session, can open another session, show you a
+# page or tell you something. It can't type into sessions, read or close them.
+# "seaglass --help" says how.
+sessions_from_inside = false
+
+# While Bash waits for a command, it is written in a box of its own, with
+# suggestions from what you ran before and from the files there. Every program has
+# the session for itself, and Esc goes on in Bash.
+command_box = false
+
+# The answers below a question of Claude become rows. A press on one types its
+# number, as the key would, and nothing more.
+press_answers = false
+
+# A helper that explains what a command said, or finds the command you need. It
+# asks a model with your own key for the Claude API, or one on this computer, and
+# shows you first what it sends. It never runs anything.
+ai = false
+
+# Where the helper asks, and which model. The key is not kept here but in the
+# wallet of the desktop. For a model on this computer: the address of its server,
+# such as "http://127.0.0.1:11434" for Ollama, and its name there.
+ai_address = "https://api.anthropic.com"
+ai_model = "claude-opus-5-6"
+
+# Empty text takes the keys away. Letters are places on an English keyboard.
+[keys]
+new_session = "Ctrl+Shift+T"
+split = "Ctrl+Shift+D"
+close = "Ctrl+Shift+W"
+next_waiting = "Ctrl+Shift+J"
+sidebar = "Ctrl+Shift+B"
+switch = "Ctrl+Shift+K"
+next = "Ctrl+Tab"
+previous = "Ctrl+Shift+Tab"
+copy = "Ctrl+Shift+C"
+paste = "Ctrl+Shift+V"
+flip = "Ctrl+Shift+X"
+bigger = "Ctrl+Plus"
+smaller = "Ctrl+Minus"
+normal_size = "Ctrl+0"
+palette = "Ctrl+Shift+P"
+find = "Ctrl+Shift+F"
+write = "Ctrl+Shift+E"
+read = "Ctrl+Shift+L"
+settings = "Ctrl+Shift+Comma"
+go_left = "Ctrl+Alt+Left"
+go_right = "Ctrl+Alt+Right"
+go_up = "Ctrl+Alt+Up"
+go_down = "Ctrl+Alt+Down"
+whole = "Ctrl+Shift+Enter"
+reopen = "Ctrl+Shift+Z"
+command_before = "Ctrl+Shift+Up"
+command_after = "Ctrl+Shift+Down"
+copy_output = "Ctrl+Shift+O"
+changes = "Ctrl+Shift+G"
+fold = "Ctrl+Shift+Y"
+show_hints = "Ctrl+Shift+H"
+# Goes to the first session in the sidebar. 2 to 9 with the same keys go to the others
+go_to = "Ctrl+Shift+1"

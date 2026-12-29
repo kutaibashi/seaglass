@@ -1,0 +1,642 @@
+[
+  {
+    "id": 1,
+    "situation": "A",
+    "input": "\u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "First word at right, second to its left. Join within words.",
+    "alignment": "Right",
+    "cursor": "Next unused cell on left",
+    "expected_copy": "\u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645"
+  },
+  {
+    "id": 2,
+    "situation": "A",
+    "input": "Hello \u0645\u0631\u062d\u0628\u0627 world",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "English words keep their order. Arabic reads right to left between them.",
+    "alignment": "Left",
+    "cursor": "Next unused cell on right",
+    "expected_copy": "Hello \u0645\u0631\u062d\u0628\u0627 world"
+  },
+  {
+    "id": 3,
+    "situation": "A",
+    "input": "\u0627\u0641\u062a\u062d \u0627\u0644\u0645\u0644\u0641 src/components/ArticleBody.astro \u062b\u0645 \u0634\u063a\u0651\u0644 npm test",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "Arabic flows from right. Preserve both path and command as LTR spans.",
+    "alignment": "Right",
+    "cursor": "Next unused cell on left",
+    "expected_copy": "\u0627\u0641\u062a\u062d \u0627\u0644\u0645\u0644\u0641 src/components/ArticleBody.astro \u062b\u0645 \u0634\u063a\u0651\u0644 npm test"
+  },
+  {
+    "id": 4,
+    "situation": "B",
+    "input": "git commit -m \"\u0625\u0635\u0644\u0627\u062d \u0627\u062a\u062c\u0627\u0647 \u0627\u0644\u0646\u0635\"",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "Keep flags and both quotes in shell order. Join the Arabic inside.",
+    "alignment": "Left",
+    "cursor": "Right of closing quote",
+    "expected_copy": "git commit -m \"\u0625\u0635\u0644\u0627\u062d \u0627\u062a\u062c\u0627\u0647 \u0627\u0644\u0646\u0635\""
+  },
+  {
+    "id": 5,
+    "situation": "A",
+    "input": "16K \u0643\u064a\u0641-\u064a\u0639\u0645\u0644-\u0627\u0644\u0625\u0646\u062a\u0631\u0646\u062a.md",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "Listing. Size stays first at left. Isolate basename and keep the dot and suffix at its technical right.",
+    "alignment": "Left, fixed fields",
+    "cursor": "Next unused cell on right",
+    "expected_copy": "16K \u0643\u064a\u0641-\u064a\u0639\u0645\u0644-\u0627\u0644\u0625\u0646\u062a\u0631\u0646\u062a.md"
+  },
+  {
+    "id": 6,
+    "situation": "A",
+    "input": "\u062e\u0635\u0645 30% \u0644\u0645\u062f\u0629 \u0663 \u0623\u064a\u0627\u0645 (\u062d\u062a\u0649 2026/12/31)",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "Keep amount and percent together. Date reads year to day. Parentheses face inward.",
+    "alignment": "Right",
+    "cursor": "Next unused cell on left",
+    "expected_copy": "\u062e\u0635\u0645 30% \u0644\u0645\u062f\u0629 \u0663 \u0623\u064a\u0627\u0645 (\u062d\u062a\u0649 2026/12/31)"
+  },
+  {
+    "id": 7,
+    "situation": "A",
+    "input": "https://example.com/\u0645\u0642\u0627\u0644\u0627\u062a/\u0627\u0644\u062e\u0627\u062f\u0645?page=2",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "URI scheme, separators, component order and query stay LTR. Each Arabic component reads RTL.",
+    "alignment": "Left",
+    "cursor": "Next unused cell on right",
+    "expected_copy": "https://example.com/\u0645\u0642\u0627\u0644\u0627\u062a/\u0627\u0644\u062e\u0627\u062f\u0645?page=2"
+  },
+  {
+    "id": 8,
+    "situation": "B",
+    "input": "echo \"\u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u064a\u0643\u0645\" | wc -c",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "Keep pipe outside the quote and options on the right of wc.",
+    "alignment": "Left",
+    "cursor": "Right of final Latin character",
+    "expected_copy": "echo \"\u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u064a\u0643\u0645\" | wc -c"
+  },
+  {
+    "id": 9,
+    "situation": "A",
+    "input": "1. \u0627\u0644\u062e\u0637\u0648\u0629 \u0627\u0644\u0623\u0648\u0644\u0649",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "A semantic list starts with number and dot in one right-hand slot. Body to its left.",
+    "alignment": "Right",
+    "cursor": "Next unused cell on left",
+    "expected_copy": "1. \u0627\u0644\u062e\u0637\u0648\u0629 \u0627\u0644\u0623\u0648\u0644\u0649"
+  },
+  {
+    "id": 10,
+    "situation": "A",
+    "input": "- \u0644\u0627 \u0625\u0644\u0647 \u0625\u0644\u0627 \u0627\u0644\u0644\u0647",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "Hyphen in right marker gutter. Fuse eligible lam\u2013alef without shrinking its reserved columns.",
+    "alignment": "Right",
+    "cursor": "Next unused cell on left",
+    "expected_copy": "- \u0644\u0627 \u0625\u0644\u0647 \u0625\u0644\u0627 \u0627\u0644\u0644\u0647"
+  },
+  {
+    "id": 11,
+    "situation": "B",
+    "input": "\u0645\u064f\u062d\u064e\u0645\u064e\u0651\u062f",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "AI field. Four base letters with marks stacked on their own bases.",
+    "alignment": "Right",
+    "cursor": "Left of final Arabic base",
+    "expected_copy": "\u0645\u064f\u062d\u064e\u0645\u064e\u0651\u062f"
+  },
+  {
+    "id": 12,
+    "situation": "C",
+    "input": "\u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510 \u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510\n\u2502\u0627\u0641\u062a\u062d \u0627\u0644\u0645\u062c\u0644\u062f \u062b\u0645 \u0627\u0642\u0631\u0623   \u2502 \u2502Server ready    \u2502\n\u2502README.md \u0642\u0628\u0644 \u0623\u0646      \u2502 \u2502Port 8080       \u2502\n\u2502\u062a\u0628\u062f\u0623 \u0627\u0644\u0639\u0645\u0644 \u0647\u0646\u0627.       \u2502 \u2502No failures     \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518 \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518",
+    "action": "Select left content only. App-positioned hard rows, direction supplied, padding excluded.",
+    "expected_display": "Known left paragraph spans three rows. Even the README row uses RTL base. English stays inside the other box. No border moves.",
+    "alignment": "Right in left box, left in right box",
+    "cursor": "Hidden by app",
+    "expected_copy": "\u0627\u0641\u062a\u062d \u0627\u0644\u0645\u062c\u0644\u062f \u062b\u0645 \u0627\u0642\u0631\u0623\nREADME.md \u0642\u0628\u0644 \u0623\u0646\n\u062a\u0628\u062f\u0623 \u0627\u0644\u0639\u0645\u0644 \u0647\u0646\u0627."
+  },
+  {
+    "id": 13,
+    "situation": "C",
+    "input": "\u2502\u0627\u0644\u0627\u0633\u0645       \u2502State       \u2502\n\u2502\u0627\u0644\u062e\u0627\u062f\u0645      \u2502Ready       \u2502\n\u2502API         \u2502\u0645\u062a\u0648\u0642\u0641       \u2502",
+    "action": "Select second row first value, excluding cell fill.",
+    "expected_display": "Keep both separators fixed. Arabic cells read RTL. API remains under the first header.",
+    "alignment": "Per cell, stable columns",
+    "cursor": "Hidden by app",
+    "expected_copy": "\u0627\u0644\u062e\u0627\u062f\u0645"
+  },
+  {
+    "id": 14,
+    "situation": "C",
+    "input": "- title = \"\u0627\u0644\u0645\u0644\u0641 \u0642\u062f\u064a\u0645\"\n+ title = \"\u0627\u0644\u0645\u0644\u0641 \u062c\u062f\u064a\u062f\"",
+    "action": "Select added word only.",
+    "expected_display": "Diff signs stay at left. Only the final Arabic word changes highlight. Preserve syntax and quotes.",
+    "alignment": "Fixed grid",
+    "cursor": "Hidden by app",
+    "expected_copy": "\u062c\u062f\u064a\u062f"
+  },
+  {
+    "id": 15,
+    "situation": "A",
+    "input": "Docker \u0644\u0627 \u064a\u0639\u0645\u0644 \u0627\u0644\u064a\u0648\u0645",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "Bare Latin word sets LTR. Arabic phrase is one island.",
+    "alignment": "Left",
+    "cursor": "Next unused cell on right",
+    "expected_copy": "Docker \u0644\u0627 \u064a\u0639\u0645\u0644 \u0627\u0644\u064a\u0648\u0645"
+  },
+  {
+    "id": 16,
+    "situation": "A",
+    "input": "Docker \u0644\u0627 \u064a\u0639\u0645\u0644 \u0627\u0644\u064a\u0648\u0645",
+    "action": "Lock paragraph RTL and select all.",
+    "expected_display": "Locked Arabic block. Docker at reading start on right, followed by Arabic to its left.",
+    "alignment": "Right",
+    "cursor": "Next unused cell on left",
+    "expected_copy": "Docker \u0644\u0627 \u064a\u0639\u0645\u0644 \u0627\u0644\u064a\u0648\u0645"
+  },
+  {
+    "id": 17,
+    "situation": "A",
+    "input": "src/main.ts \u0647\u0648 \u0627\u0644\u0645\u0644\u0641 \u0627\u0644\u0623\u0648\u0644",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "Known leading path is an isolated object. First surrounding letter sets RTL.",
+    "alignment": "Right",
+    "cursor": "Next unused cell on left",
+    "expected_copy": "src/main.ts \u0647\u0648 \u0627\u0644\u0645\u0644\u0641 \u0627\u0644\u0623\u0648\u0644"
+  },
+  {
+    "id": 18,
+    "situation": "A",
+    "input": "2026 \u0623\u064f\u0646\u0634\u0626 \u0627\u0644\u0645\u0634\u0631\u0648\u0639",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "Digits remain 2 then 0 then 2 then 6, preceding Arabic in reading order.",
+    "alignment": "Right",
+    "cursor": "Next unused cell on left",
+    "expected_copy": "2026 \u0623\u064f\u0646\u0634\u0626 \u0627\u0644\u0645\u0634\u0631\u0648\u0639"
+  },
+  {
+    "id": 19,
+    "situation": "A",
+    "input": "\u0663\u0662 \u0645\u0644\u0641\u064b\u0627",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "Arabic-Indic digits form one numeric span. The letters set RTL.",
+    "alignment": "Right",
+    "cursor": "Next unused cell on left",
+    "expected_copy": "\u0663\u0662 \u0645\u0644\u0641\u064b\u0627"
+  },
+  {
+    "id": 20,
+    "situation": "A",
+    "input": "\ud83d\udce6 \u062a\u0645 \u0627\u0644\u062a\u062b\u0628\u064a\u062a",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "Icon occupies one cluster at the reading start. No split during hit testing.",
+    "alignment": "Right",
+    "cursor": "Next unused cell on left",
+    "expected_copy": "\ud83d\udce6 \u062a\u0645 \u0627\u0644\u062a\u062b\u0628\u064a\u062a"
+  },
+  {
+    "id": 21,
+    "situation": "A",
+    "input": "... 2026-12-28",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "Neutral and digit-only record has no inherited base from earlier Arabic.",
+    "alignment": "Left",
+    "cursor": "Next unused cell on right",
+    "expected_copy": "... 2026-12-28"
+  },
+  {
+    "id": 22,
+    "situation": "B",
+    "input": "\u0623\u064a\u0646 \u064a\u0648\u062c\u062f README.md",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "AI prose with the path isolated at the left end of the sentence.",
+    "alignment": "Right",
+    "cursor": "Right edge of md, inside path affinity",
+    "expected_copy": "\u0623\u064a\u0646 \u064a\u0648\u062c\u062f README.md"
+  },
+  {
+    "id": 23,
+    "situation": "B",
+    "input": "git commit -m \"\u0646\u0635 \u0639\u0631\u0628\u064a\"",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "Arabic begins at right of inner value. Closing quote remains the final syntax token.",
+    "alignment": "Left",
+    "cursor": "After closing quote on right",
+    "expected_copy": "git commit -m \"\u0646\u0635 \u0639\u0631\u0628\u064a\""
+  },
+  {
+    "id": 24,
+    "situation": "B",
+    "input": "echo \"\u0645\u0631\u062d\u0628",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "Incomplete shell quote. Maintain LTR frame and RTL content.",
+    "alignment": "Left",
+    "cursor": "Left of beh inside open quote",
+    "expected_copy": "echo \"\u0645\u0631\u062d\u0628"
+  },
+  {
+    "id": 25,
+    "situation": "B",
+    "input": "\u0633\u0639\u0631\u0647 123",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "AI field. The numeric run is LTR within the RTL sentence.",
+    "alignment": "Right",
+    "cursor": "Right of digit 3, numeric affinity",
+    "expected_copy": "\u0633\u0639\u0631\u0647 123"
+  },
+  {
+    "id": 26,
+    "situation": "B",
+    "input": "\u0644\u0627",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "AI field. One joined visual unit with editable boundary between two bases.",
+    "alignment": "Right",
+    "cursor": "Left of alef",
+    "expected_copy": "\u0644\u0627"
+  },
+  {
+    "id": 27,
+    "situation": "B",
+    "input": "\u0644\u0627",
+    "action": "Press Backspace once, then select all.",
+    "expected_display": "After one logical Backspace only lam remains.",
+    "alignment": "Right",
+    "cursor": "Left of remaining lam",
+    "expected_copy": "\u0644"
+  },
+  {
+    "id": 28,
+    "situation": "B",
+    "input": "\u0645\u064f\u062d\u064e\u0645\u064e\u0651\u062f",
+    "action": "Place caret before dal, Backspace, select all.",
+    "expected_display": "Delete the preceding grapheme including its two marks, keeping dal.",
+    "alignment": "Right",
+    "cursor": "Between hah and dal",
+    "expected_copy": "\u0645\u064f\u062d\u064e\u062f"
+  },
+  {
+    "id": 29,
+    "situation": "B",
+    "input": "\u0645\u06cc\u200c\u0631\u0648\u0645",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "Persian ZWNJ prevents the connection at the indicated boundary. Preserve it.",
+    "alignment": "Right",
+    "cursor": "Left of final meem",
+    "expected_copy": "\u0645\u06cc\u200c\u0631\u0648\u0645"
+  },
+  {
+    "id": 30,
+    "situation": "B",
+    "input": "\u0628\u200d\u0628",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "ZWJ stays internal. No visible placeholder in ordinary prose.",
+    "alignment": "Right",
+    "cursor": "Left of final Arabic base",
+    "expected_copy": "\u0628\u200d\u0628"
+  },
+  {
+    "id": 31,
+    "situation": "B",
+    "input": "\ud83d\udc69\ud83c\udffd\u200d\ud83d\udcbb \u062a\u0643\u062a\u0628",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "One emoji sequence to the right of the Arabic, no caret stop within emoji.",
+    "alignment": "Right",
+    "cursor": "Left of final Arabic base",
+    "expected_copy": "\ud83d\udc69\ud83c\udffd\u200d\ud83d\udcbb \u062a\u0643\u062a\u0628"
+  },
+  {
+    "id": 32,
+    "situation": "B",
+    "input": "\u05e9\u05dc\u05d5\u05dd \u05e7\u05d5\u05d1\u05e5 42",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "Hebrew sets base. Digits remain four then two.",
+    "alignment": "Right",
+    "cursor": "Right of 2 with numeric affinity",
+    "expected_copy": "\u05e9\u05dc\u05d5\u05dd \u05e7\u05d5\u05d1\u05e5 42"
+  },
+  {
+    "id": 33,
+    "situation": "B",
+    "input": "\u0646\u0635 English \u0646\u0635",
+    "action": "Select the Latin word only by drag.",
+    "expected_display": "In AI field, Latin word isolated visually between two Arabic runs.",
+    "alignment": "Right",
+    "cursor": "Left of last sad",
+    "expected_copy": "English"
+  },
+  {
+    "id": 34,
+    "situation": "B",
+    "input": "echo \"$HOME/\u0648\u062b\u0627\u0626\u0642/a.txt\"",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "Keep variable, separators and final Latin name in shell order.",
+    "alignment": "Left",
+    "cursor": "Right of closing quote",
+    "expected_copy": "echo \"$HOME/\u0648\u062b\u0627\u0626\u0642/a.txt\""
+  },
+  {
+    "id": 35,
+    "situation": "B",
+    "input": "\u0645\u0631\u062d\u0628\u0627\nnpm test",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "AI field. Separate paragraph bases. Home in second row goes before n.",
+    "alignment": "Right then left",
+    "cursor": "Right of final Latin character",
+    "expected_copy": "\u0645\u0631\u062d\u0628\u0627\nnpm test"
+  },
+  {
+    "id": 36,
+    "situation": "A",
+    "input": "\u0627\u0644\u0645\u0644\u0641 \u0645\u0647\u0645 \u062c\u062f\u0627 \u062a\u0627\u0628\u0639 \u0627\u0644\u0642\u0631\u0627\u0621\u0629",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "Force a soft wrap after \u062c\u062f\u0627 and its space. Both rows share RTL. No newline added.",
+    "alignment": "Right",
+    "cursor": "Next unused cell left on row two",
+    "expected_copy": "\u0627\u0644\u0645\u0644\u0641 \u0645\u0647\u0645 \u062c\u062f\u0627 \u062a\u0627\u0628\u0639 \u0627\u0644\u0642\u0631\u0627\u0621\u0629"
+  },
+  {
+    "id": 37,
+    "situation": "A",
+    "input": "\u0627\u0644\u0645\u0644\u0641 \u0645\u0647\u0645 \u062c\u062f\u0627\n\u062a\u0627\u0628\u0639 \u0627\u0644\u0642\u0631\u0627\u0621\u0629",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "A real hard break is retained even though rows look related.",
+    "alignment": "Right",
+    "cursor": "Next unused cell left on row two",
+    "expected_copy": "\u0627\u0644\u0645\u0644\u0641 \u0645\u0647\u0645 \u062c\u062f\u0627\n\u062a\u0627\u0628\u0639 \u0627\u0644\u0642\u0631\u0627\u0621\u0629"
+  },
+  {
+    "id": 38,
+    "situation": "A",
+    "input": "\u062a\u0642\u0631\u064a\u0631\nREADME.md",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "Two independent records. No RTL leakage into standalone path.",
+    "alignment": "Right then left",
+    "cursor": "Next unused cell on right",
+    "expected_copy": "\u062a\u0642\u0631\u064a\u0631\nREADME.md"
+  },
+  {
+    "id": 39,
+    "situation": "A",
+    "input": "  \u0645\u0631\u062d\u0628\u0627  ",
+    "action": "Select all content, excluding terminal fill",
+    "expected_display": "Two intentional leading and two trailing spaces remain part of the run.",
+    "alignment": "Right",
+    "cursor": "Left of last typed space",
+    "expected_copy": "  \u0645\u0631\u062d\u0628\u0627  "
+  },
+  {
+    "id": 40,
+    "situation": "A",
+    "input": "\u0645\u001b[31m\u0631\u062d\u001b[0m\u0628\u0627",
+    "action": "Copy the rendered text after interpreting SGR.",
+    "expected_display": "Keep joining across red paint boundaries. Style follows its original letters.",
+    "alignment": "Right",
+    "cursor": "Next unused cell on left",
+    "expected_copy": "\u0645\u0631\u062d\u0628\u0627"
+  },
+  {
+    "id": 41,
+    "situation": "A",
+    "input": "\u0645\u0640\u062d\u0640\u0645\u0640\u062f",
+    "action": "Search for \u0645\u062d\u0645\u062f. Select the matched span.",
+    "expected_display": "Arabic reading query matches despite tatweel. Highlight one source span.",
+    "alignment": "Right",
+    "cursor": "Next unused cell on left",
+    "expected_copy": "\u0645\u0640\u062d\u0640\u0645\u0640\u062f"
+  },
+  {
+    "id": 42,
+    "situation": "A",
+    "input": "\u0627\u0654\u062d\u0645\u062f",
+    "action": "Search for \u0623\u062d\u0645\u062f canonically, then copy match.",
+    "expected_display": "NFC search finds Ahmed. The source keeps decomposed alef and hamza.",
+    "alignment": "Right",
+    "cursor": "Next unused cell on left",
+    "expected_copy": "\u0627\u0654\u062d\u0645\u062f"
+  },
+  {
+    "id": 43,
+    "situation": "A",
+    "input": "\u0643\u064a\u0627\u0646 \u06a9\u06cc\u0627\u0646",
+    "action": "Enable variant folding, search for \u0643\u064a\u0627\u0646 and select full line.",
+    "expected_display": "Distinct spellings in exact mode. Optional yeh and kaf folding finds both.",
+    "alignment": "Right",
+    "cursor": "Next unused cell on left",
+    "expected_copy": "\u0643\u064a\u0627\u0646 \u06a9\u06cc\u0627\u0646"
+  },
+  {
+    "id": 44,
+    "situation": "C",
+    "input": "\u2502 42 \u2502 \u0631\u0633\u0627\u0644\u0629 \u062e\u0637\u0623 \u2502 7% \u2502",
+    "action": "Select middle text without cell padding.",
+    "expected_display": "Hold dividers, number and percentage still. Arabic stays within the middle cell.",
+    "alignment": "Fixed grid",
+    "cursor": "Hidden by app",
+    "expected_copy": "\u0631\u0633\u0627\u0644\u0629 \u062e\u0637\u0623"
+  },
+  {
+    "id": 45,
+    "situation": "C",
+    "input": "  18 \u2502 print(\"\u0645\u0631\u062d\u0628\u0627\")",
+    "action": "Select inner string without quotes.",
+    "expected_display": "Known code field. No mirroring of line number, parenthesis or gutter.",
+    "alignment": "Fixed grid",
+    "cursor": "App sets cursor on p, stays on p",
+    "expected_copy": "\u0645\u0631\u062d\u0628\u0627"
+  },
+  {
+    "id": 46,
+    "situation": "C",
+    "input": "abc \u2502 \u0645\u0631\u062d\u0628\u0627 \u2502 ready",
+    "action": "Click-drag across visible meem and check inverse position.",
+    "expected_display": "Only center content reorders. First logical Arabic letter becomes its rightmost visible letter.",
+    "alignment": "Fixed grid",
+    "cursor": "App addresses meem, project to right of run",
+    "expected_copy": "\u0645"
+  },
+  {
+    "id": 47,
+    "situation": "C",
+    "input": "abc   \u0645\u0631\u062d\u0628\u0627   def",
+    "action": "Copy received middle cells in increasing address order.",
+    "expected_display": "Unknown unbordered screen. Do not infer three panes or change cell order.",
+    "alignment": "Fixed grid",
+    "cursor": "App column 1",
+    "expected_copy": "\u0645\u0631\u062d\u0628\u0627"
+  },
+  {
+    "id": 48,
+    "situation": "C",
+    "input": "\u001b[8l\u001b[1 k\u062c\u062a\u0628",
+    "action": "Copy received cells only. Logical source unknown.",
+    "expected_display": "Explicit LTR. Display received cells jeem, teh, beh from physical left. Do not reorder.",
+    "alignment": "Fixed grid",
+    "cursor": "Fourth column",
+    "expected_copy": "\u062c\u062a\u0628"
+  },
+  {
+    "id": 49,
+    "situation": "C",
+    "input": "\u001b[8l\u001b[2 kABC",
+    "action": "Explicit grid copy in model column order.",
+    "expected_display": "Explicit RTL. Physical rightmost cell contains A, then B then C toward left.",
+    "alignment": "Right grid edge",
+    "cursor": "Fourth cell from right",
+    "expected_copy": "ABC"
+  },
+  {
+    "id": 50,
+    "situation": "C",
+    "input": "\u001b[8h\u001b[2 k\u0645\u0631\u062d\u0628\u0627",
+    "action": "Copy all printable cells.",
+    "expected_display": "Implicit forced RTL. Joined five-letter word against right edge.",
+    "alignment": "Right",
+    "cursor": "Sixth cell from right",
+    "expected_copy": "\u0645\u0631\u062d\u0628\u0627"
+  },
+  {
+    "id": 51,
+    "situation": "C",
+    "input": "\u001b[?2500h\u001b[8l\u001b[2 k\u250c\u2500\u2500\u2510",
+    "action": "Copy original model cells.",
+    "expected_display": "After reversing addresses, mirror both corner shapes. Top border still opens downward.",
+    "alignment": "Right grid edge",
+    "cursor": "Fifth cell from right",
+    "expected_copy": "\u250c\u2500\u2500\u2510"
+  },
+  {
+    "id": 52,
+    "situation": "C",
+    "input": "\u001b[?2501h\u001b[8h12 \u0645\u0631\u062d\u0628\u0627",
+    "action": "Copy all printable cells.",
+    "expected_display": "Auto ignores digits. First letter is Arabic. Digits keep internal order.",
+    "alignment": "Right",
+    "cursor": "Next unused cell on left",
+    "expected_copy": "12 \u0645\u0631\u062d\u0628\u0627"
+  },
+  {
+    "id": 53,
+    "situation": "C",
+    "input": "\u001b[?1243h\u001b[2 k\u0645\u0631\u062d\u0628\u0627",
+    "action": "Record Left without application echo, then copy printable cells.",
+    "expected_display": "Draft profile. Physical Left sends the Right sequence. Home stays Home.",
+    "alignment": "Right",
+    "cursor": "Next unused cell on left",
+    "expected_copy": "\u0645\u0631\u062d\u0628\u0627"
+  },
+  {
+    "id": 54,
+    "situation": "C",
+    "input": "[1] Allow \u062a\u0646\u0641\u064a\u0630 \u0627\u0644\u0623\u0645\u0631   [2] Deny",
+    "action": "Select explanation through local selection override. No option is activated.",
+    "expected_display": "Keep permission targets at original x. Isolate explanation only.",
+    "alignment": "Fixed grid",
+    "cursor": "Software focus on option 2",
+    "expected_copy": "\u062a\u0646\u0641\u064a\u0630 \u0627\u0644\u0623\u0645\u0631"
+  },
+  {
+    "id": 55,
+    "situation": "C",
+    "input": "\u062a\u062d\u0645\u064a\u0644 10%\r\u062a\u062d\u0645\u064a\u0644 90%",
+    "action": "Copy final screen record only.",
+    "expected_display": "CR overwrites one fixed progress record. No remnant of ten percent.",
+    "alignment": "Fixed grid",
+    "cursor": "Next addressed cell after percent",
+    "expected_copy": "\u062a\u062d\u0645\u064a\u0644 90%"
+  },
+  {
+    "id": 56,
+    "situation": "A",
+    "input": "report\u202efdp.exe",
+    "action": "Choose escaped safe copy of technical filename.",
+    "expected_display": "Show RLO badge and escaped real suffix. Never present as a trustworthy PDF.",
+    "alignment": "Left",
+    "cursor": "Next unused cell on right",
+    "expected_copy": "report\\u202Efdp.exe"
+  },
+  {
+    "id": 57,
+    "situation": "B",
+    "input": "echo \"x\u2067\u0645\u0631\u062d\u0628\u0627\"",
+    "action": "Stage as shell paste and choose escaped copy.",
+    "expected_display": "Display unmatched RLI warning. Do not execute on paste.",
+    "alignment": "Left",
+    "cursor": "End of staged buffer after quote",
+    "expected_copy": "echo \"x\\u2067\u0645\u0631\u062d\u0628\u0627\""
+  },
+  {
+    "id": 58,
+    "situation": "B",
+    "input": "echo \u0645\u0631\u062d\u0628\u0627\npwd\n",
+    "action": "Paste, then choose escaped safe copy.",
+    "expected_display": "Show two commands and trailing terminator. Nothing submitted.",
+    "alignment": "Left",
+    "cursor": "Start of final empty line",
+    "expected_copy": "echo \u0645\u0631\u062d\u0628\u0627\\npwd\\n"
+  },
+  {
+    "id": 59,
+    "situation": "A",
+    "input": "\u062a\u0645 \u2066npm test\u2069 \u0628\u0646\u062c\u0627\u062d",
+    "action": "Explicitly select exact copy after review of original isolates.",
+    "expected_display": "In trusted prose the balanced isolate contains the command. The surrounding paragraph reads RTL.",
+    "alignment": "Right",
+    "cursor": "Next unused cell on left",
+    "expected_copy": "\u062a\u0645 \u2066npm test\u2069 \u0628\u0646\u062c\u0627\u062d"
+  },
+  {
+    "id": 60,
+    "situation": "C",
+    "input": "A\u754c\u0645\u0631\u062d\u0628\u0627Z",
+    "action": "Select either half of wide glyph, expand to both.",
+    "expected_display": "Technical field. CJK occupies two cells. Arabic stays in its own five-cell interval.",
+    "alignment": "Fixed grid",
+    "cursor": "App places cursor on Z in column 9",
+    "expected_copy": "\u754c"
+  },
+  {
+    "id": 61,
+    "situation": "B",
+    "input": "\u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645",
+    "action": "Press Home then select full text without modifying it.",
+    "expected_display": "AI field. Home moves to the logical start on the physical right.",
+    "alignment": "Right",
+    "cursor": "Right of initial meem",
+    "expected_copy": "\u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645"
+  },
+  {
+    "id": 62,
+    "situation": "B",
+    "input": "\u0627\u0643\u062a\u0628 \u0647\u0646\u0627",
+    "action": "Commit through input method. Select all after commit.",
+    "expected_display": "During composition paint only the IME preedit. On commit insert once.",
+    "alignment": "Right",
+    "cursor": "Left of final alef",
+    "expected_copy": "\u0627\u0643\u062a\u0628 \u0647\u0646\u0627"
+  },
+  {
+    "id": 63,
+    "situation": "C",
+    "input": "\u062a\u0645 \u0641\u062a\u062d \u0627\u0644\u0645\u0644\u0641\nREADME.md",
+    "action": "Copy both received rows, preserving LF.",
+    "expected_display": "Hard-positioned independent rows. Never infer a soft wrap just because a path follows.",
+    "alignment": "Fixed grid",
+    "cursor": "Hidden by app",
+    "expected_copy": "\u062a\u0645 \u0641\u062a\u062d \u0627\u0644\u0645\u0644\u0641\nREADME.md"
+  },
+  {
+    "id": 64,
+    "situation": "A",
+    "input": "\u0627\u0644\u0646\u062a\u064a\u062c\u0629: npm test",
+    "action": "Wait for final frame, select whole record.",
+    "expected_display": "Stream the UTF-8 bytes one at a time. Preserve the LTR command and stable right margin.",
+    "alignment": "Right",
+    "cursor": "Next unused cell on left",
+    "expected_copy": "\u0627\u0644\u0646\u062a\u064a\u062c\u0629: npm test"
+  }
+]

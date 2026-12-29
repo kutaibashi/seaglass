@@ -1,0 +1,75 @@
+//! The advanced features. Each is off until the person turns it on.
+
+/// One of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Extra {
+    /// What is selected is copied at once.
+    CopyOnSelect,
+    /// The command stays above its output.
+    CommandOnTop,
+    /// The commands are shown with their output folded away.
+    FoldOutput,
+    /// Letters on the paths and links in sight.
+    Hints,
+    /// The branch and the last line in the rows of sessions.
+    RowDetails,
+    /// A sign among those of other programs.
+    Tray,
+    /// Sessions in windows of their own.
+    MoreWindows,
+    /// A session that one key brings down from the upper edge.
+    DropDown,
+    /// What could be typed after a common mistake.
+    Fixes,
+    /// Programs in a session can open another one, show a page or say something.
+    SessionsFromInside,
+    /// A box for commands, with suggestions.
+    CommandBox,
+    /// The answers below a question of Claude can be pressed.
+    PressAnswers,
+    /// A helper that knows commands, with the person's own key or model.
+    Ai,
+}
+
+impl Extra {
+    /// All of them, in the order of the settings.
+    pub const ALL: [Self; 13] = [
+        Self::CopyOnSelect,
+        Self::CommandOnTop,
+        Self::FoldOutput,
+        Self::Hints,
+        Self::RowDetails,
+        Self::Tray,
+        Self::MoreWindows,
+        Self::DropDown,
+        Self::Fixes,
+        Self::SessionsFromInside,
+        Self::CommandBox,
+        Self::PressAnswers,
+        Self::Ai,
+    ];
+
+    /// What it is called in the settings file.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::CopyOnSelect => "copy_on_select",
+            Self::CommandOnTop => "command_on_top",
+            Self::FoldOutput => "fold_output",
+            Self::Hints => "hints",
+            Self::RowDetails => "row_details",
+            Self::Tray => "tray",
+            Self::MoreWindows => "more_windows",
+            Self::DropDown => "drop_down",
+            Self::Fixes => "fixes",
+            Self::SessionsFromInside => "sessions_from_inside",
+            Self::CommandBox => "command_box",
+            Self::PressAnswers => "press_answers",
+            Self::Ai => "ai",
+        }
+    }
+
+    pub(crate) fn named(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|extra| extra.name() == name)
+    }
+}

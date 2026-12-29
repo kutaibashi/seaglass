@@ -1,0 +1,54 @@
+import QtQuick
+import QtQuick.Templates as T
+import Seaglass
+
+/// One line of a small menu.
+T.MenuItem {
+    id: item
+
+    /// Stands at the other end.
+    property string aside
+
+    objectName: "menuItem"
+    implicitWidth: 248
+    implicitHeight: visible ? 36 : 0
+    leftPadding: 12
+    rightPadding: 12
+    Accessible.name: aside ? text + ", " + aside : text
+    background: Rectangle {
+        radius: Look.control
+        color: item.highlighted ? Look.focus : "transparent"
+    }
+    contentItem: Item {
+        Text {
+            anchors.left: parent.left
+            anchors.right: more.left
+            anchors.rightMargin: more.text ? 12 : 0
+            height: parent.height
+            text: item.text
+            font: item.font
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            horizontalAlignment: item.aside ? Text.AlignLeft : undefined
+            verticalAlignment: Text.AlignVCenter
+            color: !item.enabled ? Look.dim : item.highlighted ? Look.inkOnFocus : Look.text
+        }
+        Text {
+            id: more
+
+            anchors.right: parent.right
+            height: parent.height
+            text: item.aside
+            textFormat: Text.PlainText
+            verticalAlignment: Text.AlignVCenter
+            color: item.highlighted ? Look.inkOnFocus : Look.dim
+        }
+    }
+    indicator: StateSign {
+        x: item.mirrored ? 12 : item.width - width - 12
+        y: (item.height - height) / 2
+        visible: item.checkable && item.checked
+        state_: Workspace.State.Finished
+        colour: item.highlighted ? Look.inkOnFocus : Look.focus
+    }
+}

@@ -1,0 +1,86 @@
+#include "opening.h"
+
+#include <QDesktopServices>
+#include <QFileInfo>
+#include <QMimeDatabase>
+#include <QProcess>
+#include <QStandardPaths>
+
+#include <algorithm>
+
+#include "words.h"
+
+namespace {
+
+/// The command that opens a file. Nothing when there is no such program.
+Opening edit(const QString &path, int line, const QString &editor)
+{
+    QStringList words = QProcess::splitCommand(editor);
+    if (words.isEmpty())
+        return {};
+    const QString program = QStandardPaths::findExecutable(words.takeFirst());
+    if (program.isEmpty())
+        return {};
+    const QString file = QStringLiteral("{file}");
+    const QString number = QStringLiteral("{line}");
+    if (!editor.contains(file))
+        words += file;
+    for (QString &word : words) {
+        if (line <= 0)
+            word.remove(u':' + number);
+        word.replace(number, QString::number(std::max(1, line)));
+        // Last, because the name may hold anything.
+        word.replace(file, path);
+    }
+    return {program, words, {}};
+}
+
+} // namespace
+
+Opening openingOf(const QUrl &address, int line, const QString &editor)
+{
+    if (!address.isLocalFile())
+        return {{}, {}, address};
+    const QFileInfo file(address.toLocalFile());
+    if (file.isDir())
+        return {{}, {}, address};
+    const QMimeType type = QMimeDatabase().mimeTypeForFile(file);
+    const auto is = [&](const char *name) { return type.inherits(QLatin1StringView(name)); };
+    if (is("text/plain")) {
+        const Opening edited = edit(file.absoluteFilePath(), line, editor);
+        if (!edited.program.isEmpty())
+            return edited;
+    }
+    const QString name = type.name();
+    const bool harmless = is("application/pdf") || (name == QLatin1StringView("text/plain") && !file.isExecutable())
+        || (!is("text/plain") && !is("application/xml")
+            && (name.startsWith(QLatin1StringView("image/")) || name.startsWith(QLatin1StringView("audio/"))
+                || name.startsWith(QLatin1StringView("video/"))));
+    return {{}, {}, harmless ? address : QUrl::fromLocalFile(file.absolutePath())};
+}
+
+void openPlace(const QUrl &address, int line, const QString &editor)
+{
+    const Opening opening = openingOf(address, line, editor);
+    if (opening.program.isEmpty())
+        QDesktopServices::openUrl(opening.address);
+    else
+        QProcess::startDetached(opening.program, opening.arguments);
+}
+
+bool isPage(const QUrl &address, int line)
+{
+    if (line > 0 || !address.isLocalFile())
+        return false;
+    const QFileInfo file(address.toLocalFile());
+    const QString kind = file.suffix().toLower();
+    return file.isFile() && (kind == QLatin1StringView("md") || kind == QLatin1StringView("markdown"));
+}
+
+QUrl urlOf(const core::Link &link)
+{
+    const QString place = toQt(link.address);
+    return link.kind == core::LinkKind::File ? QUrl::fromLocalFile(place)
+        : link.kind == core::LinkKind::Mail  ? QUrl(QStringLiteral("mailto:") + place)
+                                             : QUrl(place);
+}

@@ -1,0 +1,2116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="ar" sourcelanguage="en">
+<context>
+    <name>Alerts</name>
+    <message>
+        <source>%1 failed (%2)</source>
+        <translation>فشل %1 ‏(%2)</translation>
+    </message>
+    <message>
+        <source>A program says</source>
+        <translation>رسالة من برنامج</translation>
+    </message>
+    <message>
+        <source>A program says in %1</source>
+        <translation>رسالة من برنامج في %1</translation>
+    </message>
+    <message>
+        <source>%1 finished</source>
+        <translation>انتهى %1</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>عرض</translation>
+    </message>
+</context>
+<context>
+    <name>Arguments</name>
+    <message>
+        <source>seaglass --help says what is possible.</source>
+        <translation>يعرض الأمر seaglass --help ما هو متاح.</translation>
+    </message>
+    <message>
+        <source>Something is missing behind %1.</source>
+        <translation>ينقص شيء بعد %1.</translation>
+    </message>
+    <message>
+        <source>The file %1 is not there.</source>
+        <translation>الملف %1 غير موجود.</translation>
+    </message>
+    <message>
+        <source>seaglass [FOLDER] [-T TITLE] [-e COMMAND]
+
+Opens a session in a folder, or in the one you are in.
+If the window is open already, the session opens there.
+
+-e COMMAND      run a command there. The session closes if it went well
+-T TITLE        what the session is called
+
+For programs in a session, if the settings allow it:
+--open FOLDER [--put COMMAND]
+                open another session, with a command that waits at its prompt
+--show FILE     show a Markdown file beside the session
+--say WORDS     tell the person something
+
+-h, --help      show this help
+-v, --version   show the version</source>
+        <translation>seaglass [المجلد] [-T TITLE] [-e COMMAND]
+
+يفتح جلسة في مجلد، أو في المجلد الحالي إن لم يُذكر مجلد.
+وإن كانت النافذة مفتوحة، تُفتح الجلسة فيها.
+
+-e COMMAND      تنفيذ أمر فيها، وتُغلق الجلسة إذا نجح
+-T TITLE        اسم الجلسة
+
+للبرامج داخل الجلسات، إن سمحت الإعدادات:
+--open FOLDER [--put COMMAND]
+                فتح جلسة أخرى، مع أمر ينتظر في سطر الأوامر
+--show FILE     عرض ملف Markdown بجانب الجلسة
+--say WORDS     إخبار المستخدم بشيء
+
+-h, --help      عرض هذه المساعدة
+-v, --version   عرض الإصدار</translation>
+    </message>
+    <message>
+        <source>The option %1 is not known.</source>
+        <translation>الخيار %1 غير معروف.</translation>
+    </message>
+    <message>
+        <source>Only one folder can be opened at a time.</source>
+        <translation>يمكن فتح مجلد واحد فقط في كل مرة.</translation>
+    </message>
+    <message>
+        <source>The folder %1 is not there.</source>
+        <translation>المجلد %1 غير موجود.</translation>
+    </message>
+</context>
+<context>
+    <name>Awake</name>
+    <message>
+        <source>Claude is working</source>
+        <translation>Claude يعمل الآن</translation>
+    </message>
+</context>
+<context>
+    <name>ChangesModel</name>
+    <message>
+        <source>Nothing can be read at the moment. Closing some sessions may help.</source>
+        <translation>تتعذّر القراءة الآن. قد يفيد إغلاق بعض الجلسات.</translation>
+    </message>
+    <message>
+        <source>new</source>
+        <translation>جديد</translation>
+    </message>
+    <message>
+        <source>deleted</source>
+        <translation>محذوف</translation>
+    </message>
+    <message>
+        <source>was %1</source>
+        <translation>كان %1</translation>
+    </message>
+    <message>
+        <source>This file is no text.</source>
+        <translation>هذا الملف ليس نصًا.</translation>
+    </message>
+    <message>
+        <source>There is more, too much to show here.</source>
+        <translation>للملف بقية أطول من أن تُعرض هنا.</translation>
+    </message>
+</context>
+<context>
+    <name>ChangesPanel</name>
+    <message>
+        <source>Changes</source>
+        <translation>التغييرات</translation>
+    </message>
+    <message>
+        <source>Files: %1</source>
+        <translation>الملفات: %1</translation>
+    </message>
+    <message>
+        <source>Close the changes</source>
+        <translation>إغلاق التغييرات</translation>
+    </message>
+    <message>
+        <source>Not committed</source>
+        <translation>منذ آخر إيداع</translation>
+    </message>
+    <message>
+        <source>This conversation</source>
+        <translation>هذه المحادثة</translation>
+    </message>
+    <message>
+        <source>Throw the note away</source>
+        <translation>حذف الملاحظة</translation>
+    </message>
+    <message>
+        <source>Open in the editor</source>
+        <translation>فتح في المحرر</translation>
+    </message>
+    <message>
+        <source>Note for Claude</source>
+        <translation>ملاحظة إلى Claude</translation>
+    </message>
+    <message>
+        <source>Notes: %1</source>
+        <translation>الملاحظات: %1</translation>
+    </message>
+    <message>
+        <source>Put into the message</source>
+        <translation>نقل إلى الرسالة</translation>
+    </message>
+    <message>
+        <source>Nothing has changed since the conversation began.</source>
+        <translation>لم يتغيّر شيء منذ بدء المحادثة.</translation>
+    </message>
+    <message>
+        <source>Nothing has changed since the last commit.</source>
+        <translation>لم يتغيّر شيء منذ آخر إيداع.</translation>
+    </message>
+    <message>
+        <source>Changes are found with Git, which is not installed here.</source>
+        <translation>تُعرف التغييرات عن طريق Git، وهو غير مثبّت هنا.</translation>
+    </message>
+    <message>
+        <source>This folder is not kept by Git, so nobody knows what changed in it.</source>
+        <translation>لا يتابع Git هذا المجلد، فلا يُعرف ما تغيّر فيه.</translation>
+    </message>
+    <message>
+        <source>This folder belongs to another user, so Git does not read it.</source>
+        <translation>هذا المجلد لمستخدم آخر، فلا يقرؤه Git.</translation>
+    </message>
+    <message>
+        <source>Git could not say what changed.</source>
+        <translation>لم يستطع Git معرفة ما تغيّر.</translation>
+    </message>
+    <message>
+        <source>Claude Code has not saved anything of this conversation yet.</source>
+        <translation>لم يحفظ Claude Code شيئًا من هذه المحادثة بعد.</translation>
+    </message>
+</context>
+<context>
+    <name>CommandBox</name>
+    <message>
+        <source>Command for Bash. Esc goes on in Bash itself.</source>
+        <translation>أمر لـ Bash. مع Esc تكمل في Bash نفسه.</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>مجلد</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>ملف</translation>
+    </message>
+</context>
+<context>
+    <name>FindBar</name>
+    <message>
+        <source>Find in this session</source>
+        <translation>بحث في هذه الجلسة</translation>
+    </message>
+    <message>
+        <source>Not found</source>
+        <translation>لا نتائج</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 من %2</translation>
+    </message>
+    <message>
+        <source>No pattern yet</source>
+        <translation>النمط غير مكتمل</translation>
+    </message>
+    <message>
+        <source>The one above</source>
+        <translation>النتيجة السابقة</translation>
+    </message>
+    <message>
+        <source>The one below</source>
+        <translation>النتيجة التالية</translation>
+    </message>
+    <message>
+        <source>Close the search</source>
+        <translation>إغلاق البحث</translation>
+    </message>
+    <message>
+        <source>Pattern</source>
+        <translation>نمط</translation>
+    </message>
+    <message>
+        <source>All sessions</source>
+        <translation>كل الجلسات</translation>
+    </message>
+    <message>
+        <source>In no other session</source>
+        <translation>لا يوجد في أي جلسة أخرى</translation>
+    </message>
+    <message>
+        <source>Search older messages</source>
+        <translation>بحث في الرسائل الأقدم</translation>
+    </message>
+</context>
+<context>
+    <name>FirstPage</name>
+    <message>
+        <source>No session is open</source>
+        <translation>لا جلسة مفتوحة</translation>
+    </message>
+    <message>
+        <source>Type to search, or press %1 for a new one.</source>
+        <translation>اكتب للبحث، أو اضغط %1 لجلسة جديدة.</translation>
+    </message>
+    <message>
+        <source>Type to search.</source>
+        <translation>اكتب للبحث.</translation>
+    </message>
+    <message>
+        <source>New session</source>
+        <translation>جلسة جديدة</translation>
+    </message>
+    <message>
+        <source>Add a project</source>
+        <translation>إضافة مشروع</translation>
+    </message>
+    <message>
+        <source>Go on with a conversation</source>
+        <translation>متابعة محادثة</translation>
+    </message>
+    <message>
+        <source>Begin in a project</source>
+        <translation>البدء في مشروع</translation>
+    </message>
+</context>
+<context>
+    <name>Fix</name>
+    <message>
+        <source>Did you mean this?</source>
+        <translation>هل تقصد هذا؟</translation>
+    </message>
+    <message>
+        <source>This branch isn&apos;t on the server yet:</source>
+        <translation>هذا الفرع ليس على الخادم بعد:</translation>
+    </message>
+    <message>
+        <source>See who uses the port:</source>
+        <translation>لمعرفة من يستخدم المنفذ:</translation>
+    </message>
+    <message>
+        <source>It can be installed:</source>
+        <translation>يمكن تثبيته:</translation>
+    </message>
+</context>
+<context>
+    <name>FoldedOutput</name>
+    <message>
+        <source>Show only the lines with these words</source>
+        <translation>إظهار الأسطر التي فيها هذه الكلمات فقط</translation>
+    </message>
+    <message>
+        <source>Close the list</source>
+        <translation>إغلاق القائمة</translation>
+    </message>
+    <message>
+        <source>No command has run here yet.</source>
+        <translation>لم يُنفَّذ أي أمر هنا بعد.</translation>
+    </message>
+    <message>
+        <source>No line has these words.</source>
+        <translation>لا سطر فيه هذه الكلمات.</translation>
+    </message>
+    <message>
+        <source>Without a command</source>
+        <translation>بلا أمر</translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation>فشل</translation>
+    </message>
+    <message>
+        <source>Lines: %1</source>
+        <translation>الأسطر: %1</translation>
+    </message>
+</context>
+<context>
+    <name>Helper</name>
+    <message>
+        <source>Explain what happened here, and what I can do.</source>
+        <translation>اشرح لي ما حدث هنا، وما الذي يمكنني فعله.</translation>
+    </message>
+    <message>
+        <source>The address must begin with https://, unless the model runs on this computer.</source>
+        <translation>يجب أن يبدأ العنوان بـ https://، إلا إن كان النموذج يعمل على هذا الجهاز.</translation>
+    </message>
+    <message>
+        <source>The key was not accepted.</source>
+        <translation>لم يُقبل المفتاح.</translation>
+    </message>
+    <message>
+        <source>Nobody answers at %1.</source>
+        <translation>لا أحد يجيب عند %1.</translation>
+    </message>
+    <message>
+        <source>The answer broke off.</source>
+        <translation>انقطع الجواب.</translation>
+    </message>
+    <message>
+        <source>The model %1 is not known there.</source>
+        <translation>النموذج %1 غير معروف هناك.</translation>
+    </message>
+    <message>
+        <source>There is no credit left for this key.</source>
+        <translation>لم يبقَ رصيد لهذا المفتاح.</translation>
+    </message>
+    <message>
+        <source>That was too long to send. Take some of the text out.</source>
+        <translation>هذا أطول من أن يُرسَل. احذف بعض النص.</translation>
+    </message>
+    <message>
+        <source>You asked too much in a short time, or reached a limit of your account. Try again later.</source>
+        <translation>سألت كثيرًا في وقت قصير، أو بلغت حدًّا في حسابك. حاول لاحقًا.</translation>
+    </message>
+    <message>
+        <source>The model is too busy now. Try again soon.</source>
+        <translation>النموذج مشغول جدًّا الآن. حاول بعد قليل.</translation>
+    </message>
+    <message>
+        <source>It didn&apos;t work: fault %1.</source>
+        <translation>لم ينجح الأمر: الخطأ %1.</translation>
+    </message>
+    <message>
+        <source>It didn&apos;t work. The answer was: %1</source>
+        <translation>لم ينجح الأمر. كان الجواب: %1</translation>
+    </message>
+    <message>
+        <source>The answer is too long, and ends here.</source>
+        <translation>الجواب أطول من اللازم، وينتهي هنا.</translation>
+    </message>
+    <message>
+        <source>The model declined to answer this.</source>
+        <translation>امتنع النموذج عن الإجابة عن هذا.</translation>
+    </message>
+</context>
+<context>
+    <name>HelperBox</name>
+    <message>
+        <source>Where the helper asks</source>
+        <translation>أين يسأل المساعد</translation>
+    </message>
+    <message>
+        <source>Ask the helper</source>
+        <translation>اسأل المساعد</translation>
+    </message>
+    <message>
+        <source>What do you want to do? Leave it empty to have this explained.</source>
+        <translation>ماذا تريد أن تفعل؟ اتركه فارغًا ليُشرح لك ما في الأسفل.</translation>
+    </message>
+    <message>
+        <source>What do you want to do?</source>
+        <translation>ماذا تريد أن تفعل؟</translation>
+    </message>
+    <message>
+        <source>This is sent, too. Take out what nobody else should read.</source>
+        <translation>يُرسَل هذا أيضًا. احذف منه ما لا تريد أن يقرأه غيرك.</translation>
+    </message>
+    <message>
+        <source>The last command and what it printed</source>
+        <translation>آخر أمر وما طبعه</translation>
+    </message>
+    <message>
+        <source>It goes to %1, model %2, and only when you send it.</source>
+        <translation>يذهب إلى %1، النموذج %2، ولا يذهب إلا حين ترسله.</translation>
+    </message>
+    <message>
+        <source>Use your own key for the Claude API, which costs money for each question, or a model on this computer. A subscription doesn&apos;t work here.</source>
+        <translation>استعمل مفتاحك الخاص لواجهة Claude البرمجية، وكل سؤال بها له ثمن، أو نموذجًا على هذا الجهاز. الاشتراك لا ينفع هنا.</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>العنوان</translation>
+    </message>
+    <message>
+        <source>Model</source>
+        <translation>النموذج</translation>
+    </message>
+    <message>
+        <source>Key. It is kept in the wallet of the desktop, for this address only.</source>
+        <translation>المفتاح. يُحفظ في محفظة سطح المكتب، لهذا العنوان وحده.</translation>
+    </message>
+    <message>
+        <source>Answer</source>
+        <translation>الجواب</translation>
+    </message>
+    <message>
+        <source>Put it at the prompt</source>
+        <translation>وضعه في سطر الأوامر</translation>
+    </message>
+    <message>
+        <source>Copy the code</source>
+        <translation>نسخ الكود</translation>
+    </message>
+    <message>
+        <source>It is thinking…</source>
+        <translation>يفكّر…</translation>
+    </message>
+    <message>
+        <source>The wallet stayed shut. The key is forgotten when the terminal closes.</source>
+        <translation>بقيت المحفظة مغلقة. يُنسى المفتاح حين تُغلق الطرفية.</translation>
+    </message>
+    <message>
+        <source>This could not be saved in the settings file.</source>
+        <translation>تعذّر الحفظ في ملف الإعدادات.</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>إرسال</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>إيقاف</translation>
+    </message>
+    <message>
+        <source>Change where it asks…</source>
+        <translation>تغيير مكان السؤال…</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>حفظ</translation>
+    </message>
+    <message>
+        <source>Forget the key</source>
+        <translation>نسيان المفتاح</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+</context>
+<context>
+    <name>Library</name>
+    <message>
+        <source>New session</source>
+        <translation>جلسة جديدة</translation>
+    </message>
+    <message>
+        <source>New session beside this one</source>
+        <translation>جلسة جديدة بجانب هذه</translation>
+    </message>
+    <message>
+        <source>Go to the session that waits longest</source>
+        <translation>انتقال إلى الجلسة الأطول انتظارًا</translation>
+    </message>
+    <message>
+        <source>Add a project</source>
+        <translation>إضافة مشروع</translation>
+    </message>
+    <message>
+        <source>Show or hide the sidebar</source>
+        <translation>إظهار الشريط الجانبي أو إخفاؤه</translation>
+    </message>
+    <message>
+        <source>Rename the session</source>
+        <translation>تغيير اسم الجلسة</translation>
+    </message>
+    <message>
+        <source>Make this folder a project</source>
+        <translation>جعل هذا المجلد مشروعًا</translation>
+    </message>
+    <message>
+        <source>Write a long message</source>
+        <translation>كتابة رسالة طويلة</translation>
+    </message>
+    <message>
+        <source>Read Claude&apos;s reply as a page</source>
+        <translation>قراءة رد Claude في صفحة</translation>
+    </message>
+    <message>
+        <source>Read a Markdown file as a page</source>
+        <translation>قراءة ملف Markdown في صفحة</translation>
+    </message>
+    <message>
+        <source>Show what changed in the files</source>
+        <translation>عرض ما تغيّر في الملفات</translation>
+    </message>
+    <message>
+        <source>Find in this session</source>
+        <translation>بحث في هذه الجلسة</translation>
+    </message>
+    <message>
+        <source>Flip the direction of the paragraph</source>
+        <translation>عكس اتجاه الفقرة</translation>
+    </message>
+    <message>
+        <source>Bigger text</source>
+        <translation>تكبير النص</translation>
+    </message>
+    <message>
+        <source>Smaller text</source>
+        <translation>تصغير النص</translation>
+    </message>
+    <message>
+        <source>Text in its usual size</source>
+        <translation>النص بحجمه المعتاد</translation>
+    </message>
+    <message>
+        <source>Open this session in its own window</source>
+        <translation>فتح هذه الجلسة في نافذة مستقلة</translation>
+    </message>
+    <message>
+        <source>Save a command to use again</source>
+        <translation>حفظ أمر لاستعماله لاحقًا</translation>
+    </message>
+    <message>
+        <source>Ask the helper</source>
+        <translation>اسأل المساعد</translation>
+    </message>
+    <message>
+        <source>Save the text of this session in a file</source>
+        <translation>حفظ نص هذه الجلسة في ملف</translation>
+    </message>
+    <message>
+        <source>Open the text of this session in the editor</source>
+        <translation>فتح نص هذه الجلسة في المحرر</translation>
+    </message>
+    <message>
+        <source>Show the commands with their output folded</source>
+        <translation>عرض الأوامر مع طي نواتجها</translation>
+    </message>
+    <message>
+        <source>Put letters on paths and links</source>
+        <translation>وضع حروف على المسارات والروابط</translation>
+    </message>
+    <message>
+        <source>Go to the first session, and to the others with 2 to 9</source>
+        <translation>الانتقال إلى الجلسة الأولى، وإلى غيرها بالأرقام من 2 إلى 9</translation>
+    </message>
+    <message>
+        <source>Copy the selection</source>
+        <translation>نسخ المحدد</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>لصق</translation>
+    </message>
+    <message>
+        <source>Next session</source>
+        <translation>الجلسة التالية</translation>
+    </message>
+    <message>
+        <source>Previous session</source>
+        <translation>الجلسة السابقة</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>الإعدادات</translation>
+    </message>
+    <message>
+        <source>Look for anything there is</source>
+        <translation>البحث في كل شيء</translation>
+    </message>
+    <message>
+        <source>Go to another session or project</source>
+        <translation>الانتقال إلى جلسة أخرى أو مشروع آخر</translation>
+    </message>
+    <message>
+        <source>command</source>
+        <translation>أمر</translation>
+    </message>
+    <message>
+        <source>message</source>
+        <translation>رسالة</translation>
+    </message>
+    <message>
+        <source>Go to the sidebar</source>
+        <translation>انتقال إلى الشريط الجانبي</translation>
+    </message>
+    <message>
+        <source>Close the session</source>
+        <translation>إغلاق الجلسة</translation>
+    </message>
+    <message>
+        <source>Stop everything and close</source>
+        <translation>إيقاف كل شيء وإغلاق النافذة</translation>
+    </message>
+    <message>
+        <source>open here</source>
+        <translation>مفتوحة هنا</translation>
+    </message>
+    <message>
+        <source>failed</source>
+        <translation>فشل</translation>
+    </message>
+    <message>
+        <source>new session there</source>
+        <translation>جلسة جديدة فيه</translation>
+    </message>
+    <message>
+        <source>Give this session the whole place, or show the others again</source>
+        <translation>تكبير الجلسة لتملأ المكان، أو إظهار الجلسات الأخرى</translation>
+    </message>
+    <message>
+        <source>Bring back the closed session</source>
+        <translation>استعادة الجلسة المغلقة</translation>
+    </message>
+    <message>
+        <source>Copy the last output or reply</source>
+        <translation>نسخ آخر المخرجات أو آخر رد</translation>
+    </message>
+    <message>
+        <source>Go up to the command before</source>
+        <translation>صعود إلى الأمر السابق</translation>
+    </message>
+    <message>
+        <source>Go down to the next command</source>
+        <translation>نزول إلى الأمر التالي</translation>
+    </message>
+    <message>
+        <source>Go to the session on the left</source>
+        <translation>انتقال إلى الجلسة على اليسار</translation>
+    </message>
+    <message>
+        <source>Go to the session on the right</source>
+        <translation>انتقال إلى الجلسة على اليمين</translation>
+    </message>
+    <message>
+        <source>Go to the session above</source>
+        <translation>انتقال إلى الجلسة في الأعلى</translation>
+    </message>
+    <message>
+        <source>Go to the session below</source>
+        <translation>انتقال إلى الجلسة في الأسفل</translation>
+    </message>
+</context>
+<context>
+    <name>LimitWords</name>
+    <message>
+        <source>Five hours</source>
+        <translation>الساعات الخمس</translation>
+    </message>
+    <message>
+        <source>Week</source>
+        <translation>الأسبوع</translation>
+    </message>
+    <message>
+        <source>Week, %1</source>
+        <translation>الأسبوع، %1</translation>
+    </message>
+    <message>
+        <source>%1: %2 used</source>
+        <translation>%1: استُهلك %2</translation>
+    </message>
+    <message>
+        <source>%1: %2 used, begins anew: %3</source>
+        <translation>%1: استُهلك %2، ويتجدد: %3</translation>
+    </message>
+</context>
+<context>
+    <name>Limits</name>
+    <message>
+        <source>5 hours</source>
+        <translation>5 ساعات</translation>
+    </message>
+    <message>
+        <source>Week</source>
+        <translation>الأسبوع</translation>
+    </message>
+</context>
+<context>
+    <name>LinkTip</name>
+    <message>
+        <source>Ctrl and a click open it</source>
+        <translation>يُفتح بالضغط عليه مع Ctrl</translation>
+    </message>
+</context>
+<context>
+    <name>Main</name>
+    <message>
+        <source>Closing the session stops what runs in it:</source>
+        <translation>إغلاق الجلسة يوقف ما يعمل فيها:</translation>
+    </message>
+    <message>
+        <source>Stop and close</source>
+        <translation>إيقاف وإغلاق</translation>
+    </message>
+    <message>
+        <source>A message there was not sent. It would be deleted.</source>
+        <translation>فيها رسالة لم تُرسل، وستُحذف.</translation>
+    </message>
+    <message>
+        <source>Delete and close</source>
+        <translation>حذف وإغلاق</translation>
+    </message>
+    <message>
+        <source>This stops what runs in all sessions:</source>
+        <translation>هذا يوقف ما يعمل في جميع الجلسات:</translation>
+    </message>
+    <message>
+        <source>Terminal</source>
+        <translation>الطرفية</translation>
+    </message>
+    <message>
+        <source>Closing the window stops what runs in it:</source>
+        <translation>إغلاق النافذة يوقف ما يعمل فيها:</translation>
+    </message>
+    <message>
+        <source>This works in the main window.</source>
+        <translation>هذا يعمل في النافذة الرئيسية.</translation>
+    </message>
+    <message>
+        <source>Bring a session down from the top, or hide it</source>
+        <translation>إنزال جلسة من أعلى الشاشة أو إخفاؤها</translation>
+    </message>
+    <message>
+        <source>The desktop gave no key for the session at the top.</source>
+        <translation>لم يُعطِ سطح المكتب زرًّا للجلسة في أعلى الشاشة.</translation>
+    </message>
+    <message>
+        <source>A program wants to show you this page: %1</source>
+        <translation>يريد برنامج أن يعرض لك هذه الصفحة: %1</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>حسنًا</translation>
+    </message>
+    <message>
+        <source>Choose the folder of the project</source>
+        <translation>اختيار مجلد المشروع</translation>
+    </message>
+    <message>
+        <source>Choose a Markdown file</source>
+        <translation>اختيار ملف Markdown</translation>
+    </message>
+    <message>
+        <source>Session</source>
+        <translation>جلسة</translation>
+    </message>
+    <message>
+        <source>Save the text of this session</source>
+        <translation>حفظ نص هذه الجلسة</translation>
+    </message>
+    <message>
+        <source>Programs in a session may not do this. The person can allow it in the settings, under Advanced.</source>
+        <translation>لا يُسمح للبرامج داخل الجلسات بهذا. يمكن للمستخدم السماح به من الإعدادات المتقدمة.</translation>
+    </message>
+    <message>
+        <source>Only programs in a session of Seaglass can do this.</source>
+        <translation>هذا متاح فقط للبرامج داخل جلسات الطرفية.</translation>
+    </message>
+    <message>
+        <source>This was asked for too often. Try again in a while.</source>
+        <translation>تكرّر هذا الطلب كثيرًا. حاول مجددًا بعد قليل.</translation>
+    </message>
+    <message>
+        <source>This can&apos;t be shown. Only Markdown files can.</source>
+        <translation>لا يمكن عرض هذا. تُعرض ملفات Markdown فقط.</translation>
+    </message>
+    <message>
+        <source>Seaglass has no window that answers.</source>
+        <translation>لا نافذة مفتوحة للطرفية تستجيب.</translation>
+    </message>
+</context>
+<context>
+    <name>Notice</name>
+    <message>
+        <source>This text has several lines, and the shell would run each one at once.</source>
+        <translation>في هذا النص عدة أسطر، وستُنفَّذ أوامره فور لصقه.</translation>
+    </message>
+    <message>
+        <source>This text has hidden signs that change the order of its letters. They are written out here.</source>
+        <translation>في هذا النص رموز خفيّة تغيّر ترتيب حروفه. تراها هنا مكتوبة.</translation>
+    </message>
+    <message>
+        <source>The copied text has hidden signs that change the order of its letters.</source>
+        <translation>في النص المنسوخ رموز خفيّة تغيّر ترتيب حروفه.</translation>
+    </message>
+    <message>
+        <source>This link leads to another address than the one it shows.</source>
+        <translation>يقود هذا الرابط إلى عنوان غير الذي يظهر فيه.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Keep it</source>
+        <translation>إبقاء النص كما هو</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>فتح</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>لصق</translation>
+    </message>
+    <message>
+        <source>Paste safe copy</source>
+        <translation>لصق نسخة آمنة</translation>
+    </message>
+    <message>
+        <source>Use a safe copy</source>
+        <translation>استخدام نسخة آمنة</translation>
+    </message>
+</context>
+<context>
+    <name>Offer</name>
+    <message>
+        <source>Resume this conversation</source>
+        <translation>متابعة هذه المحادثة</translation>
+    </message>
+    <message>
+        <source>Run this again</source>
+        <translation>تشغيل هذا الأمر مرة أخرى</translation>
+    </message>
+    <message>
+        <source>No</source>
+        <translation>لا</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>متابعة</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>تشغيل</translation>
+    </message>
+</context>
+<context>
+    <name>Palette</name>
+    <message>
+        <source>Sessions and projects</source>
+        <translation>الجلسات والمشاريع</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>الإجراءات</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <translation>المحفوظات</translation>
+    </message>
+    <message>
+        <source>Conversations with Claude</source>
+        <translation>المحادثات مع Claude</translation>
+    </message>
+    <message>
+        <source>Commands from before</source>
+        <translation>أوامر سابقة</translation>
+    </message>
+    <message>
+        <source>Go to a session or project</source>
+        <translation>انتقال إلى جلسة أو مشروع</translation>
+    </message>
+    <message>
+        <source>Search or run anything</source>
+        <translation>بحث أو تنفيذ أي شيء</translation>
+    </message>
+    <message>
+        <source>Older conversations are still being read.</source>
+        <translation>ما زالت المحادثات الأقدم قيد القراءة.</translation>
+    </message>
+    <message>
+        <source>Nothing fits.</source>
+        <translation>لا نتائج مطابقة.</translation>
+    </message>
+    <message>
+        <source>%1 only opens the conversation for reading.</source>
+        <translation>يفتح %1 المحادثة للقراءة فقط.</translation>
+    </message>
+    <message>
+        <source>%1 deletes it.</source>
+        <translation>%1 لحذفه.</translation>
+    </message>
+    <message>
+        <source>%1 saves it to use again.</source>
+        <translation>%1 لحفظه واستعماله لاحقًا.</translation>
+    </message>
+</context>
+<context>
+    <name>Question</name>
+    <message>
+        <source>and %1 more</source>
+        <translation>و%1 غيرها</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+</context>
+<context>
+    <name>Reading</name>
+    <message>
+        <source>Nothing can be read at the moment. Closing some sessions may help.</source>
+        <translation>تتعذّر القراءة الآن. قد يفيد إغلاق بعض الجلسات.</translation>
+    </message>
+    <message>
+        <source>There is nothing to open at %1.</source>
+        <translation>لا شيء يمكن فتحه في %1.</translation>
+    </message>
+</context>
+<context>
+    <name>ReadingPanel</name>
+    <message>
+        <source>There is no reply to read. Claude Code has not run in this session yet.</source>
+        <translation>لا يوجد رد لقراءته. لم يعمل Claude Code في هذه الجلسة بعد.</translation>
+    </message>
+    <message>
+        <source>Earlier reply</source>
+        <translation>الرد السابق</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>رجوع</translation>
+    </message>
+    <message>
+        <source>Later reply</source>
+        <translation>الرد التالي</translation>
+    </message>
+    <message>
+        <source>Open in the editor</source>
+        <translation>فتح في المحرر</translation>
+    </message>
+    <message>
+        <source>Close the page</source>
+        <translation>إغلاق الصفحة</translation>
+    </message>
+    <message>
+        <source>Claude&apos;s reply</source>
+        <translation>رد Claude</translation>
+    </message>
+    <message>
+        <source>Copy the code</source>
+        <translation>نسخ الكود</translation>
+    </message>
+    <message>
+        <source>The reply goes on, but it is too long for this page.</source>
+        <translation>للرد بقية، لكنه أطول مما تتسع له هذه الصفحة.</translation>
+    </message>
+    <message>
+        <source>The file goes on, but it is too long for this page.</source>
+        <translation>للملف بقية، لكنه أطول مما تتسع له هذه الصفحة.</translation>
+    </message>
+    <message>
+        <source>%1 can&apos;t be read. The file may be gone.</source>
+        <translation>تتعذّر قراءة %1. ربما لم يعد الملف موجودًا.</translation>
+    </message>
+    <message>
+        <source>%1 is empty.</source>
+        <translation>الملف %1 فارغ.</translation>
+    </message>
+    <message>
+        <source>Claude Code has not saved anything of this conversation yet.</source>
+        <translation>لم يحفظ Claude Code شيئًا من هذه المحادثة بعد.</translation>
+    </message>
+    <message>
+        <source>Claude has not replied yet.</source>
+        <translation>لم يرد Claude بعد.</translation>
+    </message>
+    <message>
+        <source>New reply</source>
+        <translation>رد جديد</translation>
+    </message>
+    <message>
+        <source>This link leads to another address than the one it shows.</source>
+        <translation>يقود هذا الرابط إلى عنوان غير الذي يظهر فيه.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>فتح</translation>
+    </message>
+</context>
+<context>
+    <name>Reasons</name>
+    <message>
+        <source>it was not found</source>
+        <translation>غير موجود</translation>
+    </message>
+    <message>
+        <source>permission is missing</source>
+        <translation>لا إذن بالوصول</translation>
+    </message>
+    <message>
+        <source>the disk is full</source>
+        <translation>القرص ممتلئ</translation>
+    </message>
+    <message>
+        <source>the disk can only be read</source>
+        <translation>القرص للقراءة فقط</translation>
+    </message>
+    <message>
+        <source>the disk has a fault</source>
+        <translation>في القرص عطل</translation>
+    </message>
+    <message>
+        <source>there is not enough memory</source>
+        <translation>الذاكرة لا تكفي</translation>
+    </message>
+    <message>
+        <source>too much is open at once</source>
+        <translation>عدد البرامج والملفات المفتوحة بلغ الحد الأقصى</translation>
+    </message>
+    <message>
+        <source>there is a folder in its place</source>
+        <translation>في مكانه مجلد</translation>
+    </message>
+    <message>
+        <source>the file is not a program</source>
+        <translation>الملف ليس برنامجًا</translation>
+    </message>
+    <message>
+        <source>the file is not readable text</source>
+        <translation>الملف ليس نصًا مقروءًا</translation>
+    </message>
+    <message>
+        <source>the reason is unknown</source>
+        <translation>السبب غير معروف</translation>
+    </message>
+    <message>
+        <source>error %1 of the system</source>
+        <translation>خطأ النظام رقم %1</translation>
+    </message>
+    <message>
+        <source>The folder %1 is not there.</source>
+        <translation>المجلد %1 غير موجود.</translation>
+    </message>
+    <message>
+        <source>The system gave no terminal: %1.</source>
+        <translation>لم يوفّر النظام طرفية: %1.</translation>
+    </message>
+    <message>
+        <source>%1 could not start: %2.</source>
+        <translation>تعذّر تشغيل %1: %2.</translation>
+    </message>
+    <message>
+        <source>This session still runs in another version of the terminal. Starting it again stops what runs there.</source>
+        <translation>ما زالت هذه الجلسة تعمل في إصدار آخر من الطرفية. تشغيلها من جديد يوقف ما يعمل هناك.</translation>
+    </message>
+    <message>
+        <source>There is no program to run.</source>
+        <translation>لا يوجد برنامج للتشغيل.</translation>
+    </message>
+</context>
+<context>
+    <name>SavedCommand</name>
+    <message>
+        <source>Fill in the command</source>
+        <translation>املأ فراغات الأمر</translation>
+    </message>
+    <message>
+        <source>Save a command to use again</source>
+        <translation>حفظ أمر لاستعماله لاحقًا</translation>
+    </message>
+    <message>
+        <source>Command</source>
+        <translation>الأمر</translation>
+    </message>
+    <message>
+        <source>Write %1 where something is filled in each time.</source>
+        <translation>اكتب %1 في كل موضع يتغيّر من مرة إلى أخرى.</translation>
+    </message>
+    <message>
+        <source>name</source>
+        <translation>الاسم</translation>
+    </message>
+    <message>
+        <source>Put it at the prompt</source>
+        <translation>وضعه في سطر الأوامر</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>حفظ</translation>
+    </message>
+    <message>
+        <source>Only for %1</source>
+        <translation>للمشروع %1 فقط</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+</context>
+<context>
+    <name>SavedMessages</name>
+    <message>
+        <source>Delete this saved message</source>
+        <translation>حذف هذه الرسالة المحفوظة</translation>
+    </message>
+    <message>
+        <source>No message was saved yet. Write one, then save it here.</source>
+        <translation>لا رسائل محفوظة بعد. اكتب رسالة ثم احفظها من هنا.</translation>
+    </message>
+    <message>
+        <source>Save what is written</source>
+        <translation>حفظ المكتوب</translation>
+    </message>
+    <message>
+        <source>Only for %1</source>
+        <translation>للمشروع %1 فقط</translation>
+    </message>
+</context>
+<context>
+    <name>SessionPanel</name>
+    <message>
+        <source>Make this folder a project</source>
+        <translation>جعل هذا المجلد مشروعًا</translation>
+    </message>
+    <message>
+        <source>Close the session</source>
+        <translation>إغلاق الجلسة</translation>
+    </message>
+    <message>
+        <source>The writing box is for sessions with Claude Code.</source>
+        <translation>مربّع الكتابة مخصّص للجلسات التي يعمل فيها Claude Code.</translation>
+    </message>
+    <message>
+        <source>Enter starts it again.</source>
+        <translation>مفتاح Enter يشغّلها من جديد.</translation>
+    </message>
+    <message>
+        <source>Show the others again</source>
+        <translation>إظهار الجلسات الأخرى</translation>
+    </message>
+    <message>
+        <source>A program says: %1</source>
+        <translation>يقول برنامج: %1</translation>
+    </message>
+    <message>
+        <source>Changes</source>
+        <translation>التغييرات</translation>
+    </message>
+    <message>
+        <source>Files: %1</source>
+        <translation>الملفات: %1</translation>
+    </message>
+    <message>
+        <source>5 hours</source>
+        <translation>5 ساعات</translation>
+    </message>
+    <message>
+        <source>Week</source>
+        <translation>الأسبوع</translation>
+    </message>
+    <message>
+        <source>%1% full</source>
+        <translation>امتلأت %1%</translation>
+    </message>
+    <message>
+        <source>Give this session the whole place</source>
+        <translation>تكبير الجلسة لتملأ المكان</translation>
+    </message>
+    <message>
+        <source>Back to the other sessions</source>
+        <translation>إعادة إلى الجلسات الأخرى</translation>
+    </message>
+    <message>
+        <source>Answer %1: %2</source>
+        <translation>الإجابة %1: %2</translation>
+    </message>
+    <message>
+        <source>Go up to this command: %1</source>
+        <translation>الصعود إلى هذا الأمر: %1</translation>
+    </message>
+    <message>
+        <source>At 100%, Claude Code shortens the conversation by itself, and details get lost. /compact does it now, at a moment you choose. /clear begins a new one.</source>
+        <translation>عند 100% يختصر Claude Code المحادثة من تلقاء نفسه فتضيع منها تفاصيل. الأمر /compact يختصرها الآن في وقت تختاره أنت، والأمر /clear يبدأ محادثة جديدة.</translation>
+    </message>
+    <message>
+        <source>Open the link</source>
+        <translation>فتح الرابط</translation>
+    </message>
+    <message>
+        <source>Copy the address</source>
+        <translation>نسخ العنوان</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>نسخ</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>لصق</translation>
+    </message>
+    <message>
+        <source>Copy Claude&apos;s last reply</source>
+        <translation>نسخ آخر رد من Claude</translation>
+    </message>
+    <message>
+        <source>Copy the last output</source>
+        <translation>نسخ آخر المخرجات</translation>
+    </message>
+    <message>
+        <source>Ask the helper</source>
+        <translation>اسأل المساعد</translation>
+    </message>
+    <message>
+        <source>Save all of the text…</source>
+        <translation>حفظ النص كله…</translation>
+    </message>
+    <message>
+        <source>Open all of the text in the editor</source>
+        <translation>فتح النص كله في المحرر</translation>
+    </message>
+    <message>
+        <source>Find</source>
+        <translation>بحث</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsPanel</name>
+    <message>
+        <source>Copy as soon as you select</source>
+        <translation>النسخ فور التحديد</translation>
+    </message>
+    <message>
+        <source>What you select with the mouse replaces what was copied before</source>
+        <translation>ما تحدده بالفأرة يحل محل ما نُسخ من قبل</translation>
+    </message>
+    <message>
+        <source>Keep the command above its long output</source>
+        <translation>إبقاء الأمر ظاهرًا فوق ناتجه الطويل</translation>
+    </message>
+    <message>
+        <source>A click on it goes up to where it was typed</source>
+        <translation>النقر عليه ينقلك إلى موضع كتابته</translation>
+    </message>
+    <message>
+        <source>Fold and filter the output</source>
+        <translation>طي الناتج وتصفيته</translation>
+    </message>
+    <message>
+        <source>%1 lists the commands with their output folded, and finds lines in it</source>
+        <translation>‏%1 يعرض الأوامر ونواتجها مطوية، ويبحث في أسطرها</translation>
+    </message>
+    <message>
+        <source>Letters on paths and links</source>
+        <translation>حروف على المسارات والروابط</translation>
+    </message>
+    <message>
+        <source>%1 shows them. A letter copies, and with Shift it opens</source>
+        <translation>‏%1 يُظهرها. الحرف ينسخ، ومع Shift يفتح</translation>
+    </message>
+    <message>
+        <source>Last printed line in the sidebar</source>
+        <translation>آخر سطر مطبوع في الشريط الجانبي</translation>
+    </message>
+    <message>
+        <source>Below each session</source>
+        <translation>تحت كل جلسة</translation>
+    </message>
+    <message>
+        <source>A sign beside the clock</source>
+        <translation>أيقونة بجانب الساعة</translation>
+    </message>
+    <message>
+        <source>It says who waits for you, and a click leads there</source>
+        <translation>تُظهر من ينتظرك، والنقر عليها يوصلك إليه</translation>
+    </message>
+    <message>
+        <source>Sessions in their own windows</source>
+        <translation>جلسات في نوافذ مستقلة</translation>
+    </message>
+    <message>
+        <source>From the menu of a session in the sidebar</source>
+        <translation>من قائمة الجلسة في الشريط الجانبي</translation>
+    </message>
+    <message>
+        <source>One key brings a session down from the top</source>
+        <translation>زر واحد يُنزل جلسة من أعلى الشاشة</translation>
+    </message>
+    <message>
+        <source>The desktop asks you for the key. It works while the program runs.</source>
+        <translation>يسألك سطح المكتب عن الزر، ويعمل ما دام البرنامج مفتوحًا.</translation>
+    </message>
+    <message>
+        <source>Help after common mistakes</source>
+        <translation>المساعدة بعد الأخطاء الشائعة</translation>
+    </message>
+    <message>
+        <source>Fixed rules, without AI. Tab puts the line at the prompt, and nothing runs by itself.</source>
+        <translation>قواعد ثابتة بلا ذكاء اصطناعي. يضع Tab الأمر في سطر الأوامر، ولا يُنفَّذ شيء تلقائيًا.</translation>
+    </message>
+    <message>
+        <source>Let Claude open sessions</source>
+        <translation>السماح لـ Claude بفتح الجلسات</translation>
+    </message>
+    <message>
+        <source>Programs in a session can open another one, show you a page or tell you something. They learn how from %1</source>
+        <translation>يمكن للبرامج داخل جلسة أن تفتح جلسة أخرى أو تعرض لك صفحة أو تخبرك بشيء. تعرف الطريقة من %1</translation>
+    </message>
+    <message>
+        <source>Write commands in a box</source>
+        <translation>كتابة الأوامر في مربع خاص</translation>
+    </message>
+    <message>
+        <source>It suggests what you ran before and the files there, while Bash waits for a command. Programs have the session for themselves.</source>
+        <translation>يقترح ما شغّلته من قبل والملفات الموجودة، ما دام Bash ينتظر أمرًا. وحين يعمل برنامج تكون الجلسة كلها له.</translation>
+    </message>
+    <message>
+        <source>A helper with AI</source>
+        <translation>مساعد بالذكاء الاصطناعي</translation>
+    </message>
+    <message>
+        <source>From the menu of a session. It explains what a command said or finds one, with your own key or a model on this computer. You see what is sent, and it never runs anything.</source>
+        <translation>من قائمة الجلسة. يشرح ما قاله أمر أو يجد لك أمرًا، بمفتاحك أو بنموذج على هذا الجهاز. ترى ما يُرسَل، ولا يشغّل شيئًا أبدًا.</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>الإعدادات</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>اللغة</translation>
+    </message>
+    <message>
+        <source>As the system</source>
+        <translation>حسب النظام</translation>
+    </message>
+    <message>
+        <source>Look</source>
+        <translation>المظهر</translation>
+    </message>
+    <message>
+        <source>Text and language</source>
+        <translation>النص واللغة</translation>
+    </message>
+    <message>
+        <source>Sessions</source>
+        <translation>الجلسات</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>متقدمة</translation>
+    </message>
+    <message>
+        <source>Shortcuts</source>
+        <translation>الاختصارات</translation>
+    </message>
+    <message>
+        <source>Groups of settings</source>
+        <translation>مجموعات الإعدادات</translation>
+    </message>
+    <message>
+        <source>Find a setting</source>
+        <translation>ابحث عن إعداد</translation>
+    </message>
+    <message>
+        <source>Day and night</source>
+        <translation>النهار والليل</translation>
+    </message>
+    <message>
+        <source>Day</source>
+        <translation>نهاري</translation>
+    </message>
+    <message>
+        <source>Night</source>
+        <translation>ليلي</translation>
+    </message>
+    <message>
+        <source>Glass</source>
+        <translation>الزجاج</translation>
+    </message>
+    <message>
+        <source>Its colour, by day and at night</source>
+        <translation>لونه في النهار والليل</translation>
+    </message>
+    <message>
+        <source>Smoke</source>
+        <translation>دخاني</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>أزرق</translation>
+    </message>
+    <message>
+        <source>Teal</source>
+        <translation>فيروزي</translation>
+    </message>
+    <message>
+        <source>Colours at night</source>
+        <translation>ألوان الليل</translation>
+    </message>
+    <message>
+        <source>Colours by day</source>
+        <translation>ألوان النهار</translation>
+    </message>
+    <message>
+        <source>Of sessions, also those from Konsole. Every colour stays readable.</source>
+        <translation>ألوان الجلسات، ومنها ألوان Konsole. تبقى كل الألوان مقروءة.</translation>
+    </message>
+    <message>
+        <source>Text size</source>
+        <translation>حجم النص</translation>
+    </message>
+    <message>
+        <source>Arabic letters</source>
+        <translation>الخط العربي</translation>
+    </message>
+    <message>
+        <source>In sessions, replies and messages</source>
+        <translation>في الجلسات والردود والرسائل</translation>
+    </message>
+    <message>
+        <source>Modern</source>
+        <translation>حديث</translation>
+    </message>
+    <message>
+        <source>Naskh</source>
+        <translation>نسخ</translation>
+    </message>
+    <message>
+        <source>Latin letters</source>
+        <translation>الحروف اللاتينية</translation>
+    </message>
+    <message>
+        <source>In sessions. Only fonts whose letters are all equally wide</source>
+        <translation>في الجلسات. الخطوط المتساوية عرض الحروف فقط</translation>
+    </message>
+    <message>
+        <source>Space between lines</source>
+        <translation>المسافة بين الأسطر</translation>
+    </message>
+    <message>
+        <source>Small</source>
+        <translation>صغيرة</translation>
+    </message>
+    <message>
+        <source>Usual</source>
+        <translation>معتادة</translation>
+    </message>
+    <message>
+        <source>Large</source>
+        <translation>كبيرة</translation>
+    </message>
+    <message>
+        <source>Press Claude&apos;s answers with the mouse</source>
+        <translation>اختيار إجابات Claude بالفأرة</translation>
+    </message>
+    <message>
+        <source>The answers below a question become rows. A press types its number, as the key does, and nothing more.</source>
+        <translation>تصير الإجابات تحت السؤال صفوفًا. والضغط على أحدها يكتب رقمه كما يفعل المفتاح، ولا شيء غير ذلك.</translation>
+    </message>
+    <message>
+        <source>Settings file</source>
+        <translation>ملف الإعدادات</translation>
+    </message>
+    <message>
+        <source>Everything here also stands there, as text</source>
+        <translation>فيه كل ما هنا مكتوبًا</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>فتح</translation>
+    </message>
+    <message>
+        <source>What the keys do</source>
+        <translation>ما تفعله المفاتيح</translation>
+    </message>
+    <message>
+        <source>Change…</source>
+        <translation>تغيير…</translation>
+    </message>
+    <message>
+        <source>No setting has these words.</source>
+        <translation>لا إعداد فيه هذه الكلمات.</translation>
+    </message>
+    <message>
+        <source>Solid panels</source>
+        <translation>لوحات غير شفافة</translation>
+    </message>
+    <message>
+        <source>Nothing shines through them</source>
+        <translation>لا يظهر ما خلفها</translation>
+    </message>
+    <message>
+        <source>Alerts</source>
+        <translation>التنبيهات</translation>
+    </message>
+    <message>
+        <source>When a session out of sight needs you or has finished</source>
+        <translation>عند انتهاء جلسة غير ظاهرة أو توقفها في انتظار رد</translation>
+    </message>
+    <message>
+        <source>For 14 days, so that it is there after a restart</source>
+        <translation>مدة 14 يومًا، لتجده بعد إعادة التشغيل</translation>
+    </message>
+    <message>
+        <source>Commands in the search</source>
+        <translation>الأوامر في البحث</translation>
+    </message>
+    <message>
+        <source>What you ran is remembered, except what begins with a space</source>
+        <translation>يُحفظ ما نفّذته، إلا ما يبدأ بمسافة</translation>
+    </message>
+    <message>
+        <source>Clear…</source>
+        <translation>مسح…</translation>
+    </message>
+    <message>
+        <source>Stay awake while Claude works</source>
+        <translation>منع السكون أثناء عمل Claude</translation>
+    </message>
+    <message>
+        <source>The computer does not go to sleep by itself during a reply</source>
+        <translation>لا يدخل الحاسوب في وضع السكون من تلقاء نفسه أثناء الرد</translation>
+    </message>
+    <message>
+        <source>Show Claude&apos;s limits</source>
+        <translation>إظهار حدود Claude</translation>
+    </message>
+    <message>
+        <source>What is used of them, and when a conversation is nearly full</source>
+        <translation>ما استُهلك منها، ومتى تقارب المحادثة الامتلاء</translation>
+    </message>
+    <message>
+        <source>Sessions go on when the window closes</source>
+        <translation>بقاء الجلسات بعد إغلاق النافذة</translation>
+    </message>
+    <message>
+        <source>What runs is there again when it opens</source>
+        <translation>ما يعمل فيها تجده كما هو عند فتحها من جديد</translation>
+    </message>
+    <message>
+        <source>Arrow keys follow the text</source>
+        <translation>مفاتيح الأسهم تتبع اتجاه النص</translation>
+    </message>
+    <message>
+        <source>Left always goes left, also in Arabic</source>
+        <translation>السهم الأيسر يتجه يسارًا دائمًا، حتى في النص العربي</translation>
+    </message>
+    <message>
+        <source>Keep the output of sessions</source>
+        <translation>حفظ مخرجات الجلسات</translation>
+    </message>
+    <message>
+        <source>The output of all sessions that was kept is deleted. What is on the screen stays.</source>
+        <translation>تُحذف المخرجات المحفوظة لكل الجلسات، ويبقى ما على الشاشة.</translation>
+    </message>
+    <message>
+        <source>Delete and stop keeping</source>
+        <translation>حذف وإيقاف الحفظ</translation>
+    </message>
+    <message>
+        <source>Lines you can scroll back</source>
+        <translation>عدد الأسطر التي يمكن الرجوع إليها</translation>
+    </message>
+    <message>
+        <source>In each session, about. Many lines take much memory.</source>
+        <translation>تقريبًا في كل جلسة. الأسطر الكثيرة تستهلك ذاكرة كبيرة.</translation>
+    </message>
+    <message>
+        <source>Change the shortcuts…</source>
+        <translation>تغيير الاختصارات…</translation>
+    </message>
+    <message>
+        <source>Open the settings file</source>
+        <translation>فتح ملف الإعدادات</translation>
+    </message>
+    <message>
+        <source>Clear the search…</source>
+        <translation>مسح سجل البحث…</translation>
+    </message>
+    <message>
+        <source>The search forgets all commands. Conversations stay, because Claude Code keeps them itself.</source>
+        <translation>تُمحى كل الأوامر من سجل البحث، وتبقى المحادثات لأن Claude Code يحفظها بنفسه.</translation>
+    </message>
+    <message>
+        <source>Forget the commands</source>
+        <translation>مسح الأوامر</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
+    </message>
+</context>
+<context>
+    <name>ShortcutsPage</name>
+    <message>
+        <source>Esc leaves it as it is, Delete takes the keys away, and Backspace brings back the usual ones.</source>
+        <translation>يتركه Esc كما هو، ويزيل Delete مفاتيحه، ويعيد Backspace المفاتيح المعتادة.</translation>
+    </message>
+    <message>
+        <source>%1 already does this: %2. Press it again to use it here.</source>
+        <translation>للاختصار %1 عمل آخر: %2. اضغطه مرة أخرى لاستخدامه هنا.</translation>
+    </message>
+    <message>
+        <source>Shortcuts</source>
+        <translation>الاختصارات</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>رجوع</translation>
+    </message>
+    <message>
+        <source>Choose one, then press its new keys.</source>
+        <translation>اختر واحدًا ثم اضغط مفاتيحه الجديدة.</translation>
+    </message>
+    <message>
+        <source>These are needed for writing. Hold Ctrl, Alt or Meta with a key.</source>
+        <translation>هذه المفاتيح للكتابة. اضغط معها Ctrl أو Alt أو Meta.</translation>
+    </message>
+    <message>
+        <source>no keys</source>
+        <translation>بلا مفاتيح</translation>
+    </message>
+    <message>
+        <source>Press the new keys</source>
+        <translation>اضغط المفاتيح الجديدة</translation>
+    </message>
+</context>
+<context>
+    <name>Sidebar</name>
+    <message>
+        <source>New session in %1</source>
+        <translation>جلسة جديدة في %1</translation>
+    </message>
+    <message>
+        <source>Add a project</source>
+        <translation>إضافة مشروع</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>الإعدادات</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>تغيير الاسم</translation>
+    </message>
+    <message>
+        <source>Show beside the others</source>
+        <translation>العرض بجانب الجلسات الأخرى</translation>
+    </message>
+    <message>
+        <source>Show alone</source>
+        <translation>العرض منفردة</translation>
+    </message>
+    <message>
+        <source>Open in its own window</source>
+        <translation>فتح في نافذة مستقلة</translation>
+    </message>
+    <message>
+        <source>Make this folder a project</source>
+        <translation>جعل هذا المجلد مشروعًا</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
+    </message>
+    <message>
+        <source>No colour</source>
+        <translation>بلا لون</translation>
+    </message>
+    <message>
+        <source>Red</source>
+        <translation>أحمر</translation>
+    </message>
+    <message>
+        <source>Yellow</source>
+        <translation>أصفر</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>أخضر</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>أزرق</translation>
+    </message>
+    <message>
+        <source>Purple</source>
+        <translation>بنفسجي</translation>
+    </message>
+    <message>
+        <source>Pink</source>
+        <translation>وردي</translation>
+    </message>
+    <message>
+        <source>New session</source>
+        <translation>جلسة جديدة</translation>
+    </message>
+    <message>
+        <source>Keep output for 14 days</source>
+        <translation>حفظ المخرجات 14 يومًا</translation>
+    </message>
+    <message>
+        <source>Colour…</source>
+        <translation>اللون…</translation>
+    </message>
+    <message>
+        <source>Remove from the list</source>
+        <translation>إزالة من القائمة</translation>
+    </message>
+    <message>
+        <source>Its Claude account</source>
+        <translation>حساب Claude فيه</translation>
+    </message>
+    <message>
+        <source>As in the shell</source>
+        <translation>كما في الصدفة</translation>
+    </message>
+</context>
+<context>
+    <name>Stepper</name>
+    <message>
+        <source>Smaller</source>
+        <translation>تصغير</translation>
+    </message>
+    <message>
+        <source>Bigger</source>
+        <translation>تكبير</translation>
+    </message>
+</context>
+<context>
+    <name>TerminalView</name>
+    <message>
+        <source>The session stopped because of a fault: %1.</source>
+        <translation>توقفت الجلسة بسبب خلل: %1.</translation>
+    </message>
+    <message>
+        <source>The program ended (%1).</source>
+        <translation>انتهى البرنامج (%1).</translation>
+    </message>
+    <message>
+        <source>The picture can&apos;t be saved, so Claude can&apos;t have it.</source>
+        <translation>تعذّر حفظ الصورة، فلا يمكن إرسالها إلى Claude.</translation>
+    </message>
+    <message>
+        <source>Claude has not replied here yet.</source>
+        <translation>لم يرد Claude هنا بعد.</translation>
+    </message>
+    <message>
+        <source>The reply can&apos;t be read at the moment.</source>
+        <translation>تتعذّر قراءة الرد الآن.</translation>
+    </message>
+    <message>
+        <source>Claude&apos;s last reply is copied.</source>
+        <translation>نُسخ آخر رد من Claude.</translation>
+    </message>
+    <message>
+        <source>There is no path or link in sight.</source>
+        <translation>لا مسار أو رابط ظاهر هنا.</translation>
+    </message>
+    <message>
+        <source>Copied: %1</source>
+        <translation>نُسخ: %1</translation>
+    </message>
+    <message>
+        <source>less than a second</source>
+        <translation>أقل من ثانية</translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation>%1 ث</translation>
+    </message>
+    <message>
+        <source>%1 min %2 s</source>
+        <translation>%1 د %2 ث</translation>
+    </message>
+    <message>
+        <source>%1 h %2 min</source>
+        <translation>%1 س %2 د</translation>
+    </message>
+    <message>
+        <source>Failed with %1 (%2). It took %3.</source>
+        <translation>فشل بالرمز %1 (%2)، والمدة %3.</translation>
+    </message>
+    <message>
+        <source>There is no output to copy here yet.</source>
+        <translation>لا مخرجات هنا لنسخها بعد.</translation>
+    </message>
+    <message>
+        <source>The last output is copied.</source>
+        <translation>نُسخت آخر المخرجات.</translation>
+    </message>
+    <message>
+        <source>There is no text here yet.</source>
+        <translation>لا نص هنا بعد.</translation>
+    </message>
+    <message>
+        <source>The text can&apos;t be written to %1: %2.</source>
+        <translation>تعذرت كتابة النص في %1: %2.</translation>
+    </message>
+    <message>
+        <source>The text is saved as %1.</source>
+        <translation>حُفظ النص في %1.</translation>
+    </message>
+</context>
+<context>
+    <name>TopBar</name>
+    <message>
+        <source>Search or run anything</source>
+        <translation>بحث أو تنفيذ أي شيء</translation>
+    </message>
+    <message>
+        <source>Go there</source>
+        <translation>اذهب إليها</translation>
+    </message>
+    <message>
+        <source>Show or hide the sidebar</source>
+        <translation>إظهار الشريط الجانبي أو إخفاؤه</translation>
+    </message>
+    <message>
+        <source>Minimise</source>
+        <translation>تصغير</translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation>استعادة</translation>
+    </message>
+    <message>
+        <source>Maximise</source>
+        <translation>تكبير</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
+    </message>
+</context>
+<context>
+    <name>Workspace</name>
+    <message>
+        <source>Commands</source>
+        <translation>الأوامر</translation>
+    </message>
+    <message>
+        <source>The saved projects and sessions were damaged, so this is a fresh start. The old files are in %1.</source>
+        <translation>المشاريع والجلسات المحفوظة تالفة، فهذه بداية جديدة. الملفات القديمة في %1.</translation>
+    </message>
+    <message>
+        <source>Another window saves projects and sessions already. Changes in this one are lost when it closes.</source>
+        <translation>نافذة أخرى تحفظ المشاريع والجلسات. تضيع تغييرات هذه النافذة عند إغلاقها.</translation>
+    </message>
+    <message>
+        <source>The window of Arabic Terminal is still open. That was the name of this program before. Close it and start Seaglass again: your sessions and settings come along by themselves. If something still works there, that window ends when it is done.</source>
+        <translation>ما زالت نافذة Arabic Terminal مفتوحة، وهو الاسم السابق لهذا البرنامج. بعد إغلاقها وفتح Seaglass من جديد تنتقل الجلسات والإعدادات تلقائيًا. وإن بقي فيها شيء يعمل، فهي تنتهي بانتهائه.</translation>
+    </message>
+    <message>
+        <source>Some lines of the settings file can&apos;t be used: %1. The file is %2.</source>
+        <translation>في ملف الإعدادات أسطر غير صالحة: %1. الملف هو %2.</translation>
+    </message>
+    <message>
+        <source>, </source>
+        <comment>between numbers</comment>
+        <translation>، </translation>
+    </message>
+    <message>
+        <source>The setting could not be saved: %1. The file is %2.</source>
+        <translation>تعذّر حفظ الإعداد: %1. الملف هو %2.</translation>
+    </message>
+    <message>
+        <source>Projects and sessions can&apos;t be saved: %1.</source>
+        <translation>تعذّر حفظ المشاريع والجلسات: %1.</translation>
+    </message>
+    <message>
+        <source>Glass</source>
+        <translation>زجاج</translation>
+    </message>
+    <message>
+        <source>needs you</source>
+        <translation>ينتظرك</translation>
+    </message>
+    <message>
+        <source>failed</source>
+        <translation>فشل</translation>
+    </message>
+    <message>
+        <source>working</source>
+        <translation>يعمل</translation>
+    </message>
+    <message>
+        <source>reply finished</source>
+        <translation>أنهى الرد</translation>
+    </message>
+    <message>
+        <source>finished</source>
+        <translation>انتهى</translation>
+    </message>
+    <message>
+        <source>A program needs you</source>
+        <translation>برنامج ينتظرك</translation>
+    </message>
+    <message>
+        <source>A program needs you in %1</source>
+        <translation>برنامج ينتظرك في %1</translation>
+    </message>
+    <message>
+        <source>%1 needs you</source>
+        <translation>‏%1 ينتظرك</translation>
+    </message>
+    <message>
+        <source>%1 needs you in %2</source>
+        <translation>‏%1 ينتظرك في %2</translation>
+    </message>
+    <message>
+        <source>%1 finished its reply</source>
+        <translation>أنهى %1 الرد</translation>
+    </message>
+    <message>
+        <source>%1 finished its reply in %2</source>
+        <translation>أنهى %1 الرد في %2</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n sessions wait for you</source>
+        <translation>
+            <numerusform>لا جلسة تنتظرك</numerusform>
+            <numerusform>جلسة واحدة تنتظرك</numerusform>
+            <numerusform>جلستان تنتظرانك</numerusform>
+            <numerusform>%n جلسات تنتظرك</numerusform>
+            <numerusform>%n جلسة تنتظرك</numerusform>
+            <numerusform>%n جلسة تنتظرك</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1, the longest for %2</source>
+        <translation>%1، أقدمها %2</translation>
+    </message>
+    <message>
+        <source>now</source>
+        <translation>الآن</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n min</source>
+        <translation>
+            <numerusform>الآن</numerusform>
+            <numerusform>منذ دقيقة</numerusform>
+            <numerusform>منذ دقيقتين</numerusform>
+            <numerusform>منذ %n دقائق</numerusform>
+            <numerusform>منذ %n دقيقة</numerusform>
+            <numerusform>منذ %n دقيقة</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n h</source>
+        <translation>
+            <numerusform>الآن</numerusform>
+            <numerusform>منذ ساعة</numerusform>
+            <numerusform>منذ ساعتين</numerusform>
+            <numerusform>منذ %n ساعات</numerusform>
+            <numerusform>منذ %n ساعة</numerusform>
+            <numerusform>منذ %n ساعة</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n d</source>
+        <translation>
+            <numerusform>الآن</numerusform>
+            <numerusform>منذ يوم</numerusform>
+            <numerusform>منذ يومين</numerusform>
+            <numerusform>منذ %n أيام</numerusform>
+            <numerusform>منذ %n يومًا</numerusform>
+            <numerusform>منذ %n يوم</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>default</source>
+        <translation>الافتراضي</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>أخرى</translation>
+    </message>
+    <message>
+        <source>Home</source>
+        <translation>المجلد الرئيسي</translation>
+    </message>
+    <message>
+        <source>No session was closed since the window opened.</source>
+        <translation>لم تُغلق أي جلسة منذ فتح النافذة.</translation>
+    </message>
+    <message>
+        <source>This text is too long to be saved.</source>
+        <translation>النص أطول من أن يُحفظ.</translation>
+    </message>
+</context>
+<context>
+    <name>WritingBox</name>
+    <message>
+        <source>Take the picture out</source>
+        <translation>إزالة الصورة</translation>
+    </message>
+    <message>
+        <source>Message to Claude</source>
+        <translation>رسالة إلى Claude</translation>
+    </message>
+    <message>
+        <source>Sending: %1%</source>
+        <translation>جارٍ الإرسال: %1%</translation>
+    </message>
+    <message>
+        <source>Sending stopped, because Claude began something else. A part may stand in its own box.</source>
+        <translation>توقّف الإرسال لأن Claude بدأ أمرًا آخر. قد يكون جزء من النص في مربّعه.</translation>
+    </message>
+    <message>
+        <source>The text did not appear in Claude&apos;s box, so it was not sent.</source>
+        <translation>لم يظهر النص في مربّع Claude، فلم يُرسَل.</translation>
+    </message>
+    <message>
+        <source>Claude did not take a picture, so nothing was sent. Its path may stand in Claude&apos;s own box.</source>
+        <translation>لم يستلم Claude إحدى الصور، فلم يُرسَل شيء. قد يكون مسارها باقيًا في مربّع Claude نفسه.</translation>
+    </message>
+    <message>
+        <source>The picture can&apos;t be saved, so Claude can&apos;t have it.</source>
+        <translation>تعذّر حفظ الصورة، فلا يمكن إرسالها إلى Claude.</translation>
+    </message>
+    <message>
+        <source>A picture is no longer there, so nothing was sent.</source>
+        <translation>إحدى الصور لم تعد موجودة، فلم يُرسَل شيء.</translation>
+    </message>
+    <message>
+        <source>Claude&apos;s box had text already. This one stands behind it. Check both there and press Enter.</source>
+        <translation>كان في مربّع Claude نص من قبل، وهذا النص الآن بعده. يلزم التحقق منهما هناك ثم الضغط على Enter.</translation>
+    </message>
+    <message>
+        <source>Sending was stopped. A part may stand in Claude&apos;s own box.</source>
+        <translation>أُوقف الإرسال. قد يكون جزء من النص في مربّع Claude.</translation>
+    </message>
+    <message>
+        <source>Claude is still working. Sending is possible once it is done.</source>
+        <translation>ما زال Claude يعمل. الإرسال ممكن بعد أن ينتهي.</translation>
+    </message>
+    <message>
+        <source>Claude asks something. Its question needs an answer first.</source>
+        <translation>لدى Claude سؤال، ولا إرسال قبل الإجابة عنه.</translation>
+    </message>
+    <message>
+        <source>Claude doesn&apos;t say whether it is at rest, so the text can only be copied.</source>
+        <translation>لا يُعرف هل Claude متفرّغ الآن، فالمتاح نسخ النص فقط.</translation>
+    </message>
+    <message>
+        <source>Claude Code no longer runs here.</source>
+        <translation>لم يعد Claude Code يعمل هنا.</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>نسخ</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>إيقاف</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>إرسال</translation>
+    </message>
+    <message>
+        <source>Saved messages</source>
+        <translation>الرسائل المحفوظة</translation>
+    </message>
+    <message>
+        <source>Close and keep the draft</source>
+        <translation>إغلاق مع حفظ المسودة</translation>
+    </message>
+</context>
+</TS>

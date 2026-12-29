@@ -1,0 +1,961 @@
+# Every feature of the terminal, and what proves it. tools/everything.py runs all
+# of it and says feature by feature whether it works.
+#
+#   ## Area
+#   A feature in plain words
+#       core NAME          every test of the core whose name begins so
+#       window FILE TEST   a test of the window, app/tests/tst_FILE.cpp
+#       tour STATION       a station of app/tests/tour.cpp
+#       package CHECK      a line of tools/check-package.sh
+#       claude CHECK       a line of tools/check-claude.sh, with the real Claude Code
+#       speed LIMIT        a figure of build/app/figures, on the real screen
+#
+# A proof that does not exist is a fault, and so is a test that no feature names.
+
+## Arabic: which side
+Arabic sentences begin on the right, commands, code, listings and logs on the left
+    core arabic::cases
+    core arabic side
+    core arabic layout::listings_and_commands_stay_at_the_left
+    core arabic letters
+    core arabic words
+    tour arabic-on-the-right
+    tour commands-on-the-left
+A sentence that wraps stays on one side with all its rows
+    core arabic paragraphs
+    core bridge view::a_paragraph_keeps_its_side_when_its_beginning_scrolls_away
+A sentence does not jump while it arrives
+    core arabic layout::a_new_word_changes_the_side_at_most_once
+What lists things stays on the left: ls, git, tables, line numbers
+    core arabic regions
+    core arabic layout::names_in_a_listing_keep_their_columns
+    core arabic layout::unclear_columns_stay_where_they_are
+    core arabic layout::indents_and_markers_keep_their_cells
+    core term::bash only_the_output_of_listing_commands_is_a_listing
+    core term::bash a_listing_in_a_pager_is_one_too
+    core term::bash a_cleared_listing_marks_nothing_new
+Claude Code's own screens read right
+    core arabic::screens
+    claude Arabic letters arrive in the order they are read
+Ctrl+Shift+X moves a paragraph to the other side, and it stays there
+    core arabic layout::a_flip_changes_the_whole_paragraph
+    core bridge view::a_flip_goes_with_the_text
+    core bridge view::a_flipped_paragraph_moves_with_all_its_rows
+    core bridge view::a_paragraph_flips_and_flips_back
+    tour flip
+
+## Arabic: inside a line
+Arabic inside a command or in quotes reads as one piece
+    core arabic isolate::a_command_with_a_quote_stays_whole
+    core arabic isolate::brackets_are_never_torn
+    core arabic layout::arabic_in_a_left_line_is_an_island
+    core arabic layout::quoted_arabic_with_english_is_one_island
+    core arabic layout::a_quote_that_goes_on_in_the_next_row_stays_one_quote
+    core arabic layout::signs_of_the_shell_separate_islands
+    core arabic layout::a_button_is_no_part_of_the_phrase_beside_it
+    window row_layout quotedArabicReadsFromTheRight
+    window row_layout bracketsFaceInward
+    window row_layout theCursorStaysLeftOfArabicInACommand
+File names, paths, numbers and code keep their order inside Arabic
+    core arabic isolate::a_name_keeps_its_ending_outside
+    core arabic isolate::a_number_belongs_to_an_option_or_to_the_arabic
+    core arabic layout::code_in_a_right_line_is_isolated
+    core arabic layout::numbers_and_arabic_marks_stay_with_their_arabic
+    core arabic layout::parts_of_a_path_keep_their_order
+    core arabic layout::a_right_line_is_one_flow
+    window row_layout codeStaysWholeInAnArabicLine
+Hidden signs that turn text around are shown and do nothing
+    core arabic layout::an_incoming_override_is_shown_not_obeyed
+A program may order its text itself
+    core arabic layout::as_received_gives_one_grid_per_row
+    core term::session a_program_may_order_its_text_itself
+Text from vim is joined again
+    core arabic shapes
+    core arabic layout::vim_shapes_are_undone_in_text
+
+## Arabic: drawing
+Letters are joined, also where the colour changes
+    window row_layout aColourInsideAWordDoesNotMoveIt
+    window row_layout lamAlefIsOneShapeOverTwoCells
+No Arabic word is cut at the edge while its row has room, and a line goes on below its text
+    core arabic layout::a_word_cut_at_the_edge_is_finished_there
+    core arabic layout::only_a_word_that_fits_is_finished
+    core arabic layout::no_word_moves_where_the_cursor_stands
+    core arabic layout::what_goes_on_starts_below_the_text
+    core bridge view::a_word_taken_from_the_next_row_brings_its_looks
+    core bridge view::a_line_that_goes_on_keeps_its_place_when_its_beginning_scrolls_away
+    window row_layout aWordCutAtTheEdgeIsDrawnWhole
+    window row_layout aFinishedWordKeepsItsColours
+    window row_layout aLineThatGoesOnStartsBelowItsText
+    window mouse aFinishedWordIsSelectedWhereItIsDrawn
+Arabic has the blanks, full stops and signs of its font, and stays inside its box
+    window row_layout blanksInAnArabicSentenceAreThoseOfItsFont
+    window row_layout aFullStopStandsAtItsWord
+    window row_layout aFullStopKeepsItsColour
+    window row_layout aBulletIsAsLargeAsInALatinLine
+    window row_layout aSignStandsInTheMiddleOfItsLetters
+    window row_layout aQuotedPhraseFillsItsQuotes
+    window row_layout wideLettersStayInsideTheirBox
+    window row_layout theLinesOfAMessageStartBelowEachOther
+Borders of tables meet without gaps and stay on the grid
+    window row_layout bordersStayOnTheGrid
+    window row_layout everyBorderIsDrawn
+Two Arabic fonts to choose from
+    window language theArabicLettersCanBeOthers
+    tour font
+Drawing is fast, and odd text never stops it
+    core arabic layout::odd_lines_never_stop_the_program
+    core arabic layout::every_unit_knows_its_cell
+    core arabic layout::stretches_cover_every_cell_once
+    core bridge view::a_fault_while_laying_out_shows_the_rows_as_they_came
+    window row_layout tenThousandArabicLettersAreLaidOutInTime
+
+## Writing with the keyboard
+Typing works in both layouts, with composed letters and repeated keys
+    core term::session typed_text_reaches_the_program
+    window keyboard aProgramReceivesTheKeysOfTheArabicLayout
+    window keyboard changingTheLayoutLeavesNothingHeld
+    window keyboard aComposedLetterArrivesOnce
+    window keyboard aKeyThatRepeatsIsSentAgain
+    window window composedTextLeavesTheLineReadable
+    tour typing
+Every shortcut is found by its place, whatever the layout writes
+    core settings keys
+    window keyboard shortcutsAreFoundByPlace
+    window workspace theKeysOfTheWindowWorkEverywhere
+The cursor stands where the next letter goes
+    core bridge view::a_painted_cursor_becomes_a_real_one
+    core bridge view::a_painted_cursor_that_stays_behind_is_drawn_again
+    window row_layout theCursorStandsWhereTheNextLetterGoes
+    window row_layout everyPlaceOfTheCursorIsItsOwn
+Left and Right follow the Arabic you see
+    core bridge view::arrows_are_swapped_where_the_text_runs_from_the_right
+    core bridge view::left_and_right_change_places_in_an_arabic_paragraph
+    core bridge view::a_frame_says_whether_arrows_are_swapped
+    window keyboard aHeldArrowPassesEveryLetter
+Backspace takes a whole Arabic letter
+    core term::session backspace_removes_a_whole_arabic_letter_in_a_plain_program
+Programs get every key and learn when the window comes and goes
+    core term keys
+    window keyboard aProgramHearsWhenItsWindowComesAndGoes
+The text can be made bigger and smaller, and stays so
+    core bridge desk::the_size_of_the_letters_comes_back
+    core bridge desk::another_size_in_the_settings_ends_the_zoom
+    window keyboard theSizeOfTheTextChangesByKeys
+    tour size
+
+## Selecting, copying, pasting, links
+Selecting follows the reading order; two clicks take a word
+    window mouse draggingOverMixedTextFollowsTheReading
+    window mouse theSelectedLettersAreMarked
+    window mouse twoClicksSelectAWord
+    window row_layout everyCellIsFoundAgain
+    window row_layout aSelectionCoversEverythingItHolds
+    tour select-and-copy
+Copying gives the text as it was received, and warns of hidden signs
+    core term copied
+    core term::session selected_text_is_copied
+    claude a drag over the reply copies it
+    claude a drag with Shift over the reply copies it
+    core term::session copying_nothing_never_interrupts_a_program
+    window mouse fixedShapesAreCopiedAsLetters
+Ctrl+Shift+O copies the last output, or Claude's last reply
+    core term::bash the_last_output_is_copied_whole_and_marked
+    core term::bash a_command_that_said_nothing_is_passed_over
+    core term::bash the_output_of_a_running_command_is_copied_as_far_as_it_is
+    core term::bash without_any_output_it_says_so
+    core term::bash an_output_longer_than_what_is_kept_is_copied_as_far_as_it_is_there
+    core term::session where_no_command_is_marked_nothing_is_taken_for_one
+    window everyday oneKeyCopiesTheLastOutput
+    tour command-and-output
+    window everyday besideClaudeTheKeyCopiesItsReply
+The middle button pastes what was selected, the right one opens a menu
+    core term::session what_was_selected_is_told_when_the_button_goes_up
+    core term::session the_middle_and_the_right_button_ask_for_a_paste_and_a_menu
+    core term::session a_program_that_wants_the_buttons_gets_them_unless_shift_is_held
+    window everyday theMiddleButtonPastesWhatWasSelected
+    window everyday theRightButtonOpensAMenu
+    window everyday whatLiesOverASessionHasAnEdge
+    tour menu
+    tour middle-button
+A file dropped on a session gives its path
+    window everyday aDroppedFileGivesItsPath
+    window everyday aBackslashNeverStandsInQuotes
+Pasting goes straight in, unless it would run at once or hides something
+    core term paste
+    core term::session a_paste_is_marked_for_programs_that_want_it
+    core term::session a_doubtful_paste_waits_for_a_word
+    core term::bash lines_that_would_run_at_once_are_shown_first
+    window notice anOrdinaryPasteGoesStraightIn
+    window notice aDoubtfulPasteIsShownFirst
+    window notice everyLineOfALongPasteCanBeRead
+    tour paste
+    tour paste-that-asks
+Ctrl and a click open links and files; a link that lies shows where it leads
+    core term links
+    core term::session links_are_found_on_the_screen
+    core term::session a_click_on_a_link_survives_the_next_move
+    window notice ctrlAndAClickOpenALink
+    window notice onlyHarmlessFilesGoToTheDesktop
+    window notice aLinkWithAnotherNameShowsWhereItLeads
+    tour link
+A link says where it leads when the mouse rests on it
+    window everyday aLinkSaysWhereItLeads
+    tour link-tip
+Files open in the editor of the settings, at their line
+    window language theEditorIsTheOneInTheSettings
+    tour file
+Programs may write the clipboard, never read it
+    core term::session a_program_may_write_the_clipboard_but_not_read_it
+    window mouse aProgramMayWriteTheClipboard
+Programs that use the mouse get it, at the letter you see
+    core term mouse
+    window mouse aProgramHearsWhichLetterWasClicked
+The wheel shows what went by; typing goes back to the end
+    core term::session typing_goes_back_to_the_end
+    window mouse theWheelShowsWhatWentBy
+    tour wheel
+A click puts the cursor into the command at the prompt, also in Arabic
+    core term::bash a_click_puts_the_cursor_into_the_command
+    core term::bash a_click_counts_letters_and_not_cells
+    core term::bash a_click_finds_its_way_over_several_rows
+    core term::bash a_click_finds_its_way_over_lines_of_one_command
+    core term::bash a_line_that_was_sent_is_out_of_reach
+    core term::bash a_click_elsewhere_types_nothing
+    window everyday aClickPutsTheCursorIntoTheCommand
+    window everyday inArabicAClickFollowsTheReading
+    tour click-into-command
+A bar at the side shows the place in the output, and can be dragged
+    core term::session the_place_in_the_output_is_known_and_can_be_chosen
+    window everyday theBarAtTheSideShowsThePlace
+Ctrl+Shift+Up and Down go from command to command
+    core term::bash the_keys_go_from_command_to_command
+    window everyday keysGoFromCommandToCommand
+
+With Alt, a drag selects a rectangle, such as a column of a table
+    core term mouse::with_alt_a_drag_selects_a_rectangle
+All of a session's text is saved in a file, or opened in the editor
+    core term::bash everything_there_is_can_be_taken
+    window alerts aSessionIsSavedOrOpenedInTheEditor
+A command that failed has a sign beside it and in the bar; it says when and how long
+    core term::bash failed_commands_are_known_where_they_began
+    window everyday failedCommandsAreMarked
+The command stays above its long output, if wanted; a click goes up to it
+    core term::bash the_command_stays_above_its_output
+    window extras theCommandStaysAboveItsOutput
+    window extras withoutItNothingIsAbove
+The output is folded by commands and shows only the lines with some words, if wanted
+    core term::bash the_output_comes_by_commands
+    window extras theOutputIsFoldedAndFiltered
+While an advanced feature is off, its keys go to the program and nothing offers it
+    window extras withoutThemTheKeysGoToTheProgram
+Letters on the paths and links in sight copy or open them without the mouse, if wanted
+    core term::session every_link_in_sight_is_found_once
+    window extras lettersTakePathsAndLinks
+## The terminal itself
+Programs run as in any terminal, with all their colours and sizes
+    core term screen
+    core term::rough_output
+    core term::session shows_what_the_program_prints
+    core term::session shows_the_last_words_of_a_program_that_ends_at_once
+    core term::session a_new_size_reaches_the_program
+    core term::session answers_what_it_understands_before_the_next_question
+    core term::session programs_learn_the_colours
+    core term::session new_colours_reach_what_is_on_the_screen
+    core term::session the_title_is_one_plain_line
+    core term::session a_title_that_is_cut_inside_a_letter_ends_nothing
+Programs see our name, not that of the terminal it was started from
+    core term environment
+Programs show pictures, over the text or under it
+    core term screen::a_picture_is_read_with_its_place
+    core term screen::a_picture_moves_with_the_text_and_keeps_its_pixels
+    core term screen::a_png_is_a_picture
+    core term screen::letters_that_stand_for_a_picture_are_not_shown
+    core term screen::pictures_come_from_the_lowest_to_the_highest
+    core term screen::pictures_without_colour_or_strength_are_read_too
+    core bridge view::a_picture_crosses_with_its_pixels_only_once
+    window pictures aPictureIsDrawnWhereTheProgramPutIt
+    window pictures aPictureLiesOverOrUnderTheText
+    window pictures aPictureEndsWhereTheTextEnds
+    window pictures whatIsBehindShowsThroughAPicture
+    window pictures programsLearnHowBigACellIs
+    tour shapes
+Underlines can be double, wavy, dotted or dashed, in a colour of their own
+    core term screen::an_underline_keeps_its_kind_and_its_colour
+    core bridge view::the_line_under_a_letter_crosses_with_its_colour
+    window row_layout anUnderlineKeepsItsKindAndItsColour
+    window row_layout everyKindOfUnderlineHasItsOwnShape
+The arrows of a prompt are drawn as arrows and meet the parts beside them
+    window row_layout signsBetweenThePartsOfAPromptAreDrawn
+Every colour of every program is readable
+    window contrast contrastIsTheKnownMeasure
+    window contrast whatIsReadIsClearlyReadable
+    window contrast wordsWithoutAColourAreClearOnAnyGround
+    window contrast theSixteenAreReadable
+    window contrast aWeakColourMovesOnlyAsFarAsNeeded
+    window contrast lettersAreReadableOnTheirOwnGround
+    window contrast shapesKeepTheirColour
+A flood of output stops nothing, and half a picture is never shown
+    core term::session typing_gets_through_while_the_program_floods_and_never_reads
+    core term::session a_flood_nobody_looks_at_wakes_nobody
+    core term::session a_frame_the_program_is_still_drawing_is_not_shown
+    core term::session a_program_that_forgets_to_finish_a_frame_is_shown_after_a_second
+    core term::session hushing_leaves_the_screen_waiting
+    core term::session wakes_the_window_for_a_new_screen_and_then_rests
+    core term::session nobody_is_told_what_stood_before_a_frame_that_is_being_drawn
+    core term session::
+    core bridge view::a_changed_row_is_sent_again
+    core bridge view::a_row_crosses_with_its_order_and_looks
+    core bridge view::a_row_is_sent_once_even_when_it_moves
+    core bridge view::everything_is_sent_again_on_request
+What could not start or has ended says why, in the language of the window
+    core term::session says_when
+    window session whyItDidNotStartIsKnown
+    window session itIsSaidInTheLanguageOfTheWindow
+    window stage aSessionThatCouldNotStartTriesAgain
+    core bridge desk::a_shell_that_never_worked_stays_with_its_words
+Closing ends what ran, and runs nothing by accident
+    core term::session closing
+    core term::session ends_with_the_shell_even_if_something_keeps_running_behind_it
+    window session closingManySessionsLeavesTheProgramAlive
+Bash tells where its prompts are, and nothing of yours is changed
+    core term shell
+    core term::bash nothing_of_the_persons_is_changed
+    core term::bash the_persons_own_settings_still_work
+    core term::bash other_shells_run_as_they_are
+    core term::bash prompt_typed_text_and_output_are_told_apart
+    core term::bash a_program_cannot_pretend_to_be_the_shell
+    core term::bash an_empty_line_is_no_command
+    core term::bash a_command_with_a_blank_in_front_is_not_named
+    core term::bash a_command_too_long_to_tell_is_not_told_by_half
+
+## Sessions and projects
+Many sessions, new ones where one expects them, each named after what runs in it
+    core bridge desk::new_sessions_open_where_one_expects
+    core bridge desk::a_session_is_named_after_what_runs_in_it
+    core bridge desk::only_a_turning_sign_is_taken_from_a_topic
+    core bridge desk::a_missing_folder_opens_the_nearest_one
+    window workspace rowsChangeOneByOne
+    window workspace aViewLivesAsLongAsItsSession
+    window workspace aHiddenSessionTellsItsNewsButDrawsNothing
+    tour new-session
+Up to four side by side
+    core projects layout::four_fit_side_by_side_and_a_fifth_takes_a_place
+    core projects layout::showing_one_brings_back_those_beside_it
+    window stage upToFourFillTheStage
+    tour split
+The line between sessions can be dragged, and stays there
+    core projects layout::the_lines_between_sessions_stay_where_they_were_put
+    window everyday theLineBetweenSessionsMoves
+    tour line-between
+Ctrl+Shift+Enter gives one session the whole place, and brings the others back
+    core projects layout::one_of_several_gets_the_whole_place_and_gives_it_back
+    window everyday oneSessionCanHaveTheWholePlace
+    tour whole-place
+Ctrl+Alt and an arrow go to the session beside
+    window everyday theArrowsGoToTheSessionBeside
+    tour the-one-beside
+Ctrl+Shift+Z brings a closed session back, with its place, output and message
+    core projects layout::a_closed_session_comes_back
+    core bridge desk::a_session_closed_by_mistake_comes_back_with_its_output
+    core bridge desk::a_closed_conversation_with_claude_comes_back
+    core bridge desk::where_nothing_is_kept_only_the_place_comes_back
+    window everyday aSessionClosedByMistakeComesBack
+    tour reopen
+Ctrl+Tab goes through the sessions
+    tour next-and-previous
+Projects are folders that hold the sessions started in them
+    core projects layout::a_folder_is_one_project_only
+    core projects layout::a_new_project_takes_the_sessions_that_began_in_it
+    core projects layout::a_session_belongs_to_the_project_it_was_started_in
+    core projects layout::every_order_of_steps_keeps_the_rules
+    window stage projectsHoldTheSessionsOfTheirFolder
+    window alerts thePlusAsksTheDesktopForAFolder
+    tour project
+A sign beside the clock says who waits, and a click leads there, if wanted
+    window tray theSignSaysWhoWaitsAndLeadsThere
+A session can have a window of its own, and comes back when that is closed, if wanted
+    core projects layout::a_session_in_its_own_window_is_nowhere_else
+    window own_window aSessionMovesToItsOwnWindowAndBack
+    window own_window theLastOneLeavesAnEmptyStage
+    window own_window aClosedSessionTakesItsWindowWithIt
+    window own_window withoutTheSettingAllComeBack
+    window own_window closingTheMainWindowEndsTheProgram
+    tour windows-of-their-own
+Messages to Claude are saved for all projects or one, and put into the box, never sent
+    core projects layout::texts_are_saved_for_one_project_or_all
+    window writing aSavedMessageGoesIntoTheBoxAndIsNotSent
+Commands are saved with blanks, which are filled in, and put at the prompt, never run
+    core projects texts::blanks_have_names_in_any_language
+    core projects texts::filling_changes_only_the_blanks
+    window palette aSavedCommandIsFilledInAndNotRun
+    tour saved-commands
+After a common mistake a line below the prompt says what could help, if wanted, and never runs
+    core bridge fixes::a_mistyped_word_is_put_right
+    core bridge fixes::a_branch_without_a_place_gets_one
+    core bridge fixes::whoever_has_the_port_is_shown
+    core bridge fixes::a_program_is_offered_from_its_package
+    core term::bash only_a_failure_is_handed_over
+    window extras aFixIsOfferedAndNeverRun
+    window extras withoutTheSwitchNoFixIsOffered
+    tour fixes
+Commands can be written in a box with suggestions while Bash waits, if wanted
+    core term::bash it_is_known_whether_something_stands_at_the_prompt
+    core find store::what_ran_in_the_same_folder_is_guessed_first
+    core bridge files::the_last_word_is_completed_with_files
+    core bridge desk::what_ran_and_what_is_there_is_guessed
+    core bridge desk::a_line_runs_unless_it_hides_something
+    window command_box aCommandIsWrittenThereAndRuns
+    window command_box aProgramHasTheSessionForItself
+    window command_box whatRanAndWhatIsThereIsSuggested
+    window command_box escGoesOnInBash
+    window command_box whatWasTypedAheadStaysInBash
+    window command_box hiddenSignsAreShownFirst
+    window command_box aNoticeDoesNotCoverIt
+    window command_box withoutTheSettingThereIsNone
+    tour command-box
+A helper explains the last command or finds one, if wanted: what is sent is seen first, and nothing runs by itself
+    window helper withoutTheSettingThereIsNone
+    window helper whatGoesOutIsSeenFirst
+    window helper whatIsTakenOutStaysHere
+    window helper aCommandIsPutAtThePromptAndDoesNotRun
+    window helper aKeyIsAskedForAndKeptInTheWallet
+    window helper aKeyGoesOnlyWhereItBelongs
+    window helper aKeyIsNotKeptForAnAddressThatCouldNotBeSaved
+    window helper aForgottenKeyDoesNotComeBack
+    window helper aSessionInItsOwnWindowGetsTheCommandItself
+    window helper onlyClaudeIsAskedInItsOwnWay
+    window helper faultsAreSaid
+    window helper nobodyThereIsSaid
+    window helper itCanBeStopped
+    tour helper
+Programs in a session can open another, show a page or say something, if wanted, and nobody else can
+    core projects layout::a_session_opens_behind_the_others
+    core bridge desk::programs_open_sessions_but_not_without_end
+    window inside aSessionOpensBehindAndItsCommandWaits
+    window inside aPageIsShownWithoutTakingTheKeyboard
+    window inside whatThePersonReadsIsNotTakenAway
+    window inside wordsReachThePerson
+    window inside nobodyElseIsHeard
+One key brings a session down from the upper edge and hides it again, if wanted
+    core projects layout::the_same_session_comes_down_each_time
+    window drop_down oneKeyBringsTheSessionAndHidesIt
+    window drop_down withoutAKeyItSaysSo
+    window drop_down itStaysWhileThePersonIsThere
+    window drop_down anOwnWindowForItIsAWindowLikeOthers
+    tour windows-of-their-own
+
+Any program can tell the person something, out of sight only and not too often
+    core term signals::any_program_can_say_something
+    core bridge desk::any_program_can_tell_something_out_of_sight
+    window alerts anyProgramCanSaySomethingAndHowFarItIs
+
+The progress that a program tells is in the sidebar and above its session
+    core term signals::any_program_can_say_how_far_it_is
+    core bridge desk::a_program_says_how_far_it_is
+    window alerts anyProgramCanSaySomethingAndHowFarItIs
+
+The row of a session says what ran, since when and on which branch, and the last line it printed, if wanted
+    core term glance::the_branch_is_read_from_the_repository_around
+    core term glance::the_box_of_claude_says_nothing
+    core bridge desk::a_row_tells_the_branch_and_if_wanted_the_last_line
+    core bridge desk::a_row_tells_what_ran_and_since_when
+    core bridge desk::the_times_are_told_again_every_minute
+    window extras aRowHasTheBranchAndTheLastLine
+The row of a session shows the mark of the AI in it, and its profile
+    core assistants a_report_names_its_ai
+    core assistants a_title_tells_who_works_and_who_asks
+    core assistants only_the_one_variable_is_read
+    core assistants the_folder_of_claude_names_the_profile
+    core assistants codex_is_told_its_profile
+    core assistants a_script_is_known_by_its_file
+    core assistants one_without_profiles_has_none
+    core assistants a_running_program_is_known_by_its_name
+    core assistants a_running_claude_has_the_profile_of_its_folder
+    core term::bash other_assistants_are_told_apart
+    core bridge desk::a_session_tells_its_ai_and_the_profile
+    core bridge desk::the_profile_of_claude_is_told_where_there_are_several
+    core bridge desk::a_talk_without_a_topic_is_named_after_its_first_message
+    window rows everyAssistantHasItsPicture
+    window rows theAiAndItsProfileStandInTheRow
+    window rows thePaletteShowsTheAi
+A row never has an empty line, and sessions in the home folder stand under Home
+    window rows noRowHasAnEmptyLine
+    window rows sessionsInTheHomeFolderStandUnderHome
+The numbers of the sessions show while the keys that go there are held
+    window rows theNumbersShowWhileTheirKeysAreHeld
+A project can have a colour, beside its name and along its sessions
+    core projects layout::a_project_has_a_colour_or_none
+    window stage aProjectHasAColourBesideItsName
+A project has its own Claude account, also for shells that are open already
+    core term::bash a_shell_learns_of_another_account_at_once
+    core bridge desk::the_sessions_of_a_project_use_its_account
+    window stage aProjectHasItsOwnClaudeAccount
+    tour project-account
+Only you change the order, by dragging; a drag onto the stage puts one beside another
+    core projects layout::only_the_person_changes_the_order
+    window stage sessionsAreDraggedIntoOrderAndBeside
+    tour drag
+Sessions are renamed, chosen and closed with the keys or the menu
+    window stage theListIsUsedWithTheKeys
+    window stage theMenuOfASessionNamesAndCloses
+    tour rename
+The sidebar hides in small windows and by key
+    window stage aSmallWindowHidesTheSidebar
+    tour sidebar
+Closing asks when something would stop, and names it
+    core bridge desk::closing_asks_only_when_something_would_stop
+    core bridge desk::background_programs_are_named
+    core term::bash programs_in_front_and_behind_are_listed
+    window stage closingAsksWhenSomethingWouldStop
+    window stage anIdleShellClosesAtOnce
+    claude the window closes without a question
+    window stage exitTakesItsSessionAway
+    core projects layout::a_neighbour_takes_over_from_a_closed_session
+    tour closing-asks
+Other programs can run a command in it, as a desktop does with a default terminal (seaglass -e COMMAND)
+    core bridge errand::plain_words_stay_as_they_are
+    core bridge errand::a_shell_reads_every_word_back_unchanged
+    core bridge errand::a_whole_line_in_one_word_is_for_a_shell
+    core bridge errand::a_backslash_never_stands_in_quotes
+    core bridge desk::a_command_from_outside_runs_and_takes_its_session_away
+    core bridge desk::a_command_from_outside_that_fails_stays_to_be_read
+    window arguments aCommandTakesAllThatFollows
+    window alerts theSecondStartHandsItsCommandOver
+    window workspace aCommandFromOutsideHasASessionWhileItRuns
+A second start uses the open window, in the folder it was started in
+    window alerts theSecondStartUsesTheFirstWindow
+    window arguments aFolderIsWhereItStarts
+    window workspace theHomeFolderCanBeNamed
+    package a folder can be given, and a newer build hands it to the window that is open
+
+## States and alerts
+Every session shows how it stands: needs you, failed, working, finished
+    core projects state
+    core term status
+    core term signals
+    core term::session a_report_alone_wakes_the_window
+    core term::session a_status_arrives_though_no_screen_is_taken
+    core term::session work_is_over_when_the_program_is
+    core term::bash a_running_command_is_known
+    core term::bash every_command_is_told_with_its_place_and_end
+    core term::bash the_program_in_front_is_known
+    core term::bash the_shell_counts_its_commands_and_their_time
+    core term::bash the_shell_says_how_commands_end_and_where_it_is
+    core bridge desk::another_ai_works_only_while_it_says_so
+    core bridge desk::another_ai_tells_its_state_and_its_topic_by_the_status_signal
+    window stage everyStateHasAWordAndAColour
+    window rows whatNeedsYouIsSaidInWords
+    tour states
+    claude Claude Code starts and says it is at rest
+    claude it says it is working
+    claude it says it waits for permission
+    claude refused, it is at rest again and nothing was run
+    claude the sidebar knows that Claude Code runs there and rests
+    claude it is shown as working
+The bar at the top turns amber when Claude needs you where you don't look, and leads there
+    core bridge view::the_window_learns_who_waits
+    window window theBarShowsWhoWaitsElsewhere
+    window window theBarFindsRoomInAnyWindow
+    window alerts theBarCountsAndLeadsThere
+    window alerts aTalkWithoutATopicIsToldByItsProject
+    tour bar
+    claude the bar and the sidebar say so
+    claude a key leads there
+The desktop tells you about a session out of sight, once, and takes it back
+    core bridge desk::an_unseen_question_is_reported_once
+    core bridge desk::a_claude_somewhere_else_finishes_too
+    core bridge desk::no_alerts_when_the_settings_say_so
+    window alerts aHiddenQuestionIsToldOnceAndTakenBack
+    window alerts theVisibleSessionNeedsNoAlert
+    window alerts alertsCanBeTurnedOff
+    window alerts closingASessionTakesItsAlertBack
+    window workspace aMinimisedWindowStillHears
+    tour alert
+    claude its reply, out of sight, is told by the desktop
+    claude looking at it takes that back
+    claude its question, out of sight, is told by the desktop
+
+The answers below a question of Claude can be pressed, if wanted: the number is typed and nothing more
+    core claude choices
+    core bridge view::the_answers_of_claude_are_told_while_the_end_is_in_sight
+    window answers aPressTypesTheNumberAndNothingMore
+    window answers aPressMeantForSomethingElseCountsForNothing
+    window answers onlyWhileClaudeWaits
+    window answers withoutTheSettingTheyAreText
+    window answers inArabicTheNumberIsOnTheRight
+
+## After a restart
+Sessions, projects, places, names and the window come back
+    core projects layout::repair_mends_what_does_not_fit_together
+    core projects store::what_is_saved_comes_back
+    core projects store::a_flush_waits_for_the_disk
+    core bridge desk::quitting_before_a_session_was_shown_loses_nothing
+    window restore sixSessionsComeBack
+    tour restart
+Old output stands dimmed above the new prompt, for 14 days
+    core term::keep
+    core projects store::old_output_does_not_grow_without_end
+    core projects store::output_of
+    tour restart-output
+A conversation with Claude goes on with Enter, in its account and folder
+    core claude resume
+    core bridge desk::claude_is_offered_again_in_its_account_and_folder
+    core bridge desk::a_conversation_is_not_forgotten_while_its_file_is_written
+    core bridge desk::a_conversation_outlives_a_start_without_its_folder
+    core bridge desk::a_conversation_that_was_never_saved_is_not_offered
+    tour restart-claude
+    claude after a restart its conversation is offered
+    claude Enter goes on with it, in the same account
+Another command is only offered, never run by itself
+    core bridge desk::another_command_is_offered_and_not_run
+    core bridge desk::nothing_is_run_behind_text_that_came_another_way
+    window restore typingPutsAnOfferAway
+    window restore textFromElsewherePutsAnOfferAwayToo
+Saving can be turned off, for all or for one project, and deletes what was saved
+    core bridge desk::turning_off_saving_deletes_what_was_saved
+    core bridge desk::a_session_that_changes_its_project_is_kept_like_the_others_there
+    core bridge desk::a_closed_session_leaves_nothing_behind
+Sessions go on when the window closes or crashes, and are there again as they were
+    core term::lasting
+    core term history::it_can_be_folded_anywhere
+    core term history::what_can_not_be_folded_does_not_grow_without_end
+    core term wire::
+    core projects layout::a_session_is_taken_in_under_its_number
+    core bridge desk::sessions_go_on_when_the_window_closes
+    core bridge desk::nothing_is_told_twice_when_the_window_comes_back
+    core bridge desk::nothing_is_offered_before_it_is_known_what_runs
+    core bridge desk::a_session_that_was_forgotten_comes_back
+    core bridge desk::a_shell_that_is_killed_keeps_its_place
+    core bridge desk::after_a_restart_everything_is_there_once
+    window lasting aCrashEndsNothing
+    window lasting closingLeavesTheSessions
+    window lasting anotherVersionIsLeftAlone
+    tour sessions-go-on
+    package a session goes on when the window is killed
+While something works, the program stays without a window and tells how it ends
+    window lasting itStaysUnseenWhileClaudeWorks
+    window lasting anotherStartBringsTheWindowBack
+Everything can be stopped at once, and the setting makes the window end its sessions
+    core bridge desk::a_closed_session_and_stopping_everything_end_it
+    core bridge desk::without_the_setting_closing_stops_everything
+    window lasting stoppingEverythingAsks
+    window lasting theSettingTurnsItOff
+    tour sessions-go-on
+What a person had under the old name comes along once, and nothing is written over
+    core bridge moving
+    core bridge desk::what_ran_under_the_old_name_goes_on
+    window helper aKeyFromBeforeTheNewNameStillCounts
+Damaged data is put aside, and the window opens all the same
+    core projects store::damaged_data_is_put_aside_with_its_output
+    core projects store::a_folder_that_cannot_be_used_still_opens
+    core projects store::a_second_window_saves_nothing
+    tour damaged-data
+Only you can read what is saved
+    core projects store::only_the_person_can_read_it
+
+## Writing to Claude Code
+Ctrl+Shift+E opens a real text box under Claude Code
+    window writing itOpensWhereClaudeRuns
+    window writing whatWasSaidLastStaysInSight
+    window writing itGrowsToHalfOfThePanel
+    window writing aHeldEscapeEndsWithTheBox
+    claude the writing box opens
+Each paragraph has its side, arrows move as seen, and the usual keys work
+    window writing eachParagraphHasItsSide
+    window writing arrowsMoveAsSeen
+    window writing theUsualKeysCopyAndPaste
+Ctrl+Enter sends a long message, whole and once
+    core bridge message
+    core bridge desk::a_long_message_arrives_whole_and_once
+    core bridge desk::every_beginning_can_be_sent
+    core bridge desk::a_message_is_sent_while_the_person_reads_further_up
+    window writing aMessageIsSentAndTheBoxCloses
+    window writing aMessageOnItsWayLeavesTheKeyboardAlone
+    tour long-message
+    claude a long message is typed and sent, and the box closes
+    claude Claude Code has it, letter for letter
+    claude and answers
+Pictures go with a message, or straight into Claude Code
+    core bridge desk::pictures_go_with_the_message
+    core projects store::pictures_and_notes_belong_to_the_draft
+    core projects store::a_new_picture_is_only_for_the_person_and_goes_after_two_weeks
+    window writing picturesGoWithTheMessage
+    window writing whatIsNoPictureStaysText
+    window writing aPictureIsPastedIntoClaudeItself
+    tour picture-for-claude
+    claude a picture is sent with its question
+    claude a picture stands above the message
+    claude Claude has seen the picture
+Nothing is ever sent into a question, or while Claude works
+    core bridge desk::a_busy_or_asking_claude_gets_no_message
+    core bridge desk::a_question_midway_is_never_answered
+    core bridge desk::a_message_stops_where_no_letter_appears
+    window writing withoutRestNothingIsSent
+    window writing aQuestionMidwayStopsTheMessage
+    tour never-into-a-question
+    claude a message is not sent while Claude asks
+    claude refused, it rests, and nothing was run
+Behind other text it is added, and you press Enter; you may stop it
+    core bridge desk::a_message_goes_behind_other_text_and_is_not_sent
+    core bridge desk::a_stopped_message_is_never_entered
+    window writing theSenderMayStopIt
+    window writing behindOtherTextThePersonSends
+    window writing aMessageThatWasNotTakenUpIsKept
+Drafts stay, for each session, also over a restart
+    core projects store::drafts
+    core projects store::a_draft_is_there_while_it_is_saved
+    core bridge desk::a_draft_goes_with_its_session
+    window writing everySessionKeepsItsDraft
+    window writing closingAsksAboutAMessageNotSent
+    tour restart-draft
+
+## Reading Claude's replies
+What you said to Claude stands on a band of its own
+    window row_layout theWordsOfThePersonAreToldFromWhatClaudeDid
+    window pictures theWordsOfThePersonLieOnOneBand
+    window contrast theWordsOfThePersonStandOutAndAreRead
+    window contrast whatThePersonSaidIsClearByDay
+The page of Claude says above it what changed and how much of the limits is used
+    window changes thePageOfClaudeCountsWhatChanged
+    window limits aWidePageTellsTheLimitsOfItsAccount
+Ctrl+Shift+L shows the newest reply as a page beside the session
+    core claude conversation
+    core bridge reading
+    core bridge desk::a_session_knows_the_conversation_held_in_it
+    window reading itOpensBesideTheSession
+    window reading itBelongsToItsSession
+    window reading inANarrowWindowItLiesOverTheSession
+    window reading inAnArabicWindowItIsOnTheLeft
+    tour reply-as-a-page
+    claude the reply can be read as a page
+    claude the Arabic reply reads as it was written
+Every paragraph has its side; tables are real, code has a copy button
+    core bridge page
+    window reading everyParagraphHasItsSide
+    window reading aTableIsRealAndCopiesAsPlainText
+    window reading codeHasACopyButton
+    window reading theLookOfCodeEndsWithIt
+    tour copy-code
+Earlier replies are one step back, and it stays where you read
+    window reading earlierRepliesAreOneStepBack
+    window reading itStaysWhereThePersonReads
+    window reading aSelectionIsNotLost
+    tour earlier-reply
+A link is shown before it opens, and nothing in a reply can act
+    window reading aLinkIsShownBeforeItOpens
+A conversation can be read from the search
+    window reading thePaletteOpensAConversationInIt
+Ctrl+Shift+G shows what changed in the files beside the session, with the lines
+    core changes
+    core bridge differ
+    window changes theChangesStandBesideTheSession
+    tour changed-files
+Code has the colours of its language where it changed
+    window changes codeHasColoursWhereItChanged
+    window contrast codeIsClearOnALineThatChanged
+A note on changed lines goes into the message, with its place and the lines
+    window changes notesOnLinesGoIntoTheMessage
+    window changes inANarrowWindowTheNotesGoTooAndComeOnce
+    tour notes-on-changes
+Also since the conversation began, with what was committed on the way
+    core changes::real since_a_time_the_commits_count_too
+    core claude conversation::a_conversation_began_with_its_first_time
+    window changes itLooksBackToTheBeginningOfTheConversation
+Looking runs nothing that the project names, and changes nothing in it
+    core changes::real nothing_that_the_project_names_is_run
+It follows the folder, and says when Git does not keep it
+    window changes withoutGitItSaysSo
+An answer that comes too late ends nothing
+    core bridge post
+
+## Finding
+Ctrl+Shift+P finds sessions, projects, actions, conversations and commands at once
+    core find store
+    core bridge library
+    window palette itOpensAndGivesTheKeyboardBack
+    window palette everythingIsFound
+    window palette namesInWordsCannotAct
+    window palette otherKeysOfTheWindowCloseIt
+    window palette inArabicItMirrors
+    tour palette
+    claude the palette finds the conversation by a word in it
+While no session is open, the page offers what to go on with
+    window palette withoutASessionThereIsWhatToBeginWith
+Every action is found in both languages and done
+    window palette actionsAreFoundInBothLanguagesAndDone
+    tour action
+A command is put at the prompt and never run
+    core bridge desk::a_command_is_found_with_its_folder_and_put_at_the_prompt
+    window palette aCommandIsPutAndNeverRun
+    tour command-not-run
+An old conversation goes on in its folder and account
+    core bridge desk::a_conversation_goes_on
+    window palette aConversationGoesOn
+Arabic is found however it is spelled
+    core find fold
+    tour spelling
+Ctrl+Shift+K goes to a session or project
+    window palette theKeyForSwitchingFindsSessionsAndProjectsOnly
+    tour switch-to
+Ctrl+Shift+F finds in the session, counts and marks
+    core term::search
+    window find placesAreCountedAndMarked
+    window find escapeGivesTheKeyboardBack
+    window find itBelongsToOneSession
+    window find theBarNeverHidesThePlace
+    window find claudeSaysWhereOlderMessagesAre
+    tour find
+A Markdown file opens as a page, and leads on to others and back
+    core bridge reading::a_file_is_read_and_followed
+    window reading aMarkdownFileOpensAsAPage
+    window reading aReplyLeadsToAFileAndBack
+    window reading aFileThatIsNoMoreIsTold
+    window alerts thePaletteAsksTheDesktopForAFile
+    tour markdown-file
+Claude Code's own files are only read, and strange ones cost nothing
+    core claude running
+    claude Claude Code will not see the folders of this check
+    core term::bash claude_started_by_a_script_is_found
+The computer does not go to sleep by itself while Claude works
+    window awake itStaysAwakeOnlyWhileClaudeWorks
+    window awake itCanBeTurnedOff
+A conversation says when it is nearly full, before Claude Code shortens it
+    core claude fullness
+    core claude asking
+    claude it tells how much a model can hold
+    core bridge desk::a_full_conversation_and_the_limits_are_told
+    window limits aNearlyFullConversationSaysSo
+    tour claude-limits
+How much of Claude's limits is used stands below the projects, for each account whose page does not say it
+    core claude limits
+    claude Claude Code tells its limits
+    window limits theTimeOfANewBeginningIsShort
+    window limits theLimitsStandBelowTheProjects
+    window limits eachOfTwoAccountsIsNamed
+    tour claude-limits
+
+Patterns are found in a session, too, and one that is not finished yet is told
+    core find sought
+    core term::search patterns_are_found_and_wrong_ones_told
+    window find aPatternFindsWhatWordsDoNot
+The search in a session also says which other sessions have it, and goes there
+    core term::search counting_shows_nothing
+    window find theOtherSessionsAreLookedThrough
+## Settings
+A panel for language, day or night, size, font, solid panels, alerts, sleep, sessions that go on, arrows and output
+    window settings itShowsWhatTheFileSays
+    window settings everyChangeCountsAtOnce
+    window settings theKeysOfTheWindowStillCount
+    window settings theBarClosesIt
+    window settings everythingIsReadable
+    tour settings
+The settings stand in groups, and one is found by its words
+    window settings theGroupsStandAtTheSide
+    window settings aSettingIsFoundByItsWords
+All of it by keyboard, in the smallest window, and for a screen reader
+    window settings theKeyboardReachesEverything
+    window settings whatHasTheKeyboardIsInSight
+    window settings noKeyReachesTheSession
+    window settings whoCanNotSeeHearsIt
+A screen reader reads a session in reading order, and hears only what is new, also above the box of Claude Code
+    window spoken aSessionIsReadInReadingOrder
+    window spoken onlyWhatIsNewIsTold
+    window spoken changesAreSmall
+    window spoken linesAndHiddenLettersAreNotRead
+    window spoken aPlaceOnTheScreenHasItsLetter
+    window spoken withoutAReaderNothingIsTold
+The panel changes one line of the file and keeps the rest
+    core settings change
+    core bridge desk::a_setting_is_changed_in_the_file
+    core bridge desk::a_settings_file_that_is_a_link_stays_one
+    core bridge desk::a_settings_file_that_can_not_be_written_is_told
+    core bridge desk::a_link_to_a_file_that_is_away_is_not_replaced
+    window settings whatCanNotBeSavedIsTold
+    window settings theSettingsFileOpensInTheEditor
+Other colours for sessions, ready ones or those of Konsole, by night and by day, and all of it stays readable
+    core settings letters_and_colours_have_a_name_and_lines_some_room
+    window settings otherColoursAlsoFromKonsole
+Other Latin letters, if they are all equally wide, and more or less room between lines
+    window settings otherLettersAndMoreRoom
+Every shortcut of the window can be changed there, and none is taken from another act by a slip
+    core settings change::keys_are_changed_in_their_own_part
+    core bridge desk::keys_are_given_and_taken
+    window settings otherKeysForWhatTheWindowDoes
+Advanced features stand apart in the settings, and are off until they are turned on
+    core settings advanced_features_are_off_until_they_are_wanted
+    window settings advancedFeaturesAreOffUntilTheyAreWanted
+How many lines can be scrolled back is chosen in the settings, also for sessions that go on
+    core settings output_has_an_end
+    core term::lasting as_many_lines_come_back_as_were_wanted
+    window settings asManyLinesAreKeptAsWanted
+What is selected is copied at once, if wanted
+    window settings advancedFeaturesAreOffUntilTheyAreWanted
+The file explains itself, counts when saved, and a mistake costs only its line
+    core settings a_wrong_line_costs_only_itself
+    core settings letters_have_a_readable_size
+    core settings the_example
+    window workspace settingsApplyAtOnce
+    window workspace aSettingHidesNoOtherNotice
+    tour settings-file
+Nothing is deleted by a slip
+    window settings nothingIsDeletedByASlip
+    window settings aQuestionFitsInASmallWindow
+
+## Look and language
+The window is one piece of glass, with KDE's blur behind it
+    window window theWindowIsOnePieceOfGlass
+    tour glass
+Day and night reach everything
+    window window dayAndNightReachEverything
+    tour day
+The window moves, resizes and fills the screen without a frame
+    window window theGapsMoveAndTheEdgesResize
+    window window aPressOnTheRimOfThePanelDoesNotMoveTheWindow
+Everything in Arabic and English, changed at once, and mirrored
+    window window theWindowSpeaksArabic
+    window stage inArabicTheWindowMirrors
+    window language theSettingsDecideTheLanguage
+    window language theSystemDecidesOtherwise
+    window language anotherLanguageStopsNothing
+    window language wordsAndSidesAreOfOneLanguage
+    window words all
+    tour language
+
+## Installing
+A package with an icon and an entry in the menu
+    package its name and version
+    package it says what it needs
+    package it can be installed here, brings nothing else along, and replaces only what it was called before
+    package it recommends the other Arabic font
+    package the entry in the menu
+    package the description for software centres
+    package its icon
+    package its icon is sharp at every size
+    package the licences of everything inside
+It changes nothing else, and runs nothing as root
+    package nothing runs while it is installed
+    package only files under /usr, which only root can change
+    package the program is stripped
+    package it uses the system's libraries
+    package it holds no paths of this computer
+It starts from there with an empty home
+    package it starts from there with an empty home and shows what a shell prints
+--help and --version, in both languages
+    window arguments whatItDoesNotKnowIsSaid
+    window arguments itTellsAboutItself
+    window arguments thatNeedsNoScreen
+    package --version
+    package --help
+    package --help in Arabic
+
+## Speed
+A key is on the screen in under 8 ms, 95 times of 100
+    speed key_95_ms 8
+40 MB of output pass without a pause over 33 ms, while typing beside it stays fast
+    speed flood_longest_gap_ms 33
+    speed flood_keys_besides_95_ms 8
+Six sessions need less than 200 MB, and leave nothing behind
+    speed six_sessions_mb 200
+    speed programs_left_behind 0
+    speed keys_never_shown 0

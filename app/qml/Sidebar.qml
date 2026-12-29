@@ -1,0 +1,670 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Templates as T
+import Seaglass
+
+/// Projects, the sessions in them, and how each one stands.
+Rectangle {
+    id: side
+
+    required property Workspace workspace
+    required property Stage stage
+    /// It lies over a session, for a moment.
+    required property bool over
+    /// The keys that go to a session are held down, all but its number.
+    required property bool numbers
+
+    signal closeRequested(int session)
+    signal settingsWanted
+    signal folderWanted
+    /// The person is done here.
+    signal finished
+    signal chosen
+
+    /// Lets Up, Down, Enter and Escape work here.
+    function takeFocus() {
+        list.currentIndex = rowOf(workspace.focused);
+        if (list.currentIndex < 0)
+            step(1);
+        list.forceActiveFocus();
+    }
+    function rename(session: int) {
+        const row = list.itemAtIndex(rowOf(session)) as Row_;
+        if (row)
+            row.rename();
+    }
+    function rowOf(session: int): int {
+        for (let index = 0; index < list.count; ++index) {
+            const row = list.itemAtIndex(index) as Row_;
+            if (row && row.isSession && row.itemId === session)
+                return index;
+        }
+        return -1;
+    }
+    function step(by: int) {
+        for (let index = list.currentIndex + by; index >= 0 && index < list.count; index += by) {
+            const row = list.itemAtIndex(index) as Row_;
+            if (row && row.isSession) {
+                list.currentIndex = index;
+                return;
+            }
+        }
+    }
+
+    objectName: "sidebar"
+    width: 272
+    radius: Look.page
+    // Beside the sessions it has no ground of its own, only the glass.
+    color: over ? Look.side : "transparent"
+    border.color: over ? Look.edge : "transparent"
+
+    // No session behind it hears the mouse.
+    MouseArea {
+        anchors.fill: parent
+        enabled: side.over
+        acceptedButtons: Qt.AllButtons
+    }
+
+    component Row_: Item {
+        id: row
+
+        required property int index
+        required property int kind
+        required property int itemId
+        required property int project
+        required property string title
+        required property string name
+        required property int state_
+        required property string word
+        required property string folder
+        required property bool offersProject
+        required property bool keeps
+        required property int projectColour
+        required property string branch
+        required property string line
+        required property int progress
+        required property bool progressFailed
+        required property string last
+        required property string since
+        required property int number
+        required property string assistant
+        required property string assistantName
+        required property string profile
+        required property string account
+        /// There is more to say about it than its name and how it stands.
+        readonly property bool hasFacts: profile + last + branch !== ""
+        readonly property int lines: 1 + (hasFacts ? 1 : 0) + (line !== "" ? 1 : 0)
+        readonly property bool showsNumber: side.numbers && number > 0
+        readonly property bool isSession: kind === RowsModel.Kind.Session
+        readonly property bool isProject: kind === RowsModel.Kind.Project
+        readonly property bool isShown: isSession && side.workspace.shown.includes(itemId)
+        readonly property bool isCurrent: isSession && side.workspace.focused === itemId
+        property bool renaming: false
+
+        function rename() {
+            renaming = true;
+            field.text = name || title;
+            field.selectAll();
+            field.forceActiveFocus();
+        }
+        function choose() {
+            side.workspace.show(itemId);
+            side.chosen();
+            side.stage.takeFocus();
+        }
+
+        objectName: isSession ? "sessionRow" : "projectRow"
+        width: ListView.view?.width ?? 0
+        height: isSession ? (lines === 1 ? 44 : 16 + lines * 20) : index === 0 ? 30 : 46
+        opacity: drag.active ? 0.5 : 1
+        Accessible.role: Accessible.ListItem
+        Accessible.name: [row.title, assistantName === row.title ? "" : assistantName, profile, row.word, row.since, branch].filter(part => part !== "").join(", ")
+
+        Rectangle {
+            anchors.fill: parent
+            visible: row.isSession
+            radius: Look.control
+            color: Look.mark(row.isCurrent ? 0.8 : row.isShown ? 0.5 : hover.hovered ? 0.3 : 0)
+        }
+        Rectangle {
+            anchors.fill: parent
+            visible: row.isSession && row.ListView.isCurrentItem && list.activeFocus
+            radius: Look.control
+            color: "transparent"
+            border.color: Look.sideFocus
+            border.width: 2
+        }
+        // What works in it. It stands beside the first two lines.
+        AssistantIcon {
+            id: icon
+
+            objectName: "rowIcon"
+            anchors.left: parent.left
+            anchors.leftMargin: 10
+            y: (Math.min(row.height, 56) - height) / 2
+            visible: row.isSession
+            assistant: row.assistant
+            colour: Look.sideDim
+        }
+        Rectangle {
+            id: spot
+
+            objectName: "rowColour"
+            anchors.left: parent.left
+            anchors.leftMargin: 14
+            anchors.verticalCenter: title.verticalCenter
+            width: 9
+            height: 9
+            radius: height / 2
+            visible: row.isProject && row.projectColour > 0
+            color: Look.ofProject(row.projectColour)
+        }
+        Text {
+            id: title
+
+            objectName: "rowTitle"
+            anchors.left: row.isSession ? icon.right : spot.visible ? spot.right : parent.left
+            anchors.leftMargin: row.isSession ? 12 : spot.visible ? 11 : 10
+            anchors.right: !row.isSession ? more.left : row.hasFacts || since.text === "" ? stands.left : since.left
+            anchors.rightMargin: 8
+            // Arabic letters are taller, but the lines stand the same.
+            height: 22
+            verticalAlignment: Text.AlignVCenter
+            y: row.isSession ? (row.lines > 1 ? 7 : (row.height - height) / 2) : row.height - height - 5
+            visible: !row.renaming
+            elide: Text.ElideRight
+            textFormat: Text.PlainText
+            horizontalAlignment: Text.AlignLeft
+            font.pixelSize: row.isSession ? 16 : 15
+            font.weight: row.isSession ? Font.Medium : Font.Normal
+            color: row.isSession ? Look.text : Look.sideDim
+            text: row.title
+        }
+        // How it stands. What needs the person says so in words, a quiet one
+        // says nothing, and the others have a sign.
+        Row {
+            id: stands
+
+            anchors.right: parent.right
+            anchors.rightMargin: 10
+            anchors.verticalCenter: title.verticalCenter
+            visible: row.isSession && !row.renaming
+
+            // The key that goes there.
+            Text {
+                objectName: "rowNumber"
+                visible: row.showsNumber
+                color: Look.text
+                font.pixelSize: 14
+                font.weight: Font.DemiBold
+                text: row.number
+            }
+            Text {
+                objectName: "rowWord"
+                visible: !row.showsNumber && (row.state_ === Workspace.State.NeedsYou || row.progress >= 0)
+                color: Look.ofState(row.state_, true)
+                font.pixelSize: 14
+                font.weight: Font.DemiBold
+                text: row.word
+            }
+            StateSign {
+                objectName: "rowSign"
+                visible: path !== "" && !row.showsNumber && row.progress < 0
+                state_: row.state_
+                colour: Look.ofState(row.state_, true)
+            }
+        }
+        // The profile of an AI, or what ran last.
+        Text {
+            id: facts
+
+            objectName: "rowFacts"
+            anchors.left: title.left
+            anchors.top: title.bottom
+            height: 20
+            verticalAlignment: Text.AlignVCenter
+            width: Math.min(implicitWidth, (row.width - 56) * (row.branch === "" ? 1 : 0.6))
+            visible: row.isSession && text !== ""
+            elide: Text.ElideRight
+            textFormat: Text.PlainText
+            horizontalAlignment: Text.AlignLeft
+            font.family: row.profile === "" ? side.workspace.latinFont : Application.font.family
+            font.pixelSize: 14
+            color: Look.sideDim
+            text: row.profile || row.last
+        }
+        Text {
+            objectName: "rowBranch"
+            anchors.left: facts.visible ? facts.right : title.left
+            anchors.leftMargin: facts.visible ? 12 : 0
+            anchors.right: since.left
+            anchors.rightMargin: since.text === "" ? 0 : 12
+            anchors.top: title.bottom
+            height: 20
+            verticalAlignment: Text.AlignVCenter
+            visible: row.isSession && text !== ""
+            elide: Text.ElideMiddle
+            textFormat: Text.PlainText
+            horizontalAlignment: Text.AlignLeft
+            font.pixelSize: 14
+            color: Look.sideDim
+            text: row.branch
+        }
+        Text {
+            id: since
+
+            objectName: "rowSince"
+            anchors.right: row.hasFacts ? parent.right : stands.left
+            anchors.rightMargin: 10
+            y: row.hasFacts ? title.y + title.height : title.y
+            height: row.hasFacts ? 20 : title.height
+            verticalAlignment: Text.AlignVCenter
+            visible: row.isSession && !row.renaming
+            font.pixelSize: 14
+            color: Look.sideDim
+            text: row.since
+        }
+        Text {
+            objectName: "rowLine"
+            anchors.left: title.left
+            anchors.right: parent.right
+            anchors.rightMargin: 10
+            anchors.top: title.bottom
+            anchors.topMargin: row.hasFacts ? 20 : 0
+            height: 20
+            verticalAlignment: Text.AlignVCenter
+            visible: row.isSession && text !== ""
+            elide: Text.ElideRight
+            textFormat: Text.PlainText
+            horizontalAlignment: Text.AlignLeft
+            font.family: side.workspace.latinFont
+            font.pixelSize: 14
+            color: Look.sideDim
+            text: row.line
+        }
+        Rectangle {
+            objectName: "rowProgress"
+            anchors.left: parent.left
+            anchors.leftMargin: 10
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 2
+            width: (parent.width - 20) * row.progress / 100
+            height: 2
+            radius: 1
+            visible: row.progress >= 0
+            color: row.progressFailed ? Look.sideFailed : Look.ofState(Workspace.State.Working, true)
+        }
+        TextInput {
+            id: field
+
+            objectName: "nameField"
+            anchors.left: icon.right
+            anchors.leftMargin: 12
+            anchors.right: parent.right
+            anchors.rightMargin: 10
+            anchors.verticalCenter: title.verticalCenter
+            visible: row.renaming
+            clip: true
+            selectByMouse: true
+            maximumLength: 100
+            color: Look.text
+            selectionColor: Look.sideFocus
+            selectedTextColor: Look.inkOnFocus
+            font.pixelSize: 16
+            onAccepted: {
+                side.workspace.rename(row.itemId, text.trim());
+                row.renaming = false;
+                side.finished();
+            }
+            Keys.onEscapePressed: {
+                row.renaming = false;
+                side.finished();
+            }
+            onActiveFocusChanged: if (!activeFocus)
+                row.renaming = false
+        }
+        IconButton {
+            id: more
+
+            objectName: "openHere"
+            anchors.right: parent.right
+            anchors.rightMargin: 4
+            anchors.bottom: parent.bottom
+            width: visible ? 28 : 0
+            height: 28
+            visible: !row.isSession
+            // The menu of the project has it, too.
+            opacity: hover.hovered ? 1 : 0
+            ink: Look.sideDim
+            sign: "M7 2v10M2 7h10"
+            text: qsTr("New session in %1").arg(row.title)
+            onClicked: side.workspace.openIn(row.itemId)
+        }
+        HoverHandler {
+            id: hover
+        }
+        TapHandler {
+            enabled: row.isSession
+            onTapped: row.choose()
+            onDoubleTapped: row.rename()
+        }
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: {
+                if (row.isSession)
+                    sessionMenu.about(row);
+                else if (row.isProject)
+                    projectMenu.about(row);
+            }
+        }
+        DragHandler {
+            id: drag
+
+            target: null
+            enabled: row.kind !== RowsModel.Kind.Other && !row.renaming
+            onCentroidChanged: if (active)
+                side.dragOver(row, centroid.scenePosition)
+            onActiveChanged: if (!active)
+                side.drop(row)
+            // Taken away, it moves nothing.
+            onCanceled: side.forgetDrag()
+        }
+    }
+
+    /// Where a dragged row would go: before which row, or `count`; -1 is nowhere.
+    property int gapAt: -1
+
+    function forgetDrag() {
+        gapAt = -1;
+        stage.target = 0;
+    }
+    function dragOver(row: Row_, at: point) {
+        forgetDrag();
+        const onStage = stage.mapFromItem(null, at.x, at.y);
+        if (stage.contains(onStage) && !side.contains(side.mapFromItem(null, at.x, at.y))) {
+            if (row.isSession && !row.isShown && workspace.shown.length < 4)
+                stage.target = stage.sessionAt(onStage.x, onStage.y);
+            return;
+        }
+        const y = list.mapFromItem(null, at.x, at.y).y + list.contentY;
+        const over = list.indexAt(list.width / 2, y);
+        const other = list.itemAtIndex(over < 0 ? list.count - 1 : over) as Row_;
+        if (!other)
+            return;
+        const after = y > other.y + other.height / 2;
+        if (row.isSession) {
+            // It belongs to its folder, so it stays with its project.
+            if (other.isSession && other.project === row.project)
+                gapAt = other.index + (after ? 1 : 0);
+            else if (!other.isSession && other.project === row.project)
+                gapAt = other.index + 1;
+            return;
+        }
+        // A project goes before another one, or after all of them.
+        let index = after ? other.index + 1 : other.index;
+        while (index < list.count && (list.itemAtIndex(index) as Row_).isSession)
+            ++index;
+        gapAt = index;
+    }
+    function drop(row: Row_) {
+        const beside = stage.target;
+        const gap = gapAt;
+        forgetDrag();
+        if (beside > 0) {
+            workspace.showBeside(row.itemId, beside);
+            chosen();
+        } else if (gap >= 0) {
+            const next = gap < list.count ? list.itemAtIndex(gap) as Row_ : null;
+            if (row.isSession)
+                workspace.moveSession(row.itemId, next && next.isSession ? next.itemId : 0);
+            else
+                workspace.moveProject(row.itemId, next && next.isProject ? next.itemId : 0);
+        }
+    }
+
+    ListView {
+        id: list
+
+        objectName: "rows"
+        anchors.fill: parent
+        anchors.margins: side.over ? 8 : 0
+        anchors.bottomMargin: 44 + (limits.visible ? limits.height + 16 : 0)
+        clip: true
+        model: side.workspace.rows
+        spacing: 2
+        delegate: Row_ {}
+        // Every row exists, so moving with the keys finds them all.
+        cacheBuffer: 100000
+        keyNavigationEnabled: false
+        // Only the keys need a current row. The list would go on drawing it
+        // after it is gone, if nothing else is left.
+        currentIndex: -1
+        onActiveFocusChanged: if (!activeFocus)
+            currentIndex = -1
+        // The wheel moves the list; a press is for its rows.
+        acceptedButtons: Qt.NoButton
+        boundsBehavior: Flickable.StopAtBounds
+        Keys.onUpPressed: side.step(-1)
+        Keys.onDownPressed: side.step(1)
+        Keys.onReturnPressed: (currentItem as Row_)?.choose()
+        Keys.onEnterPressed: (currentItem as Row_)?.choose()
+        Keys.onEscapePressed: side.finished()
+        Keys.onPressed: event => {
+            if (event.key !== Qt.Key_F2 || !currentItem)
+                return;
+            event.accepted = true;
+            (currentItem as Row_).rename();
+        }
+
+        Rectangle {
+            parent: list.contentItem
+            visible: side.gapAt >= 0
+            x: 6
+            y: {
+                const next = side.gapAt < list.count ? list.itemAtIndex(side.gapAt) : null;
+                return (next ? next.y : list.contentHeight) - 1;
+            }
+            z: 1
+            width: list.width - 12
+            height: 2
+            radius: 1
+            color: Look.sideFocus
+        }
+    }
+    Limits {
+        id: limits
+
+        workspace: side.workspace
+        told: side.stage?.limitsTold ?? []
+        visible: hasAny
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: foot.top
+        anchors.margins: 10
+    }
+    Item {
+        id: foot
+
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: side.over ? 8 : 0
+        height: 34
+
+        component Word: T.Button {
+            id: word
+
+            implicitWidth: label.implicitWidth + 20
+            implicitHeight: 34
+            focusPolicy: Qt.NoFocus
+            Accessible.name: text
+            background: Rectangle {
+                radius: Look.control
+                color: Look.mark(word.pressed ? 0.7 : word.hovered ? 0.4 : 0)
+            }
+            contentItem: Text {
+                id: label
+
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                color: Look.sideDim
+                font.pixelSize: 16
+                text: word.text
+            }
+        }
+        Word {
+            objectName: "addProject"
+            anchors.left: parent.left
+            text: qsTr("Add a project")
+            onClicked: side.folderWanted()
+        }
+        Word {
+            objectName: "openSettings"
+            anchors.right: parent.right
+            text: qsTr("Settings")
+            onClicked: side.settingsWanted()
+        }
+    }
+    PopMenu {
+        id: sessionMenu
+
+        property Row_ row
+
+        function about(which: Row_) {
+            row = which;
+            popup();
+        }
+
+        objectName: "sessionMenu"
+        PopItem {
+            text: qsTr("Rename")
+            onTriggered: sessionMenu.row.rename()
+        }
+        PopItem {
+            text: qsTr("Show beside the others")
+            visible: !(sessionMenu.row?.isShown ?? true) && side.workspace.shown.length < 4
+            onTriggered: side.workspace.showBeside(sessionMenu.row.itemId, side.workspace.focused)
+        }
+        PopItem {
+            text: qsTr("Show alone")
+            visible: (sessionMenu.row?.isShown ?? false) && side.workspace.shown.length > 1
+            onTriggered: side.workspace.showAlone(sessionMenu.row.itemId)
+        }
+        PopItem {
+            text: qsTr("Open in its own window")
+            visible: side.workspace.extras.includes("more_windows") && !side.workspace.apart.includes(sessionMenu.row?.itemId ?? 0)
+            onTriggered: side.workspace.setApart(sessionMenu.row.itemId, true)
+        }
+        PopItem {
+            text: qsTr("Make this folder a project")
+            visible: sessionMenu.row?.offersProject ?? false
+            onTriggered: side.workspace.makeProject(sessionMenu.row.itemId)
+        }
+        PopItem {
+            objectName: "closeRow"
+            text: qsTr("Close")
+            onTriggered: side.closeRequested(sessionMenu.row.itemId)
+        }
+    }
+    PopMenu {
+        id: colourMenu
+
+        property Row_ row
+
+        function about(which: Row_) {
+            row = which;
+            popup();
+        }
+
+        objectName: "colourMenu"
+        Instantiator {
+            model: [qsTr("No colour"), qsTr("Red"), qsTr("Yellow"), qsTr("Green"), qsTr("Blue"), qsTr("Purple"), qsTr("Pink")]
+            onObjectAdded: (at, item) => colourMenu.insertItem(at, item as PopItem)
+            onObjectRemoved: (_, item) => colourMenu.removeItem(item as PopItem)
+
+            PopItem {
+                id: choice
+
+                required property int index
+                required property string modelData
+
+                objectName: "colourItem"
+                leftPadding: mirrored ? 12 : 40
+                rightPadding: mirrored ? 40 : 12
+                text: modelData
+                checkable: true
+                checked: colourMenu.row?.projectColour === index
+                onTriggered: side.workspace.setColour(colourMenu.row.itemId, index)
+
+                Rectangle {
+                    x: choice.mirrored ? choice.width - width - 14 : 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 14
+                    height: 14
+                    radius: 7
+                    color: choice.index > 0 ? Look.ofProject(choice.index) : "transparent"
+                    border.color: choice.index > 0 ? Look.notice : Look.dim
+                }
+            }
+        }
+    }
+    PopMenu {
+        id: projectMenu
+
+        property Row_ row
+        /// The accounts to choose from, where there is a choice.
+        property list<string> accounts
+
+        function about(which: Row_) {
+            row = which;
+            const found = side.workspace.accounts();
+            if (which.account !== "" && !found.includes(which.account))
+                found.push(which.account);
+            accounts = found.length > 1 || which.account !== "" ? ["", ...found] : [];
+            popup();
+        }
+
+        objectName: "projectMenu"
+        PopItem {
+            text: qsTr("New session")
+            onTriggered: side.workspace.openIn(projectMenu.row.itemId)
+        }
+        PopItem {
+            text: qsTr("Keep output for 14 days")
+            checkable: true
+            checked: projectMenu.row?.keeps ?? false
+            onTriggered: side.workspace.setKeeps(projectMenu.row.itemId, checked)
+        }
+        PopItem {
+            objectName: "projectColour"
+            text: qsTr("Colour…")
+            onTriggered: colourMenu.about(projectMenu.row)
+        }
+        PopItem {
+            text: qsTr("Remove from the list")
+            onTriggered: side.workspace.removeProject(projectMenu.row.itemId)
+        }
+        PopItem {
+            objectName: "accountNote"
+            text: qsTr("Its Claude account")
+            enabled: false
+            visible: projectMenu.accounts.length > 0
+        }
+        Instantiator {
+            model: projectMenu.accounts
+            onObjectAdded: (_, item) => projectMenu.addItem(item as PopItem)
+            onObjectRemoved: (_, item) => projectMenu.removeItem(item as PopItem)
+
+            PopItem {
+                required property string modelData
+
+                objectName: "accountItem"
+                text: modelData === "" ? qsTr("As in the shell") : side.workspace.accountName(modelData)
+                checkable: true
+                checked: projectMenu.row?.account === modelData
+                onTriggered: side.workspace.setAccount(projectMenu.row.itemId, modelData)
+            }
+        }
+    }
+}
