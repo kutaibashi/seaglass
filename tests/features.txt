@@ -683,6 +683,7 @@ Pictures go with a message, or straight into Claude Code
     window writing picturesGoWithTheMessage
     window writing whatIsNoPictureStaysText
     window writing aPictureIsPastedIntoClaudeItself
+    window writing aPictureIsDroppedOnClaudeItself
     tour picture-for-claude
     claude a picture is sent with its question
     claude a picture stands above the message

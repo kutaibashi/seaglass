@@ -33,7 +33,7 @@ been tried.
 Download the `.deb` file from the [latest release](https://github.com/kutaibashi/seaglass/releases/latest), then:
 
 ```sh
-sudo apt install ./seaglass_0.1.0_amd64.deb
+sudo apt install ./seaglass_0.1.1_amd64.deb
 ```
 
 It is then in the menu as "Seaglass". The [guide](docs/guide.md) explains how to make it your default terminal, and
@@ -234,7 +234,7 @@ tests behind each of them.
 - `Alt` and a drag select a rectangle, such as a column of a table
 - The middle button pastes the selection, the right one opens a menu
 - A paste that would run at once or hides something is shown first
-- A file dropped on a session gives its path
+- A file dropped on a session gives its path, and Claude gets a dropped picture
 - `Ctrl` and a click open links and files, at their line in your editor
 - A link says where it leads, also when its text says something else
 - Markdown files open as pages, and lead on to others and back
@@ -319,7 +319,7 @@ tools/get-zig.sh                            # once: the compiler for Ghostty's e
 cmake -B build -G Ninja
 cmake --build build
 build/app/seaglass                          # try it without installing
-cmake --build build --target package        # build/seaglass_0.1.0_amd64.deb
+cmake --build build --target package        # build/seaglass_0.1.1_amd64.deb
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says how the code is laid out and how it is tested.

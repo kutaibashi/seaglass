@@ -274,6 +274,7 @@ protected:
     void hoverMoveEvent(QHoverEvent *event) override;
     void hoverLeaveEvent(QHoverEvent *event) override;
     void dragEnterEvent(QDragEnterEvent *event) override;
+    void dragMoveEvent(QDragMoveEvent *event) override;
     void dropEvent(QDropEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
     void mouseDoubleClickEvent(QMouseEvent *event) override;
@@ -307,6 +308,10 @@ private:
     void pasteText(const QString &text);
     /// Gives Claude the pictures that were copied. Returns whether there were any.
     bool pastePictures();
+    /// Gives Claude the pictures in this. Returns whether there were any.
+    bool givePictures(const QMimeData &data);
+    /// Whether the session has a use for this when it is dropped.
+    bool takes(const QMimeData &data) const;
     /// Asks where the link under the mouse leads.
     void lookForLink();
     void setPointed(const QString &address);

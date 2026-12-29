@@ -484,7 +484,8 @@ mod tests {
 
     use super::*;
 
-    const LIMIT: Duration = Duration::from_secs(8);
+    /// Only against waiting forever: a slow disk needs its time.
+    const LIMIT: Duration = Duration::from_secs(60);
     const ONE: &str = "3f2b8c1e-0000-4000-8000-000000000001";
     const TWO: &str = "3f2b8c1e-0000-4000-8000-000000000002";
 

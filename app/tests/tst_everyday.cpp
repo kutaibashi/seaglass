@@ -58,12 +58,16 @@ QRectF areaOf(const Desk &desk, int session)
     return {panel->x(), panel->y(), panel->width(), panel->height()};
 }
 
-/// Drops something on the session with the keyboard.
+/// Drops something on the session with the keyboard. The desktop only does so
+/// where the last move was taken, too.
 void drop(const Desk &desk, const QMimeData &data)
 {
     const QPoint at = Desk::centre(front(desk));
     QDragEnterEvent enter(at, Qt::CopyAction, &data, Qt::LeftButton, {});
     QCoreApplication::sendEvent(desk.window, &enter);
+    QDragMoveEvent move(at + QPoint(3, 3), Qt::CopyAction, &data, Qt::LeftButton, {});
+    QCoreApplication::sendEvent(desk.window, &move);
+    QVERIFY(move.isAccepted());
     QDropEvent event(at, Qt::CopyAction, &data, Qt::LeftButton, {});
     QCoreApplication::sendEvent(desk.window, &event);
 }

@@ -798,9 +798,14 @@ void TerminalView::pasteText(const QString &text)
 bool TerminalView::pastePictures()
 {
     const QMimeData *data = QGuiApplication::clipboard()->mimeData();
-    if (!m_claude || !m_session || !m_workspace || !data)
+    return data && givePictures(*data);
+}
+
+bool TerminalView::givePictures(const QMimeData &data)
+{
+    if (!m_claude || !m_session || !m_workspace)
         return false;
-    const std::optional<QStringList> found = picturesIn(*data, m_workspace->desk());
+    const std::optional<QStringList> found = picturesIn(data, m_workspace->desk());
     if (!found)
         Q_EMIT told(tr("The picture can't be saved, so Claude can't have it."));
     // Claude Code makes a picture of each path.
@@ -850,9 +855,20 @@ void TerminalView::scrollTo(int row)
         (*m_session)->scroll_to(static_cast<quint32>(std::max(0, row)));
 }
 
+bool TerminalView::takes(const QMimeData &data) const
+{
+    return m_session && (data.hasUrls() || data.hasText() || (m_claude && data.hasImage()));
+}
+
 void TerminalView::dragEnterEvent(QDragEnterEvent *event)
 {
-    event->setAccepted(m_session && (event->mimeData()->hasUrls() || event->mimeData()->hasText()));
+    event->setAccepted(takes(*event->mimeData()));
+}
+
+void TerminalView::dragMoveEvent(QDragMoveEvent *event)
+{
+    // The desktop asks at each move, and only drops after a yes.
+    event->setAccepted(takes(*event->mimeData()));
 }
 
 void TerminalView::dropEvent(QDropEvent *event)
@@ -866,7 +882,8 @@ void TerminalView::dropEvent(QDropEvent *event)
     event->setDropAction(Qt::CopyAction);
     event->accept();
     forceActiveFocus(Qt::MouseFocusReason);
-    pasteText(text);
+    if (!givePictures(*event->mimeData()))
+        pasteText(text);
 }
 
 void TerminalView::inputMethodEvent(QInputMethodEvent *event)

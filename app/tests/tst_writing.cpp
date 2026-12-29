@@ -686,6 +686,49 @@ private Q_SLOTS:
         desk.press(KeyV, Both);
         QVERIFY(Desk::shows(desk.view, QStringLiteral("[Image #1]")));
     }
+
+    void aPictureIsDroppedOnClaudeItself()
+    {
+        const Home home;
+        prepare(home);
+        const Desk desk;
+        QVERIFY(ready(desk));
+        const QPoint at = Desk::centre(desk.view);
+        const auto drop = [&](const QMimeData &data) {
+            QDragEnterEvent enter(at, Qt::CopyAction, &data, Qt::LeftButton, {});
+            QCoreApplication::sendEvent(desk.window, &enter);
+            QDragMoveEvent move(at + QPoint(3, 3), Qt::CopyAction, &data, Qt::LeftButton, {});
+            QCoreApplication::sendEvent(desk.window, &move);
+            if (!move.isAccepted()) {
+                QDragLeaveEvent leave;
+                QCoreApplication::sendEvent(desk.window, &leave);
+                return false;
+            }
+            QDropEvent event(at, Qt::CopyAction, &data, Qt::LeftButton, {});
+            QCoreApplication::sendEvent(desk.window, &event);
+            return true;
+        };
+        QImage red(40, 30, QImage::Format_RGB32);
+        red.fill(Qt::red);
+        QMimeData bare;
+        bare.setImageData(red);
+        // A command line has no use for it.
+        QVERIFY(!drop(bare));
+        runClaude(desk);
+        QVERIFY(drop(bare));
+        QVERIFY(Desk::shows(desk.view, QStringLiteral("[Image #1]")));
+        const QString path = home.path("home/a shot.png");
+        QVERIFY(red.save(path));
+        QMimeData file;
+        file.setUrls({QUrl::fromLocalFile(path)});
+        QVERIFY(drop(file));
+        QVERIFY(Desk::shows(desk.view, QStringLiteral("[Image #2]")));
+        // What is no picture gives its path.
+        QMimeData notes;
+        notes.setUrls({QUrl::fromLocalFile(QStringLiteral("/tmp/notes.txt"))});
+        QVERIFY(drop(notes));
+        QVERIFY(Desk::shows(desk.view, QStringLiteral("/tmp/notes.txt")));
+    }
 };
 
 QTEST_MAIN(WritingTest)
