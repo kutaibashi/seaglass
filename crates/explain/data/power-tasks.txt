@@ -1,0 +1,44 @@
+# What people want to do on Windows, and the command for it in PowerShell.
+#
+#   in Arabic | in English | the command, its blanks in Arabic | the same in English | more words to find it by
+#
+# A blank stands in quotes, so that a name may have blanks. Nothing here runs by itself.
+
+أعرض ما في هذا المجلد | Show what is in this folder | ls | ls | ملفات محتوى قائمة files list content directory dir
+أعرف في أي مجلد أنا | See which folder I am in | pwd | pwd | مكان أين مسار where place path
+أدخل مجلدًا | Go into a folder | cd '{{اسم المجلد}}' | cd '{{folder}}' | أنتقل أفتح دليل open change directory
+أصعد إلى المجلد الذي فوق هذا | Go to the folder above | cd .. | cd .. | خلف رجوع أرجع السابق back up parent
+أرجع إلى مجلدي الشخصي | Go to my home folder | cd ~ | cd ~ | بيت الرئيسية home start
+أقرأ ملفًا نصيًا | Read a text file | cat '{{اسم الملف}}' | cat '{{file}}' | أفتح أعرض محتوى open view show content type
+أعدّل ملفًا نصيًا | Edit a text file | notepad '{{اسم الملف}}' | notepad '{{file}}' | أكتب تعديل تحرير write change
+أفتح ملفًا ببرنامجه المعتاد | Open a file with its usual program | ii '{{اسم الملف}}' | ii '{{file}}' | صورة فيديو مستند picture video document view
+أفتح هذا المجلد في نافذة الملفات | Open this folder in the file window | explorer . | explorer . | مستكشف نافذة window files
+أنشئ مجلدًا جديدًا | Make a new folder | mkdir '{{اسم المجلد}}' | mkdir '{{folder}}' | إنشاء عمل create directory
+أنسخ ملفًا أو مجلدًا | Copy a file or a folder | cp -Recurse '{{ما تنسخه}}' '{{إلى أين}}' | cp -Recurse '{{what}}' '{{where to}}' | نسخ نسخة duplicate
+أنقل ملفًا أو أغيّر اسمه | Move a file, or give it another name | mv '{{ما تنقله}}' '{{المكان أو الاسم الجديد}}' | mv '{{what}}' '{{new place or name}}' | نقل تسمية اسم rename
+أحذف ملفًا، ويسألني قبل ذلك | Delete a file, and ask me first | rm -Confirm '{{اسم الملف}}' | rm -Confirm '{{file}}' | حذف مسح إزالة delete remove erase
+أبحث عن ملف باسمه | Find a file by its name | ls -Recurse -Filter '*{{جزء من الاسم}}*' | ls -Recurse -Filter '*{{part of the name}}*' | أين ملف ضائع search where lost locate
+أبحث عن كلام داخل الملفات | Find words inside files | ls -Recurse -File \| sls '{{الكلام}}' | ls -Recurse -File \| sls '{{words}}' | نص محتوى بحث search text content grep
+أعرف المساحة الباقية على القرص | See how much room is left on the disk | Get-Volume | Get-Volume | تخزين ممتلئ فارغ storage space free full
+أفك ضغط ملف zip | Unpack a zip file | Expand-Archive '{{الملف}}' -DestinationPath '{{إلى مجلد}}' | Expand-Archive '{{file}}' -DestinationPath '{{into folder}}' | استخراج فتح مضغوط extract open archive unzip
+أضغط مجلدًا في ملف zip | Pack a folder into a zip file | Compress-Archive '{{المجلد}}' -DestinationPath '{{اسم الملف}}.zip' | Compress-Archive '{{folder}}' -DestinationPath '{{name}}.zip' | تجميع أرشيف إرسال compress archive send
+أنزّل ملفًا من الإنترنت | Get a file from the internet | iwr '{{العنوان}}' -OutFile '{{اسم الملف}}' | iwr '{{address}}' -OutFile '{{file}}' | تحميل تنزيل رابط download link url
+أثبّت برنامجًا | Install a program | winget install '{{اسم البرنامج}}' | winget install '{{program}}' | تثبيت تنصيب تركيب إضافة add setup
+أزيل برنامجًا | Remove a program | winget uninstall '{{اسم البرنامج}}' | winget uninstall '{{program}}' | حذف إلغاء إزالة uninstall delete
+أبحث عن برنامج لأثبّته | Look for a program to install | winget search '{{كلمة}}' | winget search '{{word}}' | متجر store find
+أحدّث البرامج | Update my programs | winget upgrade --all | winget upgrade --all | ترقية تحديث upgrade newest
+أعرف ما الذي يبطئ الجهاز | See what makes the computer slow | ps \| sort -Descending CPU \| select -First 15 | ps \| sort -Descending CPU \| select -First 15 | بطيء معالج ذاكرة slow processor memory cpu busy
+أوقف برنامجًا لا يستجيب | Stop a program that hangs | kill -Name '{{اسم البرنامج}}' | kill -Name '{{program}}' | إغلاق عالق مجمد close frozen
+أسمح بتشغيل ملفاتي المكتوبة ps1 | Let my own ps1 script files run | Set-ExecutionPolicy RemoteSigned -Scope CurrentUser | Set-ExecutionPolicy RemoteSigned -Scope CurrentUser | صلاحية تنفيذ permission execute script policy
+أفحص اتصالي بالإنترنت | Check my internet connection | ping example.com | ping example.com | شبكة نت network online
+أعرف عنوان جهازي على الشبكة | See the address of this computer | ipconfig | ipconfig | آي بي شبكة ip network
+أدخل إلى جهاز آخر | Work on another computer | ssh '{{المستخدم}}@{{العنوان}}' | ssh '{{user}}@{{address}}' | خادم سيرفر server remote connect
+أقرأ شرح أمر | Read the manual of a command | help '{{الأمر}}' | help '{{command}}' | مساعدة دليل man
+أرى الأوامر التي كتبتها | See the commands I typed | history | history | سابق سجل earlier past
+أنزّل مشروعًا من GitHub | Get a project from GitHub | git clone '{{العنوان}}' | git clone '{{address}}' | نسخ مستودع repository download
+أحفظ مرحلة من عملي في Git | Keep a stage of my work in Git | git add -A; git commit -m '{{ما الذي تغيّر}}' | git add -A; git commit -m '{{what changed}}' | حفظ commit save
+أشغّل مشروع JavaScript | Run a JavaScript project | npm install; npm run dev | npm install; npm run dev | موقع خادم node website server start
+أفتح موقعًا من هذا المجلد في المتصفح | Look at a website from this folder in the browser | python -m http.server 8000 | python -m http.server 8000 | خادم محلي html localhost server preview
+أبدأ مع Claude Code في هذا المجلد | Begin with Claude Code in this folder | claude | claude | ذكاء اصطناعي ai
+أكمل آخر محادثة مع Claude | Go on with my last conversation with Claude | claude --continue | claude --continue | ذكاء متابعة ai resume
+أطفئ الجهاز | Turn the computer off | Stop-Computer | Stop-Computer | إغلاق إيقاف shut down

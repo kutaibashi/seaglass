@@ -1464,6 +1464,10 @@ For programs in a session, if the settings allow it:
         <translation>يسألك سطح المكتب عن الزر، ويعمل ما دام البرنامج مفتوحًا.</translation>
     </message>
     <message>
+        <source>The key is Windows+F12. It works while the program runs.</source>
+        <translation>المفتاح هو Windows+F12. يعمل ما دام البرنامج مفتوحًا.</translation>
+    </message>
+    <message>
         <source>Help after common mistakes</source>
         <translation>المساعدة بعد الأخطاء الشائعة</translation>
     </message>
@@ -1582,6 +1586,10 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Of sessions, also those from Konsole. Every colour stays readable.</source>
         <translation>ألوان الجلسات، ومنها ألوان Konsole. تبقى كل الألوان مقروءة.</translation>
+    </message>
+    <message>
+        <source>Of sessions. Every colour stays readable.</source>
+        <translation>ألوان الجلسات. تبقى كل الألوان مقروءة.</translation>
     </message>
     <message>
         <source>Text size</source>

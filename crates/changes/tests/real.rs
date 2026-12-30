@@ -95,7 +95,7 @@ fn every_kind_of_change_is_told_with_its_lines() {
 
     let found = changes(&project.path("src"), Against::Commit).expect("changes");
     assert_eq!(
-        found.root,
+        found.root.canonicalize().expect("there"),
         project.disk.path().canonicalize().expect("there")
     );
     assert_eq!(

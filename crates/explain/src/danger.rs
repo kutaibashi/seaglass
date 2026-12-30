@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use crate::Language;
 use crate::around::{Around, Way, path_of, straight};
-use crate::line::{Join, Step, Word, read};
+use crate::line::{Join, Step, Tongue, Word, read};
 
 /// What would be lost.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -92,18 +92,18 @@ impl DangerKind {
 
 /// What was found in a line so far.
 #[derive(Default)]
-struct Found {
+pub(crate) struct Found {
     dangers: Vec<Danger>,
     /// What to write in place of what, for the bin.
     bin: Vec<(Range<usize>, String)>,
     /// Something is deleted that the bin can't take.
-    no_bin: bool,
+    pub(crate) no_bin: bool,
     /// What earlier commands of the line have deleted already.
-    gone: Vec<PathBuf>,
+    pub(crate) gone: Vec<PathBuf>,
 }
 
 impl Found {
-    fn add(&mut self, kind: DangerKind, files: Vec<Named>, unsure: bool) {
+    pub(crate) fn add(&mut self, kind: DangerKind, files: Vec<Named>, unsure: bool) {
         if let Some(same) = self.dangers.iter_mut().find(|danger| danger.kind == kind) {
             same.files.extend(files);
             same.unsure |= unsure;
@@ -117,12 +117,12 @@ impl Found {
     }
 
     /// Whether a file has something in it that would be lost now.
-    fn is_there(&self, path: &Path, around: &Around) -> bool {
+    pub(crate) fn is_there(&self, path: &Path, around: &Around) -> bool {
         (around.length)(path).is_some_and(|length| length > 0)
             && !self.gone.iter().any(|gone| path.starts_with(gone))
     }
 
-    fn warning(mut self, line: &str) -> Option<Warning> {
+    pub(crate) fn warning(mut self, line: &str) -> Option<Warning> {
         self.dangers.sort_by_key(|danger| !danger.kind.is_grave());
         let only = (self.dangers.iter()).all(|danger| danger.kind == DangerKind::Deletes);
         let safer = (only && !self.no_bin).then(|| {
@@ -139,7 +139,16 @@ impl Found {
     }
 }
 
-/// Everything in a line that can't be undone.
+/// Everything in a line that can't be undone, for the shell it is written for.
+#[must_use]
+pub fn danger_in(line: &str, tongue: Tongue, around: &Around) -> Option<Warning> {
+    match tongue {
+        Tongue::Bash => danger(line, around),
+        Tongue::PowerShell => crate::power::danger(line, around),
+    }
+}
+
+/// Everything in a line for Bash that can't be undone.
 #[must_use]
 pub fn danger(line: &str, around: &Around) -> Option<Warning> {
     let mut found = Found::default();
@@ -150,13 +159,25 @@ pub fn danger(line: &str, around: &Around) -> Option<Warning> {
 
 /// Where a command stands.
 #[derive(Clone, Copy)]
-struct Place<'a> {
-    line: &'a str,
+pub(crate) struct Place<'a> {
+    pub(crate) line: &'a str,
     /// In how many other lines this one stands.
-    depth: usize,
+    pub(crate) depth: usize,
     /// The folder, if it is known.
-    here: Option<&'a Path>,
-    around: &'a Around<'a>,
+    pub(crate) here: Option<&'a Path>,
+    pub(crate) around: &'a Around<'a>,
+    /// The shell it is written for.
+    pub(crate) tongue: Tongue,
+}
+
+impl Place<'_> {
+    /// Where a word leads from here.
+    pub(crate) fn path(&self, word: &Word) -> Option<PathBuf> {
+        match self.tongue {
+            Tongue::Bash => path_of(word, self.here, self.around.home),
+            Tongue::PowerShell => crate::power::path_of(word, self.here, self.around.home),
+        }
+    }
 }
 
 /// Looks through a line that begins in a folder.
@@ -175,6 +196,7 @@ fn look(line: &str, folder: Option<PathBuf>, depth: usize, around: &Around, foun
             depth,
             here: here.as_deref(),
             around,
+            tongue: Tongue::Bash,
         };
         let led = without_leaders(&step.words);
         of_step(place, &led, found);
@@ -329,7 +351,7 @@ fn of_step(place: Place, led: &Led, found: &mut Found) {
     found.add(kind, Vec::new(), false);
 }
 
-fn of_git(mut words: &[Word]) -> Option<DangerKind> {
+pub(crate) fn of_git(mut words: &[Word]) -> Option<DangerKind> {
     // These stand before the name of what it does.
     while let Some(option) = words.first().filter(|word| word.text.starts_with('-')) {
         let takes = matches!(
@@ -445,7 +467,7 @@ fn files(words: &[Word]) -> impl Iterator<Item = &Word> {
 fn named(word: &Word, place: Place) -> Named {
     Named {
         name: word.text.clone(),
-        path: path_of(word, place.here, place.around.home),
+        path: place.path(word),
         pattern: word.pattern,
     }
 }
@@ -608,12 +630,16 @@ fn cuts(rest: &[Word], place: Place, found: &mut Found) {
 
 /// `cp` and `mv`, which put files in the place of others.
 fn replaces(moves: bool, rest: &[Word], place: Place, found: &mut Found) {
-    let Some(copied) = copied(moves, rest) else {
-        return;
-    };
+    if let Some(copied) = copied(moves, rest) {
+        replaces_with(copied, moves, place, found);
+    }
+}
+
+/// The same, once it is known what goes where.
+pub(crate) fn replaces_with(copied: Copied, moves: bool, place: Place, found: &mut Found) {
     let around = place.around;
     let folder = &copied.target;
-    let Some(target) = path_of(folder, place.here, around.home).filter(|_| !folder.pattern) else {
+    let Some(target) = place.path(folder).filter(|_| !folder.pattern) else {
         return;
     };
     let into = !copied.one && (around.is_folder)(&target);
@@ -638,7 +664,7 @@ fn replaces(moves: bool, rest: &[Word], place: Place, found: &mut Found) {
         }
     };
     for word in copied.sources {
-        let Some(source) = path_of(word, place.here, around.home) else {
+        let Some(source) = place.path(word) else {
             // Only what it is called is known.
             let known = !word.computed && !word.pattern && !word.text.contains('{');
             let last = Path::new(&word.text).file_name().filter(|_| known);
@@ -671,13 +697,13 @@ fn replaces(moves: bool, rest: &[Word], place: Place, found: &mut Found) {
 }
 
 /// What a `cp` or `mv` is to do.
-struct Copied<'a> {
-    sources: Vec<&'a Word>,
-    target: Word,
+pub(crate) struct Copied<'a> {
+    pub(crate) sources: Vec<&'a Word>,
+    pub(crate) target: Word,
     /// The target is the new name itself, and no folder to put it into.
-    one: bool,
+    pub(crate) one: bool,
     /// Folders go along.
-    deep: bool,
+    pub(crate) deep: bool,
 }
 
 /// Reads the words of a `cp` or `mv`. None if it leaves alone what is there, keeps
@@ -741,10 +767,11 @@ fn copied(moves: bool, rest: &[Word]) -> Option<Copied<'_>> {
 
 /// A name in a folder, both as somebody would write them.
 fn below(folder: &str, name: &str) -> String {
-    match folder.trim_end_matches('/') {
+    let sign = if folder.contains('\\') { '\\' } else { '/' };
+    match folder.trim_end_matches(['/', '\\']) {
         "" if folder.is_empty() => name.to_owned(),
         "." => name.to_owned(),
-        folder => format!("{folder}/{name}"),
+        folder => format!("{folder}{sign}{name}"),
     }
 }
 

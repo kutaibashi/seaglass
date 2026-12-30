@@ -1,6 +1,7 @@
 //! Finds the task somebody means, however they put it.
 
 use explain::Language;
+use explain::line::Tongue;
 use explain::tasks::{for_dnf, tasks};
 use find::fold;
 
@@ -55,8 +56,8 @@ const CALLED: u32 = 3;
 const ABOUT: u32 = 2;
 
 /// The tasks that fit, the best first. `dnf` says that programs come from there.
-pub(crate) fn chores(wanted: &str, language: Language, dnf: bool) -> Vec<TaskData> {
-    let known: Vec<_> = tasks()
+pub(crate) fn chores(wanted: &str, language: Language, tongue: Tongue, dnf: bool) -> Vec<TaskData> {
+    let known: Vec<_> = tasks(tongue)
         .iter()
         .map(|task| {
             let both = [Language::Arabic, Language::English];
@@ -65,7 +66,7 @@ pub(crate) fn chores(wanted: &str, language: Language, dnf: bool) -> Vec<TaskDat
                 .flat_map(|language| words(task.title(*language)))
                 .collect();
             // Some know the command, but not how to write the rest of it.
-            let names = explain::meaning::names(&task.line(Language::English)).join(" ");
+            let names = explain::meaning::names_in(&task.line(Language::English), tongue).join(" ");
             (called, words(&format!("{} {names}", task.words)))
         })
         .collect();
@@ -80,7 +81,7 @@ pub(crate) fn chores(wanted: &str, language: Language, dnf: bool) -> Vec<TaskDat
         known.iter().map(hit).collect()
     };
     let wanted: Vec<_> = words(wanted).iter().map(|word| hits(word)).collect();
-    let mut found: Vec<_> = (tasks().iter().enumerate())
+    let mut found: Vec<_> = (tasks(tongue).iter().enumerate())
         .filter_map(|(at, task)| {
             let mine = wanted.iter().filter(|hits| hits[at] > 0).count();
             // A word that fits many tasks, such as "file", says little.
@@ -143,7 +144,7 @@ mod tests {
     use super::*;
 
     fn first(wanted: &str) -> String {
-        let found = chores(wanted, Language::English, false);
+        let found = chores(wanted, Language::English, Tongue::Bash, false);
         found
             .first()
             .map_or_else(String::new, |task| task.line.clone())
@@ -177,17 +178,23 @@ mod tests {
 
     #[test]
     fn fedora_gets_its_own_commands() {
-        let found = chores("install a program", Language::English, true);
+        let found = chores("install a program", Language::English, Tongue::Bash, true);
         assert_eq!(found[0].line, "sudo dnf install '{{program}}'");
     }
 
     #[test]
     fn what_nobody_offers_is_not_found() {
-        assert_eq!(chores("quantum banana", Language::Arabic, false), []);
+        assert_eq!(
+            chores("quantum banana", Language::Arabic, Tongue::Bash, false),
+            []
+        );
         // Without words, all of them are there.
-        assert_eq!(chores("", Language::Arabic, false).len(), tasks().len());
+        assert_eq!(
+            chores("", Language::Arabic, Tongue::Bash, false).len(),
+            tasks(Tongue::Bash).len()
+        );
         assert!(
-            chores("", Language::Arabic, false)[0]
+            chores("", Language::Arabic, Tongue::Bash, false)[0]
                 .title
                 .starts_with("أعرض")
         );

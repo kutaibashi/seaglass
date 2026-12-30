@@ -172,7 +172,7 @@ Item {
                     text: qsTr("Put the command at the prompt")
                     onClicked: {
                         // The one from Anthropic's own page.
-                        start.workspace.putCommand("curl -fsSL https://claude.ai/install.sh | bash");
+                        start.workspace.putCommand(Look.onWindows ? "irm https://claude.ai/install.ps1 | iex" : "curl -fsSL https://claude.ai/install.sh | bash");
                         start.close();
                         start.workspace.advise(qsTr("Press Enter to install Claude Code. It takes a minute or two and shows little meanwhile. Then press the button below again."));
                     }

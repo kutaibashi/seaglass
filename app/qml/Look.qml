@@ -17,7 +17,9 @@ QtObject {
     /// How round the window is now, which has no corners when it is maximised.
     property int corner: body
     // The window, a page on it, and what is pressed.
-    readonly property int body: 14
+    /// Windows rounds its windows itself, and less.
+    readonly property int body: onWindows ? 8 : 14
+    readonly property bool onWindows: Qt.platform.os === "windows"
     readonly property int page: 10
     readonly property int control: 6
 

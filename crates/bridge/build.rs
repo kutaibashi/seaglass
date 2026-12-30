@@ -11,10 +11,13 @@ fn main() -> io::Result<()> {
     println!("cargo::rerun-if-env-changed=SEAGLASS_HEADERS");
     // The compiler of Windows can't follow the links that `cxx` leaves.
     if let (Some(out), Some(headers)) = (env::var_os("OUT_DIR"), env::var_os("SEAGLASS_HEADERS")) {
-        let made = PathBuf::from(out).join("cxxbridge/include/bridge/src/lib.rs.h");
-        let place = PathBuf::from(headers).join("bridge/src");
-        fs::create_dir_all(&place)?;
-        fs::copy(made, place.join("lib.rs.h"))?;
+        let made = PathBuf::from(out).join("cxxbridge/include");
+        let place = PathBuf::from(headers);
+        for (folder, name) in [("bridge/src", "lib.rs.h"), ("rust", "cxx.h")] {
+            fs::create_dir_all(place.join(folder))?;
+            let file = PathBuf::from(folder).join(name);
+            fs::copy(made.join(&file), place.join(&file))?;
+        }
     }
     Ok(())
 }

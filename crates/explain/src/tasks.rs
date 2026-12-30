@@ -3,6 +3,7 @@
 use std::sync::LazyLock;
 
 use crate::Language;
+use crate::line::Tongue;
 
 /// A task in plain words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,9 +31,12 @@ impl Task {
     }
 }
 
-static TASKS: LazyLock<Vec<Task>> = LazyLock::new(|| {
-    let lines = include_str!("../data/tasks.txt").lines();
-    lines
+static TASKS: LazyLock<Vec<Task>> = LazyLock::new(|| read(include_str!("../data/tasks.txt")));
+static FOR_POWERSHELL: LazyLock<Vec<Task>> =
+    LazyLock::new(|| read(include_str!("../data/power-tasks.txt")));
+
+fn read(text: &'static str) -> Vec<Task> {
+    text.lines()
         .filter(|line| !line.starts_with('#'))
         .filter_map(|line| {
             let mut fields = line.split(" | ");
@@ -45,7 +49,7 @@ static TASKS: LazyLock<Vec<Task>> = LazyLock::new(|| {
             })
         })
         .collect()
-});
+}
 
 /// The same command where programs come from `dnf`, as in Fedora. There, one
 /// command renews the list of programs and updates them.
@@ -60,16 +64,19 @@ pub fn for_dnf(line: &str) -> String {
     words.collect::<Vec<_>>().join(" ")
 }
 
-/// All of them, the commonest first.
+/// All of them for a shell, the commonest first.
 #[must_use]
-pub fn tasks() -> &'static [Task] {
-    &TASKS
+pub fn tasks(tongue: Tongue) -> &'static [Task] {
+    match tongue {
+        Tongue::Bash => &TASKS,
+        Tongue::PowerShell => &FOR_POWERSHELL,
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::meaning::{PartKind, explain};
+    use crate::meaning::{PartKind, explain, explain_in};
 
     #[test]
     fn fedora_has_a_command_for_every_task() {
@@ -77,7 +84,7 @@ mod tests {
             for_dnf("sudo apt install '{{program}}'"),
             "sudo dnf install '{{program}}'"
         );
-        for task in tasks() {
+        for task in tasks(Tongue::Bash) {
             let line = for_dnf(&task.line(Language::English));
             assert!(!line.split_whitespace().any(|word| word == "apt"), "{line}");
             for part in explain(&line, Language::Arabic) {
@@ -88,13 +95,19 @@ mod tests {
 
     #[test]
     fn every_task_is_whole_and_its_command_is_known() {
-        let text = include_str!("../data/tasks.txt");
-        let written = text
-            .lines()
-            .filter(|line| !line.is_empty() && !line.starts_with('#'));
-        assert_eq!(written.count(), tasks().len());
-        assert!(tasks().len() >= 35);
-        for task in tasks() {
+        for (tongue, text) in [
+            (Tongue::Bash, include_str!("../data/tasks.txt")),
+            (Tongue::PowerShell, include_str!("../data/power-tasks.txt")),
+        ] {
+            let written = text
+                .lines()
+                .filter(|line| !line.is_empty() && !line.starts_with('#'));
+            assert_eq!(written.count(), tasks(tongue).len());
+            assert!(tasks(tongue).len() >= 35);
+        }
+        let both = [Tongue::Bash, Tongue::PowerShell].into_iter();
+        let all = both.flat_map(|tongue| tasks(tongue).iter().map(move |task| (tongue, task)));
+        for (tongue, task) in all {
             assert!(
                 task.title(Language::Arabic)
                     .chars()
@@ -107,7 +120,7 @@ mod tests {
                 "{english}"
             );
             // Whoever takes one is told what it does.
-            let parts = explain(&english, Language::Arabic);
+            let parts = explain_in(&english, tongue, Language::Arabic);
             assert!(!parts.is_empty(), "{english}");
             for part in parts {
                 assert_ne!(part.kind, PartKind::Unknown, "{}: {english}", part.text);

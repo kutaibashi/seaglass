@@ -3,7 +3,8 @@
 use std::time::Duration;
 
 use explain::Language;
-use explain::meaning::{Part, PartKind, explain, names};
+use explain::line::Tongue;
+use explain::meaning::{Part, PartKind, explain_in, names_in};
 use term::Shell;
 
 use crate::ffi::{GuideData, GuideKind, GuidePart, WayKind, WishData, WishKind};
@@ -43,6 +44,8 @@ pub(crate) struct Facts<'a> {
     /// They came for Claude Code, which doesn't run here yet.
     pub(crate) wants_claude: bool,
     pub(crate) language: Language,
+    /// The shell.
+    pub(crate) tongue: Tongue,
 }
 
 /// What is so while Claude Code has the keyboard.
@@ -110,7 +113,7 @@ pub(crate) fn guide(facts: &Facts, learned: &Learned) -> Guide {
 fn while_it_runs(facts: &Facts) -> Guide {
     let language = facts.language;
     if let Some(claude) = &facts.claude {
-        return with_claude(claude, language);
+        return with_claude(claude, facts.tongue, language);
     }
     if facts.hides {
         let words = language.of(
@@ -124,7 +127,7 @@ fn while_it_runs(facts: &Facts) -> Guide {
         return say(GuideKind::Leave, &format!("@leave {front}"), words);
     }
     let line = facts.shell.running.as_deref().unwrap_or_default();
-    if explain::programs::waits_for_text(line) {
+    if explain::programs::waits_for_text(line, facts.tongue) {
         let words = language.of(
             "ينتظر الأمر أن تكتب له نصًا. Ctrl+D ينهي النص، وCtrl+C يوقف الأمر.",
             "The command waits for you to type text. Ctrl+D ends the text, Ctrl+C stops the command.",
@@ -141,7 +144,7 @@ fn while_it_runs(facts: &Facts) -> Guide {
     nothing()
 }
 
-fn with_claude(claude: &Claude, language: Language) -> Guide {
+fn with_claude(claude: &Claude, tongue: Tongue, language: Language) -> Guide {
     if let Some((title, about)) = &claude.danger {
         let words = language.of("يسألك Claude: {} {}", "Claude asks you: {} {}");
         let words = words.replacen("{}", title, 1).replacen("{}", about, 1);
@@ -157,7 +160,7 @@ fn with_claude(claude: &Claude, language: Language) -> Guide {
                 "Claude wants to run this command. Press 1 to say yes this one time, or Esc to say no.",
             );
             let mut guide = say(GuideKind::Asks, "", words);
-            guide.data.parts = commands_in(&claude.asked.text, language);
+            guide.data.parts = commands_in(&claude.asked.text, tongue, language);
             guide
         }
         WishKind::Create => about_file(
@@ -207,9 +210,21 @@ fn with_claude(claude: &Claude, language: Language) -> Guide {
 }
 
 /// The commands in a line, each once. What isn't known is said to be so.
-fn commands_in(line: &str, language: Language) -> Vec<GuidePart> {
+fn commands_in(line: &str, tongue: Tongue, language: Language) -> Vec<GuidePart> {
     let mut parts: Vec<GuidePart> = Vec::new();
-    for part in explain(line, language) {
+    // On Windows, Claude Code writes for Bash as well as for PowerShell.
+    let mut told = explain_in(line, Tongue::Bash, language);
+    if tongue == Tongue::PowerShell {
+        let unknown = |parts: &[Part]| {
+            let unknown = parts.iter().filter(|part| part.kind == PartKind::Unknown);
+            unknown.count()
+        };
+        let other = explain_in(line, tongue, language);
+        if unknown(&other) < unknown(&told) {
+            told = other;
+        }
+    }
+    for part in told {
         let words = match part.kind {
             PartKind::Command => part.words,
             PartKind::Unknown => language.of("لا أعرفه", "not known here").to_owned(),
@@ -226,7 +241,7 @@ fn commands_in(line: &str, language: Language) -> Vec<GuidePart> {
 fn at_the_prompt(facts: &Facts, learned: &Learned) -> Guide {
     let language = facts.language;
     if facts.more {
-        let words = match explain::line::read(facts.typed).open {
+        let words = match explain::line::read_in(facts.typed, facts.tongue).open {
             Some('"') => language.of(
                 "ما زالت علامة الاقتباس \" مفتوحة. أغلقها، أو اضغط Ctrl+C لتبدأ من جديد.",
                 "The quote \" is still open. Close it, or press Ctrl+C to begin again.",
@@ -267,7 +282,7 @@ fn at_the_prompt(facts: &Facts, learned: &Learned) -> Guide {
     let Some(printed) = &outcome.printed else {
         return nothing();
     };
-    let meaning = explain::errors::meaning(outcome.code, printed, language);
+    let meaning = explain::errors::meaning(outcome.code, printed, facts.tongue, language);
     let unknown = language.of(
         "لم ينجح الأمر. السبب مكتوب فوق.",
         "It didn't work. The reason is written above.",
@@ -311,7 +326,7 @@ fn idle(facts: &Facts) -> Guide {
 
 /// What the parts of the command mean that the person doesn't know yet.
 fn typing(facts: &Facts, learned: &Learned) -> Guide {
-    let parts = explain(facts.typed, facts.language);
+    let parts = explain_in(facts.typed, facts.tongue, facts.language);
     let mut command = String::new();
     let mut fresh = false;
     let mut told: Vec<Part> = Vec::new();
@@ -351,9 +366,9 @@ fn choice(command: &str, option: &str) -> String {
 }
 
 /// Everything in a command that went well, by the names it is learned by.
-pub(crate) fn lessons_of(line: &str) -> Vec<String> {
+pub(crate) fn lessons_of(line: &str, tongue: Tongue) -> Vec<String> {
     let mut command = String::new();
-    let parts = explain(line, Language::English).into_iter();
+    let parts = explain_in(line, tongue, Language::English).into_iter();
     let mut learned: Vec<_> = parts
         .map(|part| match part.kind {
             PartKind::Command | PartKind::Unknown => {
@@ -364,7 +379,7 @@ pub(crate) fn lessons_of(line: &str) -> Vec<String> {
             PartKind::Place | PartKind::Join => part.text,
         })
         .collect();
-    learned.extend(names(line));
+    learned.extend(names_in(line, tongue));
     learned.sort_unstable();
     learned.dedup();
     learned
@@ -415,6 +430,7 @@ mod tests {
                 wants_claude: false,
                 lesson: None,
                 language: Language::English,
+                tongue: Tongue::Bash,
             };
             change(&mut facts);
             guide(&facts, &self.learned)
@@ -448,7 +464,7 @@ mod tests {
     fn what_is_known_is_no_longer_explained() {
         let mut room = Room::waiting();
         for _ in 0..5 {
-            for name in lessons_of("ls -l") {
+            for name in lessons_of("ls -l", Tongue::Bash) {
                 room.learned.seen(&name);
             }
         }
@@ -559,6 +575,7 @@ mod tests {
                 wants_claude: false,
                 lesson: None,
                 language: Language::English,
+                tongue: Tongue::Bash,
             };
             guide(&facts, &room.learned).data
         };
@@ -610,7 +627,9 @@ mod tests {
                         rests: true,
                         at_home,
                     };
-                    let words = with_claude(&claude, Language::Arabic).data.words;
+                    let words = with_claude(&claude, Tongue::Bash, Language::Arabic)
+                        .data
+                        .words;
                     assert!(words.starts_with(is_arabic), "{words}");
                     told += 1;
                 }

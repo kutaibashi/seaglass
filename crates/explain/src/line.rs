@@ -2,6 +2,37 @@
 
 use std::ops::Range;
 
+/// Whose signs a line is written in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Tongue {
+    /// Bash, and shells like it.
+    #[default]
+    Bash,
+    /// PowerShell.
+    PowerShell,
+}
+
+impl Tongue {
+    /// That of a shell, by the name of its program.
+    #[must_use]
+    pub fn of(program: &str) -> Self {
+        let name = program.rsplit(['/', '\\']).next().unwrap_or_default();
+        let name = name.to_ascii_lowercase();
+        match name.strip_suffix(".exe").unwrap_or(&name) {
+            "powershell" | "pwsh" => Self::PowerShell,
+            _ => Self::Bash,
+        }
+    }
+
+    /// Protects the sign after it.
+    fn escape(self) -> char {
+        match self {
+            Self::Bash => '\\',
+            Self::PowerShell => '`',
+        }
+    }
+}
+
 /// What stands between two commands, or before the name of a file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Join {
@@ -68,16 +99,24 @@ pub struct Line {
     pub open: Option<char>,
 }
 
-/// Reads a line.
+/// Reads a line for Bash.
 #[must_use]
 pub fn read(line: &str) -> Line {
+    read_in(line, Tongue::Bash)
+}
+
+/// Reads a line. In PowerShell, what stands in `{` and `}` counts as commands of
+/// their own, and the names in `a, b` as two words.
+#[must_use]
+pub fn read_in(line: &str, tongue: Tongue) -> Line {
     let mut read = Line::default();
     let mut step = Step::default();
     let mut waiting: Option<(Join, Range<usize>)> = None;
     let mut opened = 0;
     let mut at = 0;
     while let Some(letter) = line[at..].chars().next() {
-        if letter == ' ' || letter == '\t' {
+        let parts = tongue == Tongue::PowerShell && matches!(letter, ',' | '\r');
+        if letter == ' ' || letter == '\t' || parts {
             at += 1;
             continue;
         }
@@ -85,7 +124,13 @@ pub fn read(line: &str) -> Line {
             at = line[at..].find('\n').map_or(line.len(), |end| at + end);
             continue;
         }
-        if let Some((join, length)) = join_at(&line[at..]) {
+        let calls = tongue == Tongue::PowerShell && letter == '&' && step.words.is_empty();
+        if calls && !line[at..].starts_with("&&") {
+            // It only says that a program's name follows.
+            at += 1;
+            continue;
+        }
+        if let Some((join, length)) = join_at(&line[at..], tongue) {
             let range = at..at + length;
             at += length;
             if let Some((join, range)) = waiting.take() {
@@ -100,9 +145,9 @@ pub fn read(line: &str) -> Line {
                 step.brackets.0 = std::mem::take(&mut opened);
                 read.steps.push(std::mem::take(&mut step));
             }
-            if sign == "(" {
+            if sign == "(" || sign == "{" {
                 opened += 1;
-            } else if sign == ")" {
+            } else if sign == ")" || sign == "}" {
                 // Nothing stands between the two of a function.
                 if opened > 0 {
                     opened -= 1;
@@ -119,7 +164,7 @@ pub fn read(line: &str) -> Line {
             }
             continue;
         }
-        let (word, open) = word_at(line, at);
+        let (word, open) = word_at(line, at, tongue);
         at = word.range.end;
         read.open = open;
         match waiting.take() {
@@ -137,7 +182,7 @@ pub fn read(line: &str) -> Line {
     read
 }
 
-fn join_at(rest: &str) -> Option<(Join, usize)> {
+fn join_at(rest: &str, tongue: Tongue) -> Option<(Join, usize)> {
     const SIGNS: [(&str, Join); 16] = [
         ("&>>", Join::Onto),
         ("2>&1", Join::Then),
@@ -159,11 +204,24 @@ fn join_at(rest: &str) -> Option<(Join, usize)> {
     if rest.starts_with(')') {
         return Some((Join::Then, 1));
     }
+    if tongue == Tongue::PowerShell {
+        if rest.starts_with(['{', '}']) {
+            return Some((Join::Then, 1));
+        }
+        if rest.starts_with("*>&1") {
+            return Some((Join::Then, 4));
+        }
+        for (sign, join) in [("*>>", Join::Onto), ("*>", Join::Into)] {
+            if rest.starts_with(sign) {
+                return Some((join, sign.len()));
+            }
+        }
+    }
     let (sign, join) = SIGNS.iter().find(|(sign, _)| rest.starts_with(sign))?;
     Some((*join, sign.len()))
 }
 
-fn word_at(line: &str, start: usize) -> (Word, Option<char>) {
+fn word_at(line: &str, start: usize, tongue: Tongue) -> (Word, Option<char>) {
     let mut word = Word {
         range: start..start,
         text: String::new(),
@@ -173,11 +231,23 @@ fn word_at(line: &str, start: usize) -> (Word, Option<char>) {
     let mut quote: Option<char> = None;
     let mut letters = line[start..].char_indices().peekable();
     let mut end = line.len();
+    let power = tongue == Tongue::PowerShell;
     while let Some((at, letter)) = letters.next() {
         match (quote, letter) {
+            // Two of them stand for one.
+            (Some(open), _)
+                if power
+                    && letter == open
+                    && letters.peek().is_some_and(|(_, next)| *next == open) =>
+            {
+                letters.next();
+                word.text.push(letter);
+            }
             (Some(open), _) if letter == open => quote = None,
             (Some('\''), _) => word.text.push(letter),
-            (_, '\\') => word.text.extend(letters.next().map(|(_, letter)| letter)),
+            _ if letter == tongue.escape() => {
+                word.text.extend(letters.next().map(|(_, letter)| letter));
+            }
             (None, '\'' | '"') => quote = Some(letter),
             (_, '$' | '`') => {
                 word.computed = true;
@@ -195,6 +265,10 @@ fn word_at(line: &str, start: usize) -> (Word, Option<char>) {
                 }
             }
             (None, ' ' | '\t' | '\n' | '|' | '&' | ';' | '<' | '>' | '(' | ')') => {
+                end = start + at;
+                break;
+            }
+            (None, ',' | '{' | '}') if power => {
                 end = start + at;
                 break;
             }
@@ -228,6 +302,45 @@ mod tests {
         assert_eq!(words("  ls   # what is here"), [["ls"]]);
         assert_eq!(words("echo \"a 'b'\"c"), [["echo", "a 'b'c"]]);
         assert_eq!(words(""), Vec::<Vec<String>>::new());
+    }
+
+    #[test]
+    fn powershell_has_signs_of_its_own() {
+        let words = |line: &str| -> Vec<Vec<String>> {
+            (read_in(line, Tongue::PowerShell).steps.into_iter())
+                .map(|step| step.words.into_iter().map(|word| word.text).collect())
+                .collect()
+        };
+        assert_eq!(
+            words(r"del 'C:\My files\it''s', D:\b` c -Force"),
+            [["del", r"C:\My files\it's", r"D:\b c", "-Force"]]
+        );
+        assert_eq!(
+            words("ls | % { ri $_ } ; & 'C:\\a b.exe' x"),
+            [
+                vec!["ls"],
+                vec!["%"],
+                vec!["ri", "$_"],
+                vec!["C:\\a b.exe", "x"]
+            ]
+        );
+        assert_eq!(words("a && b"), [["a"], ["b"]]);
+        let read = read_in("dir *> a.txt", Tongue::PowerShell);
+        assert_eq!(read.steps[0].files[0].0, Join::Into);
+        assert_eq!(read_in("echo 'a", Tongue::PowerShell).open, Some('\''));
+        assert_eq!(read_in("echo C:\\", Tongue::PowerShell).open, None);
+        for (program, tongue) in [
+            (
+                r"C:\Program Files\PowerShell\7\pwsh.exe",
+                Tongue::PowerShell,
+            ),
+            ("PowerShell.exe", Tongue::PowerShell),
+            (r"C:\Git\bin\bash.exe", Tongue::Bash),
+            ("/usr/bin/pwsh", Tongue::PowerShell),
+            ("zsh", Tongue::Bash),
+        ] {
+            assert_eq!(Tongue::of(program), tongue, "{program}");
+        }
     }
 
     #[test]

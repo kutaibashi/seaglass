@@ -118,10 +118,14 @@ impl Desk {
         let session = self.session();
         let begin = Instant::now();
         while !done(session) {
-            if begin.elapsed() >= LIMIT
-                && let Some(new) = session.take_screen()
-            {
-                *self.screen.borrow_mut() = Some(new);
+            if begin.elapsed() >= LIMIT {
+                // The first one may be old: a new one comes when it was taken.
+                for _ in 0..5 {
+                    if let Some(new) = session.take_screen() {
+                        *self.screen.borrow_mut() = Some(new);
+                    }
+                    std::thread::sleep(Duration::from_millis(100));
+                }
             }
             assert!(
                 begin.elapsed() < LIMIT,

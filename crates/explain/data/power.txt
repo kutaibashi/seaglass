@@ -1,0 +1,157 @@
+# The commands of PowerShell, and what they do.
+#
+#   the whole name and the short ones | in Arabic | in English
+#     its options | in Arabic | in English
+#
+# An option with = takes the word after it.
+
+Get-ChildItem ls dir gci | يعرض ما في المجلد | shows what is in a folder
+  -Recurse | مع كل ما في المجلدات الداخلية | with everything in the folders inside
+  -Force | مع الملفات المخفية | hidden files too
+  -Filter= | ما يطابق هذا الاسم فقط | only names like this
+  -Name | الأسماء وحدها | only the names
+  -File | الملفات فقط | only files
+  -Directory | المجلدات فقط | only folders
+
+Set-Location cd chdir sl | ينتقل إلى مجلد آخر | goes to another folder
+  - | إلى المجلد السابق | back to the folder before
+
+Get-Location pwd gl | يقول في أي مجلد أنت | says which folder you are in
+Push-Location pushd | ينتقل إلى مجلد ويتذكر السابق | goes to another folder and remembers this one
+Pop-Location popd | يرجع إلى المجلد الذي تذكّره | goes back to the folder it remembers
+
+Get-Content cat type gc | يعرض ما في ملف | shows what is in a file
+  -Tail= | آخر الملف فقط | only the end of it
+  -TotalCount= | أول الملف فقط | only the beginning of it
+  -Wait | ويتابع ما يُضاف إليه | and goes on as it grows
+  -Raw | كنص واحد | as one text
+
+Set-Content sc | يكتب في ملف بدل ما فيه | writes a file anew
+Add-Content ac | يضيف إلى آخر ملف | adds to the end of a file
+Clear-Content clc | يفرّغ ملفًا | empties a file
+Out-File | يكتب الناتج في ملف | writes what comes in to a file
+  -Append | يضيف إلى آخره | adds to its end
+
+New-Item ni | ينشئ ملفًا أو مجلدًا | makes a file or a folder
+  -ItemType= | النوع، ملف أو مجلد | which of the two
+  -Force | حتى لو كان موجودًا | even if it is there already
+mkdir md | ينشئ مجلدًا جديدًا | makes a new folder
+
+Copy-Item cp copy cpi | ينسخ ملفًا | copies a file
+  -Recurse | المجلدات مع كل ما فيها | folders with everything in them
+  -Destination= | إلى هذا المكان | to this place
+  -Force | حتى فوق المحمي | even over protected files
+
+Move-Item mv move mi | ينقل ملفًا أو يغيّر اسمه | moves a file, or gives it another name
+  -Destination= | إلى هذا المكان | to this place
+  -Force | حتى لو كان هناك ملف بهذا الاسم | even if a file of this name is there
+
+Rename-Item ren rni | يغيّر اسم ملف | gives a file another name
+
+Remove-Item rm del ri erase rd rmdir | يحذف نهائيًا، لا إلى سلة المهملات | deletes for good, not into the bin
+  -Recurse | المجلدات مع كل ما فيها | folders with everything in them
+  -Force | حتى المحمي والمخفي | even protected and hidden files
+  -WhatIf | يقول ما سيفعله ولا يفعله | only says what it would do
+  -Confirm | يسأل قبل كل واحد | asks before each one
+
+Invoke-Item ii | يفتح ملفًا ببرنامجه المعتاد | opens a file with its usual program
+Start-Process start saps | يشغّل برنامجًا | starts a program
+  -Verb= | بهذه الطريقة، وRunAs تعني كمدير | in this way, and RunAs means as administrator
+  -Wait | وينتظر حتى ينتهي | and waits until it ends
+
+Select-String sls | يبحث عن كلام داخل الملفات | looks for words inside files
+  -Pattern= | هذا الكلام | these words
+  -Path= | في هذه الملفات | in these files
+
+Where-Object where ? | يُبقي ما يطابق الشرط فقط | keeps only what fits
+ForEach-Object foreach % | يفعل شيئًا لكل واحد | does something for each one
+Select-Object select | يأخذ جزءًا مما يصله | takes a part of what comes in
+  -First= | هذا العدد من الأول | so many from the beginning
+  -Last= | هذا العدد من الآخر | so many from the end
+Sort-Object sort | يرتّب ما يصله | puts what comes in in order
+  -Descending | من الأكبر إلى الأصغر | the biggest first
+  -Property= | بحسب هذه الصفة | by this property
+Measure-Object measure | يعدّ ما يصله | counts what comes in
+  -Sum | ويجمعه | and adds it up
+  -Property= | لهذه الصفة | of this property
+  -Line | عدد الأسطر | how many lines
+Format-Table ft | يعرض الناتج في جدول | shows it as a table
+Format-List fl | يعرض الناتج سطرًا بعد سطر | shows it line by line
+Tee-Object tee | يعرض الناتج ويحفظه في ملف | shows it, and keeps it in a file
+
+Write-Output echo write | يكتب ما بعده على الشاشة | prints what follows it
+Write-Host | يكتب ما بعده على الشاشة | prints what follows it
+Clear-Host clear cls | يمسح الشاشة | empties the screen
+
+Get-Process ps gps | يعرض البرامج التي تعمل | shows the programs that run
+Stop-Process kill spps | يوقف برنامجًا فورًا | stops a program at once
+  -Name= | بهذا الاسم | of this name
+  -Id= | بهذا الرقم | of this number
+  -Force | دون سؤال | without asking
+Get-Service gsv | يعرض خدمات النظام | shows the services of the system
+Restart-Service | يعيد تشغيل خدمة | starts a service again
+Stop-Computer | يطفئ الجهاز | turns the computer off
+Restart-Computer | يعيد تشغيل الجهاز | starts the computer again
+
+Get-Help help man | يشرح أمرًا | explains a command
+  -Examples | مع أمثلة | with examples
+  -Online | في المتصفح | in the browser
+Get-Command gcm | يقول أين الأمر وما نوعه | says where a command is, and of what kind
+Get-History history h | يعرض الأوامر السابقة | shows the commands from before
+
+Invoke-WebRequest iwr | ينزّل من الإنترنت | gets something from the internet
+  -OutFile= | إلى هذا الملف | into this file
+  -Uri= | من هذا العنوان | from this address
+  -UseBasicParsing | دون قراءة الصفحة | without reading the page
+Invoke-RestMethod irm | ينزّل نصًا أو بيانات من الإنترنت | gets text or data from the internet
+  -OutFile= | إلى هذا الملف | into this file
+Invoke-Expression iex | يشغّل نصًا كأنه أمر | runs a text as a command
+
+Expand-Archive | يفك ضغط ملف zip | unpacks a zip file
+  -DestinationPath= | إلى هذا المجلد | into this folder
+  -Path= | هذا الملف | this file
+  -Force | ويكتب فوق الموجود | and writes over what is there
+Compress-Archive | يضغط ملفات في ملف zip | packs files into a zip file
+  -DestinationPath= | في هذا الملف | into this file
+  -Path= | هذه الملفات | these files
+
+Test-Path | يقول هل الملف موجود | says whether a file is there
+Test-Connection | يفحص الاتصال بجهاز | checks the way to a computer
+  -Count= | هذا العدد من المرات | so many times
+Get-Volume | يعرض الأقراص والمساحة الباقية | shows the disks and how much room is left
+Get-PSDrive gdr | يعرض الأقراص والمساحة الباقية | shows the disks and how much room is left
+Get-NetIPAddress | يعرض عناوين الجهاز على الشبكة | shows the addresses of this computer
+Get-Disk | يعرض الأقراص | shows the disks
+Format-Volume | يمحو قرصًا ويجهّزه من جديد | wipes a disk and makes it ready again
+Clear-Disk | يمحو كل ما على قرص | wipes everything on a disk
+Get-Date date | يقول الوقت والتاريخ | says the time and the date
+Set-ExecutionPolicy | يحدد أي الملفات المكتوبة يُسمح بتشغيلها | says which script files may run
+  -Scope= | لمن | for whom
+Get-ExecutionPolicy | يقول أي الملفات المكتوبة يُسمح بتشغيلها | says which script files may run
+Import-Module ipmo | يحمّل إضافة إلى PowerShell | loads an addition to PowerShell
+Install-Module | يثبّت إضافة إلى PowerShell | installs an addition to PowerShell
+
+winget | يثبّت البرامج ويحدّثها | installs programs and updates them
+  --id= | بهذا الاسم الدقيق | by this exact name
+  --all | كلها | all of them
+ipconfig | يعرض عناوين الجهاز على الشبكة | shows the addresses of this computer
+  /all | بكل التفاصيل | with all details
+notepad | يفتح ملفًا في المفكرة | opens a file in Notepad
+explorer | يفتح مجلدًا في نافذة الملفات | opens a folder in the file window
+more | يعرض ملفًا طويلًا صفحة بعد صفحة | shows a long file page by page
+shutdown | يطفئ الجهاز أو يعيد تشغيله | turns the computer off, or starts it again
+  /s | يطفئه | turns it off
+  /r | يعيد تشغيله | starts it again
+  /t= | بعد هذا العدد من الثواني | after so many seconds
+tasklist | يعرض البرامج التي تعمل | shows the programs that run
+taskkill | يوقف برنامجًا | stops a program
+  /im= | بهذا الاسم | of this name
+  /pid= | بهذا الرقم | of this number
+  /f | فورًا | at once
+wsl | يشغّل Linux داخل Windows | runs Linux inside Windows
+cmd | يشغّل موجّه الأوامر القديم | runs the old command prompt
+  /c | لأمر واحد | for one command
+powershell pwsh | يشغّل PowerShell أخرى | runs another PowerShell
+  -Command= | لهذا الأمر | for this command
+  -NoProfile | دون إعداداتك | without your own settings
+exit | يغلق هذه الجلسة | closes this session

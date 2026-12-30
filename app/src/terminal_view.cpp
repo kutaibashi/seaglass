@@ -53,9 +53,14 @@ QString &lastChosen()
 
 /// An address as a shell reads it: in quotes where it would not stay one word.
 /// In Fish a backslash means something in quotes too, so it stands outside of them.
+/// On Windows it is written for PowerShell, which takes round quotes for straight ones.
 QString asWord(const QString &address)
 {
+#ifdef Q_OS_WIN
+    constexpr QStringView Plain = u"_+=:./\\-";
+#else
     constexpr QStringView Plain = u"_@%+=:,./-";
+#endif
     const bool isPlain = std::ranges::all_of(address, [&](QChar letter) {
         return letter.isLetterOrNumber() || letter.isMark() || Plain.contains(letter);
     });
@@ -63,10 +68,16 @@ QString asWord(const QString &address)
         return address;
     QString whole(u'\'');
     for (const QChar letter : address) {
+#ifdef Q_OS_WIN
+        if (letter == u'\'' || (letter >= QChar(0x2018) && letter <= QChar(0x201b)))
+            whole += letter;
+        whole += letter;
+#else
         if (letter == u'\'' || letter == u'\\')
             whole += QStringLiteral("'\\%1'").arg(letter);
         else
             whole += letter;
+#endif
     }
     return whole + u'\'';
 }
@@ -971,7 +982,7 @@ void TerminalView::dropEvent(QDropEvent *event)
 {
     QString text;
     for (const QUrl &address : event->mimeData()->urls())
-        text += asWord(address.isLocalFile() ? address.toLocalFile() : address.toString(QUrl::FullyEncoded)) + u' ';
+        text += asWord(address.isLocalFile() ? QDir::toNativeSeparators(address.toLocalFile()) : address.toString(QUrl::FullyEncoded)) + u' ';
     if (text.isEmpty())
         text = event->mimeData()->text();
     // What was dropped stays where it came from.

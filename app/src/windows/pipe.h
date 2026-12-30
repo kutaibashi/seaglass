@@ -20,7 +20,7 @@ public:
 
     bool listen();
 
-    /// Asks whoever listens there. Nothing when nobody does. When the person has
+    /// Asks whoever listens there. Nothing when nobody does, or one with fewer rights. When the person has
     /// just started us, the other may bring its window to the front instead.
     static std::optional<QJsonObject> ask(const QString &name, const QJsonObject &question, bool comesForward);
 

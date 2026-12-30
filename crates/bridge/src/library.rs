@@ -158,14 +158,26 @@ impl Reader {
         if self.store.has_history() {
             return;
         }
-        let bytes = std::fs::read(self.home.join(".bash_history")).unwrap_or_default();
+        let file = if cfg!(windows) {
+            const FILE: &str =
+                r"AppData\Roaming\Microsoft\Windows\PowerShell\PSReadLine\ConsoleHost_history.txt";
+            FILE
+        } else {
+            ".bash_history"
+        };
+        let bytes = std::fs::read(self.home.join(file)).unwrap_or_default();
         let text = String::from_utf8_lossy(&bytes);
         let is_time = |line: &str| {
             (line.strip_prefix('#'))
                 .is_some_and(|time| !time.is_empty() && time.bytes().all(|b| b.is_ascii_digit()))
         };
         let lines = text.lines().map(str::trim_end).filter(|line| {
-            !line.is_empty() && !is_time(line) && !line.contains(|c: char| c.is_control())
+            // PowerShell ends a line so that goes on in the next one.
+            let is_part = cfg!(windows) && line.ends_with('`');
+            !line.is_empty()
+                && !is_part
+                && !is_time(line)
+                && !line.contains(|c: char| c.is_control())
         });
         self.store.take_history(lines.map(str::to_owned).collect());
     }

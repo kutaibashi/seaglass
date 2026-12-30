@@ -10,6 +10,8 @@ $global:__terminal = @{
     OwnAccount = $env:CLAUDE_CONFIG_DIR
     Account    = ''
     Folder     = ''
+    Follows    = $env:SEAGLASS_FOLLOWS
+    Looked     = $false
     Running    = $false
     Error      = $null
     Read       = $null
@@ -17,7 +19,7 @@ $global:__terminal = @{
     Escape     = [string][char]27
     Bell       = [string][char]7
 }
-Remove-Item Env:SEAGLASS_MARK, Env:SEAGLASS_ACCOUNT -ErrorAction Ignore
+Remove-Item Env:SEAGLASS_MARK, Env:SEAGLASS_ACCOUNT, Env:SEAGLASS_FOLLOWS -ErrorAction Ignore
 
 # Claude Code draws pictures by itself only in terminals that it knows. Whoever
 # has set one of these to 0 in their profile gets no pictures.
@@ -63,6 +65,40 @@ function global:__terminal_started([string] $line) {
     [Console]::Write((__terminal_mark "C;cmdline_url=$told"))
 }
 
+# Where no script files are allowed, the module that reads lines isn't loaded, and
+# with it go the colours, the history and our mark. The library in it is allowed.
+function global:__terminal_find_reader {
+    if ($global:__terminal.Looked) { return }
+    $global:__terminal.Looked = $true
+    try {
+        $place = (Get-Module PSReadLine -ListAvailable | Select-Object -First 1).ModuleBase
+        $library = Get-ChildItem -LiteralPath $place -Filter 'Microsoft.PowerShell.PSReadLine*.dll' |
+            Where-Object Name -NotLike '*Polyfiller*' | Select-Object -First 1
+        Import-Module $library.FullName -Global -ErrorAction Stop
+    } catch { }
+    if ('Microsoft.PowerShell.PSConsoleReadLine' -as [type]) {
+        function global:PSConsoleHostReadLine {
+            [Microsoft.PowerShell.PSConsoleReadLine]::ReadLine($Host.Runspace, $ExecutionContext)
+        }
+    } else {
+        function global:PSConsoleHostReadLine { $Host.UI.ReadLine() }
+    }
+}
+
+function global:__terminal_set_keys {
+    try {
+        # The terminal presses this key, which no keyboard has, to empty the line.
+        Set-PSReadLineKeyHandler -Chord 'F24' -ScriptBlock {
+            [Microsoft.PowerShell.PSConsoleReadLine]::RevertLine()
+        }
+    } catch { }
+    try {
+        # The terminal reads what is typed from the screen, and would take what is only
+        # proposed for typed.
+        if ($global:__terminal.Follows) { Set-PSReadLineOption -PredictionSource None }
+    } catch { }
+}
+
 function global:prompt {
     # These two come first: everything else changes them.
     $worked = $global:?
@@ -93,9 +129,11 @@ function global:prompt {
             $told += "$($terminal.Escape)]7;file:///$([Uri]::EscapeDataString($address))$($terminal.Bell)"
         } catch { }
     }
+    if (-not $function:PSConsoleHostReadLine) { __terminal_find_reader }
     # The module that reads lines may be loaded late, or anew.
     if ($function:PSConsoleHostReadLine -and "$function:PSConsoleHostReadLine" -notlike '*__terminal_started*') {
         $terminal.Read = $function:PSConsoleHostReadLine
+        __terminal_set_keys
         function global:PSConsoleHostReadLine {
             $line = & $global:__terminal.Read
             if ("$line".Trim()) { __terminal_started $line }

@@ -10,6 +10,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use assistants::{Assistant, Told, told_by};
 use claude::{Activity, Asker, Running, accounts, find_program, is_saved, resume_line};
+use explain::line::Tongue;
 use find::Ran;
 use projects::{
     Alert, Closed, Conversation, Facts, Layout, Piece, Place, ProjectId, Saving, SessionId, State,
@@ -72,6 +73,8 @@ pub struct Desk {
     home: PathBuf,
     /// The shell and what to start it with.
     shell: Vec<OsString>,
+    /// The language that shell understands.
+    tongue: Tongue,
     /// How sessions go on without the window. `None` when they can't.
     keeping: Option<Keeping>,
     live: HashMap<SessionId, Live>,
@@ -220,8 +223,9 @@ fn in_words(arabic: bool) -> explain::Language {
 /// Whether a program of that name could be started.
 fn is_installed(name: &str) -> bool {
     let folders = std::env::var_os("PATH").unwrap_or_default();
+    let name = format!("{name}{}", std::env::consts::EXE_SUFFIX);
     std::env::split_paths(&folders)
-        .any(|folder| folder.is_absolute() && folder.join(name).is_file())
+        .any(|folder| folder.is_absolute() && folder.join(&name).is_file())
 }
 
 /// A command for the prompt.
@@ -300,6 +304,8 @@ impl Desk {
             Saving::Elsewhere => notices.push(notice(NoticeKind::SavedElsewhere, String::new())),
             Saving::Impossible(number) => notices.push(trouble(NoticeKind::NotSaved, number)),
         }
+        let shell = usual_shell();
+        let name = shell.first().map(|name| name.to_string_lossy());
         let mut desk = Self {
             saved: layout.clone(),
             layout,
@@ -308,7 +314,8 @@ impl Desk {
             settings_file: settings_file.to_owned(),
             settings_from: None,
             home: home.to_owned(),
-            shell: usual_shell(),
+            tongue: Tongue::of(&name.unwrap_or_default()),
+            shell,
             keeping,
             live: HashMap::new(),
             plans: HashMap::new(),
@@ -766,6 +773,7 @@ impl Desk {
                 let last = explain::lessons::Last {
                     line: &run.line,
                     folder,
+                    tongue: self.tongue,
                 };
                 let lesson = self.learned.place(PRACTICE);
                 if explain::lessons::is_done(lesson, &last, &room) {
@@ -773,7 +781,7 @@ impl Desk {
                 }
             }
             if guides && run.code == Some(0) {
-                for name in lessons_of(&run.line) {
+                for name in lessons_of(&run.line, self.tongue) {
                     self.learned.seen(&name);
                 }
             }
@@ -1184,7 +1192,8 @@ impl Desk {
         if !title.is_empty() {
             self.change(|layout| layout.rename(id, title));
         }
-        self.plans.insert(id, Typing::Once(line_of(words)));
+        self.plans
+            .insert(id, Typing::Once(line_of(words, self.tongue)));
         id.0
     }
 
@@ -1488,7 +1497,12 @@ impl Desk {
     ) -> GuideData {
         let id = SessionId(id);
         let danger = (asked.kind == WishKind::Command)
-            .then(|| self.danger_of(id, &asked.text, in_words(arabic)))
+            .then(|| {
+                let danger = |tongue| self.danger_of(id, &asked.text, tongue, in_words(arabic));
+                // On Windows, Claude Code writes for Bash as well as for PowerShell.
+                let other = (self.tongue != Tongue::Bash).then_some(Tongue::Bash);
+                danger(self.tongue).or_else(|| danger(other?))
+            })
             .flatten();
         let tasks = (self.settings.has(Extra::Tasks)).then(|| self.keys_of(ActKind::Palette));
         let Some(live) = self
@@ -1504,7 +1518,8 @@ impl Desk {
             .filter(|folder| folder.starts_with(&room))
             .map(|_| {
                 let asks = self.settings.has(Extra::Careful);
-                explain::lessons::words(self.learned.place(PRACTICE), asks, in_words(arabic))
+                let place = self.learned.place(PRACTICE);
+                explain::lessons::words(place, asks, self.tongue, in_words(arabic))
             });
         let running = shell.running.is_some();
         let front = running.then(|| live.session.foreground()).flatten();
@@ -1528,6 +1543,7 @@ impl Desk {
             lesson: lesson.as_deref(),
             wants_claude: self.settings.beginning == Beginning::Claude,
             language: in_words(arabic),
+            tongue: self.tongue,
         };
         let guide = guide(&facts, &self.learned);
         // Seen once, however long it stands there.
@@ -1584,7 +1600,7 @@ impl Desk {
         if !live.session.shell().at_prompt {
             return None;
         }
-        let (grave, safer, title, about) = self.danger_of(id, &line, language)?;
+        let (grave, safer, title, about) = self.danger_of(id, &line, self.tongue, language)?;
         // The bin takes one line, and is a program of its own.
         let safer = safer.filter(|line| !line.contains('\n') && is_installed("gio"));
         Some(HeldCommand {
@@ -1603,17 +1619,21 @@ impl Desk {
         &self,
         id: SessionId,
         line: &str,
+        tongue: Tongue,
         language: explain::Language,
     ) -> Option<(bool, Option<String>, String, String)> {
-        use explain::danger::{DangerKind, danger, say};
+        use explain::danger::{DangerKind, danger_in, say};
         let shell = self.live.get(&id)?.session.shell();
         let folder = shell.folder.unwrap_or_else(|| self.home.clone());
         let end = Instant::now() + LONGEST;
         let around = explain::around::Around {
             folder: &folder,
             home: &self.home,
-            is_folder: &|path| path.is_dir(),
+            is_folder: &|path| !term::leads_away(path) && path.is_dir(),
             length: &|path| {
+                if term::leads_away(path) {
+                    return None;
+                }
                 let about = path.metadata().ok()?;
                 about.is_file().then_some(about.len())
             },
@@ -1622,7 +1642,7 @@ impl Desk {
                 found.unwrap_or_default()
             },
         };
-        let warning = danger(line, &around)?;
+        let warning = danger_in(line, tongue, &around)?;
         let deletes = (warning.dangers.iter()).find(|danger| danger.kind == DangerKind::Deletes);
         let amount = deletes
             .filter(|danger| !danger.unsure)
@@ -1637,8 +1657,13 @@ impl Desk {
             return;
         };
         if live.session.shell().at_prompt && !line.contains(char::is_control) {
-            // To the end, and everything before it away.
-            live.session.send(Command::Input(b"\x05\x15".to_vec()));
+            let clears: &[u8] = match self.tongue {
+                // To the end, and everything before it away.
+                Tongue::Bash => b"\x05\x15",
+                // Our script gives this meaning to the key F24.
+                Tongue::PowerShell => b"\x1b[135;0;0;1;0;1_\x1b[135;0;0;0;0;1_",
+            };
+            live.session.send(Command::Input(clears.to_vec()));
             live.session.send(Command::Paste(line.to_owned()));
         }
     }
@@ -1692,7 +1717,7 @@ impl Desk {
             return Vec::new();
         }
         let dnf = is_installed("dnf") && !is_installed("apt");
-        chores(wanted, in_words(arabic), dnf)
+        chores(wanted, in_words(arabic), self.tongue, dnf)
     }
 
     /// Takes the answer to the first question.
@@ -2188,9 +2213,14 @@ impl Desk {
     fn variables(&self, id: SessionId) -> Vec<(OsString, Option<OsString>)> {
         let account = self.account(id);
         let file = self.store.tell_account(id, account);
-        // Only our script for Bash knows the file.
-        let reads = file.is_some() && self.shell.iter().any(|word| word == "--rcfile");
-        let mut variables = vec![("SEAGLASS_ACCOUNT".into(), file.map(OsString::from))];
+        // Only our scripts for Bash and PowerShell know the file.
+        let has_script = |word: &OsString| word == "--rcfile" || word == "-NoExit";
+        let reads = file.is_some() && self.shell.iter().any(has_script);
+        let follows = (self.tongue == Tongue::PowerShell && self.follows()).then(|| "1".into());
+        let mut variables = vec![
+            ("SEAGLASS_ACCOUNT".into(), file.map(OsString::from)),
+            ("SEAGLASS_FOLLOWS".into(), follows),
+        ];
         if let Some(account) = account.filter(|_| !reads) {
             // Claude Code finds its usual folder only when nothing is set.
             let named = account != self.home.join(".claude");
@@ -2469,8 +2499,9 @@ pub(crate) fn on_one_line(text: &str, longest: usize) -> String {
 
 /// The folder, or the nearest one above it that is still there.
 fn nearest(folder: &Path, home: &Path) -> PathBuf {
-    let is_there = |folder: &&Path| folder.is_dir() && *folder != Path::new("/");
-    if folder == Path::new("/") {
+    let is_top = |folder: &Path| folder.has_root() && folder.parent().is_none();
+    let is_there = |folder: &&Path| folder.is_dir() && !is_top(folder);
+    if is_top(folder) && !term::leads_away(folder) {
         return folder.to_owned();
     }
     let found = folder.ancestors().find(is_there);
@@ -4675,9 +4706,12 @@ mod tests {
     }
 
     fn warned(room: &Room, id: u32, line: &str) -> (bool, Option<String>, String) {
-        let told = room
-            .desk
-            .danger_of(SessionId(id), line, explain::Language::English);
+        let told = room.desk.danger_of(
+            SessionId(id),
+            line,
+            Tongue::Bash,
+            explain::Language::English,
+        );
         let (grave, safer, title, _) = told.unwrap_or_default();
         (grave, safer, title.replace(['\u{2068}', '\u{2069}'], ""))
     }
@@ -4778,9 +4812,12 @@ mod tests {
             "truncate --size=0 notes.txt",
             "truncate -s -2 notes.txt",
         ] {
-            let told = room
-                .desk
-                .danger_of(SessionId(id), line, explain::Language::English);
+            let told = room.desk.danger_of(
+                SessionId(id),
+                line,
+                Tongue::Bash,
+                explain::Language::English,
+            );
             let (_, _, title, about) = told.expect(line);
             assert!(title.contains("notes.txt"), "{line}: {title}");
             assert!(!about.contains(">>"), "{line}: {about}");

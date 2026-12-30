@@ -5,17 +5,17 @@ use std::ops::Range;
 use std::sync::LazyLock;
 
 use crate::Language;
-use crate::line::{Join, Step, Word, read};
+use crate::line::{Join, Step, Tongue, Word, read};
 
 /// Words in both languages.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Both {
+pub(crate) struct Both {
     arabic: &'static str,
     english: &'static str,
 }
 
 impl Both {
-    fn in_(self, language: Language) -> &'static str {
+    pub(crate) fn in_(self, language: Language) -> &'static str {
         // Some descriptions are only in English.
         if self.arabic.is_empty() {
             return self.english;
@@ -24,15 +24,15 @@ impl Both {
     }
 }
 
-struct Choice {
-    words: Both,
+pub(crate) struct Choice {
+    pub(crate) words: Both,
     /// A word follows it.
-    takes: bool,
+    pub(crate) takes: bool,
 }
 
-struct Entry {
-    words: Both,
-    options: HashMap<&'static str, Choice>,
+pub(crate) struct Entry {
+    pub(crate) words: Both,
+    pub(crate) options: HashMap<&'static str, Choice>,
 }
 
 /// What a part of a line is.
@@ -80,7 +80,7 @@ static MORE: LazyLock<HashMap<&'static str, Both>> = LazyLock::new(|| {
         .collect()
 });
 
-fn parse(text: &'static str) -> HashMap<&'static str, Entry> {
+pub(crate) fn parse(text: &'static str) -> HashMap<&'static str, Entry> {
     let mut book = HashMap::new();
     let mut name = "";
     for line in text.lines() {
@@ -110,7 +110,25 @@ fn parse(text: &'static str) -> HashMap<&'static str, Entry> {
     book
 }
 
-/// What the parts of a line mean, in their order. Names of files and other
+/// What the parts of a line mean, for the shell it is written for.
+#[must_use]
+pub fn explain_in(line: &str, tongue: Tongue, language: Language) -> Vec<Part> {
+    match tongue {
+        Tongue::Bash => explain(line, language),
+        Tongue::PowerShell => crate::power::explain(line, language),
+    }
+}
+
+/// The commands in a line, by the names they are known by here.
+#[must_use]
+pub fn names_in(line: &str, tongue: Tongue) -> Vec<String> {
+    match tongue {
+        Tongue::Bash => names(line),
+        Tongue::PowerShell => crate::power::names(line),
+    }
+}
+
+/// What the parts of a line for Bash mean, in their order. Names of files and other
 /// words that speak for themselves are left out.
 #[must_use]
 pub fn explain(line: &str, language: Language) -> Vec<Part> {
@@ -121,7 +139,7 @@ pub fn explain(line: &str, language: Language) -> Vec<Part> {
     parts
 }
 
-/// The commands in a line, by the names they are known by here.
+/// The commands in a line for Bash, by the names they are known by here.
 #[must_use]
 pub fn names(line: &str) -> Vec<String> {
     let mut names = Vec::new();
@@ -192,7 +210,7 @@ fn known(name: &str) -> Option<Both> {
     (BOOK.get(name).map(|entry| entry.words)).or_else(|| MORE.get(name).copied())
 }
 
-fn explain_step(line: &str, step: &Step, language: Language, parts: &mut Vec<Part>) {
+pub(crate) fn explain_step(line: &str, step: &Step, language: Language, parts: &mut Vec<Part>) {
     let mut words = &step.words[..];
     while let Some(name) = name_of(words) {
         let settings = words.iter().take_while(|word| is_setting(word)).count();
@@ -245,7 +263,12 @@ fn explain_step(line: &str, step: &Step, language: Language, parts: &mut Vec<Par
     }
 }
 
-fn part_of(range: Range<usize>, text: String, choice: &Choice, language: Language) -> Part {
+pub(crate) fn part_of(
+    range: Range<usize>,
+    text: String,
+    choice: &Choice,
+    language: Language,
+) -> Part {
     Part {
         range,
         text,
@@ -312,7 +335,7 @@ fn choices(line: &str, words: &[Word], names: &[&str], language: Language, parts
 }
 
 /// Places whose signs nobody can know who wasn't told.
-fn place(text: &str, word: &Word, language: Language) -> Option<&'static str> {
+pub(crate) fn place(text: &str, word: &Word, language: Language) -> Option<&'static str> {
     Some(match text {
         "~" | "~/" => language.of("مجلدك الشخصي", "your home folder"),
         ".." | "../" => language.of("المجلد الذي فوق هذا", "the folder above this one"),
@@ -325,7 +348,7 @@ fn place(text: &str, word: &Word, language: Language) -> Option<&'static str> {
     })
 }
 
-fn join_part(line: &str, join: Join, range: &Range<usize>, language: Language) -> Part {
+pub(crate) fn join_part(line: &str, join: Join, range: &Range<usize>, language: Language) -> Part {
     let words = match join {
         Join::Pipe => language.of("ويمرّر الناتج إلى", "and hands what it prints to"),
         Join::And => language.of("وإذا نجح", "and if that went well"),

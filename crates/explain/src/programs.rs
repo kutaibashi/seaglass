@@ -1,7 +1,7 @@
 //! How to leave programs that take the keyboard, and which wait for text.
 
 use crate::Language;
-use crate::line::read;
+use crate::line::{Tongue, read};
 
 /// How to leave a program that has the keyboard, by its name.
 #[must_use]
@@ -52,7 +52,11 @@ pub fn leaving(name: &str, language: Language) -> Option<&'static str> {
 
 /// Whether a command was given no file, and so waits for the person to type.
 #[must_use]
-pub fn waits_for_text(line: &str) -> bool {
+pub fn waits_for_text(line: &str, tongue: Tongue) -> bool {
+    // The commands of PowerShell ask for what is missing themselves.
+    if tongue == Tongue::PowerShell {
+        return false;
+    }
     let read = read(line);
     let [step] = &read.steps[..] else {
         return false;
@@ -93,7 +97,8 @@ mod tests {
     #[test]
     fn a_command_without_a_file_waits_for_text() {
         for line in ["cat", "wc -l", "grep word", "sort"] {
-            assert!(waits_for_text(line), "{line}");
+            assert!(waits_for_text(line, Tongue::Bash), "{line}");
+            assert!(!waits_for_text(line, Tongue::PowerShell), "{line}");
         }
         for line in [
             "cat a",
@@ -104,7 +109,7 @@ mod tests {
             "tail -n 5 a",
             "",
         ] {
-            assert!(!waits_for_text(line), "{line}");
+            assert!(!waits_for_text(line, Tongue::Bash), "{line}");
         }
     }
 }

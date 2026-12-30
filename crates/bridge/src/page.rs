@@ -339,7 +339,9 @@ fn leads_to(address: &str) -> String {
     let scheme = (address.split_once(':'))
         .filter(|(scheme, _)| !scheme.contains(['/', '?', '#']))
         // As in `main.rs:42`.
-        .filter(|(_, rest)| !rest.starts_with(|c: char| c.is_ascii_digit()));
+        .filter(|(_, rest)| !rest.starts_with(|c: char| c.is_ascii_digit()))
+        // As in `C:\a.rs`.
+        .filter(|(scheme, _)| !cfg!(windows) || scheme.len() > 1);
     let known = scheme.is_none_or(|(scheme, _)| {
         ["http", "https", "mailto", "file"]
             .iter()

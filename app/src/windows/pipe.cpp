@@ -30,10 +30,17 @@ HANDLE handleOf(const QLocalSocket &socket)
     return reinterpret_cast<HANDLE>(socket.socketDescriptor());
 }
 
-/// Whose program it is. Empty when that can't be said.
-std::vector<BYTE> personOf(ULONG process)
+/// Whose program it is, and with how many rights it runs. Nothing when that can't
+/// be said.
+struct Person
 {
-    std::vector<BYTE> person;
+    std::vector<BYTE> sid;
+    DWORD rights = 0;
+};
+
+Person personOf(ULONG process)
+{
+    Person person;
     HANDLE handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process);
     HANDLE token = nullptr;
     if (handle && OpenProcessToken(handle, TOKEN_QUERY, &token)) {
@@ -43,13 +50,29 @@ std::vector<BYTE> personOf(ULONG process)
         if (size > 0 && GetTokenInformation(token, TokenUser, about.data(), size, &size)) {
             PSID sid = reinterpret_cast<const TOKEN_USER *>(about.data())->User.Sid;
             const auto *bytes = static_cast<const BYTE *>(sid);
-            person.assign(bytes, bytes + GetLengthSid(sid));
+            person.sid.assign(bytes, bytes + GetLengthSid(sid));
+        }
+        GetTokenInformation(token, TokenIntegrityLevel, nullptr, 0, &size);
+        about.assign(size, 0);
+        if (size > 0 && GetTokenInformation(token, TokenIntegrityLevel, about.data(), size, &size)) {
+            PSID level = reinterpret_cast<const TOKEN_MANDATORY_LABEL *>(about.data())->Label.Sid;
+            person.rights = *GetSidSubAuthority(level, DWORD(*GetSidSubAuthorityCount(level) - 1));
         }
         CloseHandle(token);
     }
     if (handle)
         CloseHandle(handle);
     return person;
+}
+
+/// Whether another program is this person's, and may do no less than we may.
+/// Otherwise one without the rights of the administrator could have a window that
+/// has them carry out a command.
+bool isEqual(ULONG process)
+{
+    const Person own = personOf(GetCurrentProcessId());
+    const Person other = personOf(process);
+    return !own.sid.empty() && other.sid == own.sid && own.rights > 0 && other.rights >= own.rights;
 }
 
 } // namespace
@@ -80,7 +103,8 @@ void Pipe::hear()
                 return;
             const QJsonObject question = QJsonDocument::fromJson(socket->readLine()).object();
             ULONG process = 0;
-            GetNamedPipeClientProcessId(handleOf(*socket), &process);
+            if (!GetNamedPipeClientProcessId(handleOf(*socket), &process) || !isEqual(process))
+                return socket->abort();
             socket->write(QJsonDocument(m_answer(question, process)).toJson(QJsonDocument::Compact) + '\n');
             socket->flush();
         };
@@ -97,8 +121,7 @@ std::optional<QJsonObject> Pipe::ask(const QString &name, const QJsonObject &que
         return {};
     // Somebody else may have taken the name before the person came.
     ULONG process = 0;
-    const std::vector<BYTE> own = personOf(GetCurrentProcessId());
-    if (!GetNamedPipeServerProcessId(handleOf(socket), &process) || own.empty() || personOf(process) != own)
+    if (!GetNamedPipeServerProcessId(handleOf(socket), &process) || !isEqual(process))
         return {};
     if (comesForward)
         AllowSetForegroundWindow(process);

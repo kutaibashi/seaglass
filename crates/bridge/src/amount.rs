@@ -32,6 +32,10 @@ pub(crate) fn amount(files: &[Named]) -> Option<Amount> {
 
 /// The files a path stands for. Patterns are only known in its last part.
 pub(crate) fn paths(path: &Path, pattern: bool) -> Option<Vec<PathBuf>> {
+    // To look there would sign the person in on another computer.
+    if term::leads_away(path) {
+        return None;
+    }
     if !pattern {
         // What isn't there will not be deleted.
         let there = path.symlink_metadata().is_ok();
@@ -45,7 +49,9 @@ pub(crate) fn paths(path: &Path, pattern: bool) -> Option<Vec<PathBuf>> {
         let name = entry.file_name();
         let name = name.to_string_lossy();
         // The shell leaves hidden ones out, unless they are asked for.
-        name.starts_with('.') == pattern.starts_with('.') && fits(&name, pattern)
+        // On Windows, a dot hides nothing.
+        let shows = cfg!(windows) || name.starts_with('.') == pattern.starts_with('.');
+        shows && fits(&name, pattern)
     });
     Some(found.map(|entry| entry.path()).collect())
 }

@@ -66,7 +66,7 @@ Item {
         {
             setting: "drop_down",
             text: qsTr("One key brings a session down from the top"),
-            note: qsTr("The desktop asks you for the key. It works while the program runs.")
+            note: Look.onWindows ? qsTr("The key is Windows+F12. It works while the program runs.") : qsTr("The desktop asks you for the key. It works while the program runs.")
         },
         {
             setting: "fixes",
@@ -646,7 +646,7 @@ Item {
                     }
                     Setting {
                         text: Look.night ? qsTr("Colours at night") : qsTr("Colours by day")
-                        note: qsTr("Of sessions, also those from Konsole. Every colour stays readable.")
+                        note: Look.onWindows ? qsTr("Of sessions. Every colour stays readable.") : qsTr("Of sessions, also those from Konsole. Every colour stays readable.")
                         control: colours
 
                         Chooser {

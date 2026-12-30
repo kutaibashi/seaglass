@@ -6,6 +6,11 @@ use std::path::Path;
 /// In a larger folder, nobody would see the rest.
 const MOST_LOOKED_AT: usize = 5000;
 
+/// What stands between folders, and what protects a sign from the shell. On
+/// Windows that is PowerShell.
+const BETWEEN: &[char] = if cfg!(windows) { &['/', '\\'] } else { &['/'] };
+const PROTECTS: char = if cfg!(windows) { '`' } else { '\\' };
+
 /// The commands that the files there would make of this one: the whole line, and
 /// what became of its last word. `folder` is where it would run.
 pub(crate) fn completed(
@@ -19,14 +24,19 @@ pub(crate) fn completed(
     };
     let (before, word) = line.split_at(begin);
     // Nothing is said yet about what is wanted.
-    if word.is_empty() || (before.trim().is_empty() && !word.contains('/')) {
+    if word.is_empty() || (before.trim().is_empty() && !word.contains(BETWEEN)) {
         return Vec::new();
     }
-    let (above, name) = word.split_at(word.rfind('/').map_or(0, |at| at + 1));
-    let there = match above.strip_prefix("~/") {
+    let (above, name) = word.split_at(word.rfind(BETWEEN).map_or(0, |at| at + 1));
+    let at_home = above.strip_prefix('~');
+    let there = match at_home.and_then(|below| below.strip_prefix(BETWEEN)) {
         Some(below) => home.join(plain(below)),
         None => folder.join(plain(above)),
     };
+    // Nobody asked for another computer yet.
+    if term::leads_away(&there) {
+        return Vec::new();
+    }
     let name = plain(name);
     let mut found: Vec<_> = std::fs::read_dir(there)
         .into_iter()
@@ -47,7 +57,16 @@ pub(crate) fn completed(
     found.truncate(most);
     (found.into_iter())
         .map(|(file, is_folder)| {
-            let end = if is_folder { "/" } else { "" };
+            // As it was written before.
+            let sign = above
+                .chars()
+                .next_back()
+                .unwrap_or(std::path::MAIN_SEPARATOR);
+            let end = if is_folder {
+                sign.to_string()
+            } else {
+                String::new()
+            };
             let word = format!("{above}{}{end}", quoted(&file));
             (format!("{before}{word}"), word)
         })
@@ -62,7 +81,7 @@ fn last_word(line: &str) -> Option<usize> {
     for (at, letter) in line.char_indices() {
         match letter {
             _ if escaped => escaped = false,
-            '\\' => escaped = true,
+            _ if letter == PROTECTS => escaped = true,
             '\'' | '"' | '`' | '$' => return None,
             _ if letter.is_whitespace() || ";|&<>(=".contains(letter) => {
                 begin = at + letter.len_utf8();
@@ -77,7 +96,7 @@ fn last_word(line: &str) -> Option<usize> {
 fn plain(word: &str) -> String {
     let mut escaped = false;
     let keep = |letter: &char| {
-        escaped = *letter == '\\' && !escaped;
+        escaped = *letter == PROTECTS && !escaped;
         !escaped
     };
     word.chars().filter(keep).collect()
@@ -87,8 +106,10 @@ fn plain(word: &str) -> String {
 fn quoted(name: &str) -> String {
     let mut word = String::with_capacity(name.len());
     for letter in name.chars() {
-        if !letter.is_alphanumeric() && !"-_./+@%,:".contains(letter) && letter.is_ascii() {
-            word.push('\\');
+        // These two mean something in PowerShell.
+        let is_plain = "-_./+%:".contains(letter) || (!cfg!(windows) && "@,".contains(letter));
+        if !letter.is_alphanumeric() && !is_plain && letter.is_ascii() {
+            word.push(PROTECTS);
         }
         word.push(letter);
     }
@@ -99,6 +120,27 @@ fn quoted(name: &str) -> String {
 mod tests {
     use super::*;
 
+    #[cfg(windows)]
+    #[test]
+    fn the_last_word_is_completed_for_powershell() {
+        let there = tempfile::tempdir().expect("a folder");
+        let folder = there.path();
+        std::fs::create_dir_all(folder.join("مستندات/old")).expect("made");
+        std::fs::write(folder.join("note one.txt"), "").expect("written");
+        let home = folder.join("مستندات");
+        let lines = |line: &str| {
+            let found = completed(line, folder, &home, 9).into_iter();
+            found.map(|(line, _)| line).collect::<Vec<_>>()
+        };
+        assert_eq!(lines("cat no"), ["cat note` one.txt"]);
+        assert_eq!(lines("cat note` o"), ["cat note` one.txt"]);
+        assert_eq!(lines("cd مس"), [r"cd مستندات\"]);
+        assert_eq!(lines(r".\مستندات\o"), [r".\مستندات\old\"]);
+        assert_eq!(lines("ls ~/o"), ["ls ~/old/"]);
+        assert_eq!(lines(r"ls \\localhost\C$\Win"), [""; 0]);
+    }
+
+    #[cfg(unix)]
     #[test]
     fn the_last_word_is_completed_with_files() {
         let there = tempfile::tempdir().expect("a folder");

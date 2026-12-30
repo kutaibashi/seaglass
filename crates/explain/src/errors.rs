@@ -1,6 +1,7 @@
 //! What common errors mean, and what helps.
 
 use crate::Language;
+use crate::line::Tongue;
 
 /// Whether a line of what was printed holds one of these, whatever the letters.
 struct Rule {
@@ -182,9 +183,82 @@ const RULES: [Rule; 28] = [
     },
 ];
 
+/// What PowerShell says, and programs of Windows. Where it speaks the language of the
+/// person, only the names it has for its faults stay as they are. These come first.
+const OF_WINDOWS: [Rule; 8] = [
+    Rule {
+        signs: &[
+            "running scripts is disabled",
+            "is not digitally signed",
+            "pssecurityexception",
+        ],
+        arabic: "لا يسمح Windows هنا بتشغيل ملفات ps1. إن كان الملف لك فاكتب: Set-ExecutionPolicy RemoteSigned -Scope CurrentUser",
+        english: "Windows allows no ps1 script files here. If the file is yours, type: Set-ExecutionPolicy RemoteSigned -Scope CurrentUser",
+    },
+    Rule {
+        signs: &["is not recognized as", "commandnotfoundexception"],
+        arabic: "لا يوجد أمر بهذا الاسم. تحقق من كتابته، أو ثبّت البرنامج أولًا.",
+        english: "There is no command of this name. Check how it is written, or install the program first.",
+    },
+    Rule {
+        signs: &[
+            "because it is being used by another process",
+            "being used by another process",
+            "ebusy",
+        ],
+        arabic: "يستعمل برنامج آخر هذا الملف الآن. أغلقه ثم حاول مرة أخرى.",
+        english: "Another program has this file open. Close it and try again.",
+    },
+    Rule {
+        signs: &[
+            "access is denied",
+            "unauthorizedaccess",
+            "requires elevation",
+            "permission denied",
+            "eacces",
+            "eperm",
+        ],
+        arabic: "لا تملك صلاحية لذلك، لأن الملف لغيرك أو للنظام. لا تشغّل البرنامج كمدير إلا إذا كنت تعرف لماذا.",
+        english: "You may not do this: it belongs to somebody else or to the system. Run it as administrator only if you know why.",
+    },
+    Rule {
+        signs: &[
+            "because it does not exist",
+            "pathnotfound",
+            "the system cannot find the",
+        ],
+        arabic: "لا يوجد ملف أو مجلد بهذا الاسم هنا. اكتب ls لترى الموجود.",
+        english: "Nothing here has this name. Type ls to see what there is.",
+    },
+    Rule {
+        signs: &["already exists", "itemexist"],
+        arabic: "يوجد شيء بهذا الاسم من قبل. اختر اسمًا آخر.",
+        english: "Something of this name is there already. Choose another name.",
+    },
+    Rule {
+        signs: &[
+            "a parameter cannot be found",
+            "namedparameternotfound",
+            "a positional parameter cannot be found",
+        ],
+        arabic: "لا يعرف الأمر أحد الخيارات التي تبدأ بشرطة. تحقق من كتابته.",
+        english: "The command doesn't know one of the options that begin with a dash. Check how it is written.",
+    },
+    Rule {
+        signs: &["not enough space on the disk"],
+        arabic: "امتلأ القرص. احذف ما لا تحتاجه، أو اكتب Get-Volume لترى المساحة الباقية.",
+        english: "The disk is full. Delete what you don't need, or type Get-Volume to see how much is left.",
+    },
+];
+
 /// What an error means, by the code a command ended with and what it printed.
 #[must_use]
-pub fn meaning(code: Option<i32>, printed: &str, language: Language) -> Option<&'static str> {
+pub fn meaning(
+    code: Option<i32>,
+    printed: &str,
+    tongue: Tongue,
+    language: Language,
+) -> Option<&'static str> {
     if code == Some(0) {
         return None;
     }
@@ -193,13 +267,20 @@ pub fn meaning(code: Option<i32>, printed: &str, language: Language) -> Option<&
         return Some(language.of("أوقفته أنت.", "You stopped it."));
     }
     let printed = printed.to_lowercase();
-    let rule = (RULES.iter()).find(|rule| rule.signs.iter().any(|sign| printed.contains(sign)));
+    let first: &[Rule] = match tongue {
+        Tongue::Bash => &[],
+        Tongue::PowerShell => &OF_WINDOWS,
+    };
+    let mut rules = first.iter().chain(&RULES);
+    let rule = rules.find(|rule| rule.signs.iter().any(|sign| printed.contains(sign)));
     let known = rule.map(|rule| language.of(rule.arabic, rule.english));
     known.or(match code {
         Some(127) => Some(language.of(
             "لا يوجد أمر بهذا الاسم. تحقق من كتابته، أو ثبّت البرنامج أولًا.",
             "There is no command of this name. Check how it is written, or install the program first.",
         )),
+        // That is a mark of Linux, and so are its words.
+        Some(126 | 137) if tongue == Tongue::PowerShell => None,
         Some(126) => Some(language.of(
             "الملف موجود، لكن لا يُسمح بتشغيله. إن كنت تثق به فاكتب chmod +x ثم اسمه.",
             "The file is there but may not be run. If you trust it, type chmod +x and its name.",
@@ -217,7 +298,43 @@ mod tests {
     use super::*;
 
     fn told(code: i32, printed: &str) -> &'static str {
-        meaning(Some(code), printed, Language::English).unwrap_or_default()
+        meaning(Some(code), printed, Tongue::Bash, Language::English).unwrap_or_default()
+    }
+
+    #[test]
+    fn powershell_is_understood_in_every_language() {
+        let told = |printed: &str| meaning(Some(1), printed, Tongue::PowerShell, Language::English);
+        for (printed, begins) in [
+            (
+                "gti: The term 'gti' is not recognized as a name of a cmdlet",
+                "There is no command",
+            ),
+            (
+                "    + FullyQualifiedErrorId : CommandNotFoundException",
+                "There is no command",
+            ),
+            (
+                "Get-Item: Cannot find path 'C:\\a' because it does not exist.",
+                "Nothing here has this name",
+            ),
+            (
+                "File a.ps1 cannot be loaded because running scripts is disabled on this system.",
+                "Windows allows no ps1",
+            ),
+            ("npm ERR! code EACCES", "You may not do this"),
+            ("fatal: not a git repository", "This folder is no Git"),
+        ] {
+            let words = told(printed).unwrap_or_default();
+            assert!(words.starts_with(begins), "{printed}: {words}");
+            assert!(!words.contains("sudo"), "{words}");
+        }
+        for rule in &OF_WINDOWS {
+            for sign in rule.signs {
+                assert_eq!(*sign, sign.to_lowercase());
+                assert_eq!(told(sign), Some(rule.english), "{sign}");
+            }
+        }
+        assert_eq!(told("something odd"), None);
     }
 
     #[test]
@@ -259,11 +376,9 @@ mod tests {
 
     #[test]
     fn what_is_not_known_is_not_guessed() {
-        assert_eq!(meaning(Some(1), "something odd", Language::Arabic), None);
-        assert_eq!(
-            meaning(Some(0), "No such file or directory", Language::Arabic),
-            None
-        );
+        let told = |code, printed| meaning(Some(code), printed, Tongue::Bash, Language::Arabic);
+        assert_eq!(told(1, "something odd"), None);
+        assert_eq!(told(0, "No such file or directory"), None);
     }
 
     #[test]

@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use crate::Language;
-use crate::line::read;
+use crate::line::{Tongue, read_in};
 
 /// The name of the folder. In letters every keyboard has at hand there.
 pub const FOLDER: &str = "seaglass-practice";
@@ -21,16 +21,19 @@ pub struct Last<'a> {
     pub line: &'a str,
     /// The folder the shell is in now.
     pub folder: &'a Path,
+    /// The shell.
+    pub tongue: Tongue,
 }
 
 impl Last<'_> {
     /// Whether one of these commands ran, with this among its words.
     fn ran(&self, names: &[&str], with: &str) -> bool {
-        read(self.line).steps.iter().any(|step| {
+        read_in(self.line, self.tongue).steps.iter().any(|step| {
             let mut words = step
                 .words
                 .iter()
-                .map(|word| word.text.trim_end_matches('/'));
+                .map(|word| word.text.trim_end_matches(['/', '\\']))
+                .map(|word| word.strip_prefix(".\\").unwrap_or(word));
             words.next().is_some_and(|name| names.contains(&name))
                 && (with.is_empty() || words.any(|word| word == with))
         })
@@ -92,6 +95,33 @@ const LESSONS: [Lesson; 10] = [
     },
 ];
 
+/// What is different in PowerShell, by the number of the lesson.
+const IN_POWERSHELL: [(usize, Lesson); 2] = [
+    (
+        4,
+        Lesson {
+            arabic: "أنشئ مجلدًا جديدًا: mkdir trip. يعرض الأمر المجلد الذي أنشأه.",
+            english: "Make a new folder: mkdir trip. The command shows you the folder it made.",
+            done: |_, room| room.join("trip").is_dir(),
+        },
+    ),
+    (
+        8,
+        Lesson {
+            arabic: "امسح الشاشة: clear. لا يُحذف أي ملف.",
+            english: "Empty the screen: clear. No file is deleted by that.",
+            done: |last, _| last.ran(&["clear", "cls"], ""),
+        },
+    ),
+];
+
+fn lesson(number: usize, tongue: Tongue) -> Option<&'static Lesson> {
+    let own = IN_POWERSHELL.iter().find(|(at, _)| *at == number);
+    let own = own.filter(|_| tongue == Tongue::PowerShell);
+    own.map(|(_, lesson)| lesson)
+        .or_else(|| LESSONS.get(number))
+}
+
 /// How many there are.
 #[must_use]
 pub fn count() -> usize {
@@ -101,8 +131,8 @@ pub fn count() -> usize {
 /// What to do in a lesson, counted from 0, or the last words after all of them.
 /// `asks` says whether a command that deletes waits for a second word.
 #[must_use]
-pub fn words(lesson: usize, asks: bool, language: Language) -> String {
-    let Some(this) = LESSONS.get(lesson) else {
+pub fn words(number: usize, asks: bool, tongue: Tongue, language: Language) -> String {
+    let Some(this) = lesson(number, tongue) else {
         return language
             .of(
                 "انتهى التدريب. بهذه الأوامر تستطيع التنقل بين مجلداتك والعمل على ملفاتك. يمكنك حذف مجلد التدريب متى شئت.",
@@ -111,7 +141,7 @@ pub fn words(lesson: usize, asks: bool, language: Language) -> String {
             .to_owned();
     };
     let count = LESSONS.len();
-    let number = lesson + 1;
+    let number = number + 1;
     let deletes = if asks {
         language.of(
             "سيُطلب منك التأكيد قبل الحذف.",
@@ -133,10 +163,8 @@ pub fn words(lesson: usize, asks: bool, language: Language) -> String {
 
 /// Whether a lesson is done.
 #[must_use]
-pub fn is_done(lesson: usize, last: &Last, room: &Path) -> bool {
-    LESSONS
-        .get(lesson)
-        .is_some_and(|this| (this.done)(last, room))
+pub fn is_done(number: usize, last: &Last, room: &Path) -> bool {
+    lesson(number, last.tongue).is_some_and(|this| (this.done)(last, room))
 }
 
 /// Puts the files for the lessons into a folder. What the person made there in
@@ -171,17 +199,35 @@ pub fn prepare(room: &Path, language: Language) -> std::io::Result<()> {
         ),
     ];
     for (name, text) in files {
-        std::fs::write(room.join(name), text)?;
+        // The PowerShell of Windows reads Arabic only when a file says what it is.
+        let sign = if cfg!(windows) { "\u{feff}" } else { "" };
+        std::fs::write(room.join(name), format!("{sign}{text}"))?;
     }
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
     use std::process::Command;
 
     use super::*;
 
+    #[test]
+    fn powershell_has_the_same_lessons_in_its_own_words() {
+        let told = |number| words(number, true, Tongue::PowerShell, Language::English);
+        assert!(told(8).contains("clear") && !told(4).contains("No message"));
+        assert_eq!(told(5), words(5, true, Tongue::Bash, Language::English));
+        let last = Last {
+            line: r"cat .\story.txt",
+            folder: Path::new("x"),
+            tongue: Tongue::PowerShell,
+        };
+        assert!(is_done(1, &last, Path::new("x")));
+        assert!(!is_done(8, &last, Path::new("x")));
+    }
+
+    #[cfg(unix)]
     #[test]
     fn whoever_does_what_it_says_gets_through() {
         for language in [Language::Arabic, Language::English] {
@@ -205,10 +251,14 @@ mod tests {
             .into_iter()
             .enumerate()
             {
-                assert!(words(lesson, true, language).contains(line), "{line}");
+                assert!(
+                    words(lesson, true, Tongue::Bash, language).contains(line),
+                    "{line}"
+                );
                 let last = Last {
                     line: &before,
                     folder: &here,
+                    tongue: Tongue::Bash,
                 };
                 assert!(!is_done(lesson, &last, &room), "{line} is not done yet");
                 match line.strip_prefix("cd ") {
@@ -225,13 +275,14 @@ mod tests {
                 let last = Last {
                     line,
                     folder: &here,
+                    tongue: Tongue::Bash,
                 };
                 assert!(is_done(lesson, &last, &room), "{line} is done");
                 before = line.to_owned();
             }
-            assert!(!words(count(), true, language).contains("10"));
+            assert!(!words(count(), true, Tongue::Bash, language).contains("10"));
             // It is said what happens, with the question and without.
-            let last = |asks| words(count() - 1, asks, language);
+            let last = |asks| words(count() - 1, asks, Tongue::Bash, language);
             assert!(last(true) != last(false) && !last(true).contains('{'));
         }
     }
