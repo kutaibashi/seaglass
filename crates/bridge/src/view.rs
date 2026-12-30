@@ -90,6 +90,7 @@ impl View {
             title: screen.title.clone(),
             waiting: self.waiting(screen),
             choices: self.choices(screen),
+            asked: self.asked(screen),
             ..ffi::Frame::default()
         };
         if let Some(cursor) = painted.or(screen.cursor) {
@@ -266,19 +267,31 @@ impl View {
         }
     }
 
+    /// What Claude asks permission for.
+    fn asked(&self, screen: &Screen) -> ffi::WishData {
+        use claude::Asked::{Command, Create, Edit, Fetch, Read};
+        if !self.claude {
+            return ffi::WishData::default();
+        }
+        let lines = lines_of_claude(screen);
+        let (kind, text) = match claude::asked(&lines, &claude::choices(&lines)) {
+            None => return ffi::WishData::default(),
+            Some(Command(line)) => (ffi::WishKind::Command, line),
+            Some(Create(file)) => (ffi::WishKind::Create, file),
+            Some(Edit(file)) => (ffi::WishKind::Edit, file),
+            Some(Read(file)) => (ffi::WishKind::Read, file),
+            Some(Fetch(from)) => (ffi::WishKind::Fetch, from),
+        };
+        ffi::WishData { kind, text }
+    }
+
     /// The answers below a question of Claude, while the end is in sight.
     fn choices(&self, screen: &Screen) -> Vec<ffi::ChoiceData> {
         let below = screen.bar.total.saturating_sub(screen.bar.above);
         if !self.claude || usize::try_from(below).is_ok_and(|below| below > screen.lines.len()) {
             return Vec::new();
         }
-        // On a ground of its own is what the person said.
-        let lines: Vec<&str> = (screen.lines.iter())
-            .map(|line| match line.look_of(0).bg {
-                Some(_) => "",
-                None => line.text.as_str(),
-            })
-            .collect();
+        let lines = lines_of_claude(screen);
         let row = |row: usize| u16::try_from(row).unwrap_or(u16::MAX);
         (claude::choices(&lines).into_iter())
             .filter_map(|choice| {
@@ -609,6 +622,16 @@ fn look_data(look: &Look) -> ffi::LookData {
         line: colour(look.line),
         link: look.link,
     }
+}
+
+/// What Claude says. On a ground of its own is what the person said.
+fn lines_of_claude(screen: &Screen) -> Vec<&str> {
+    (screen.lines.iter())
+        .map(|line| match line.look_of(0).bg {
+            Some(_) => "",
+            None => line.text.as_str(),
+        })
+        .collect()
 }
 
 #[cfg(test)]

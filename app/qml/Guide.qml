@@ -11,8 +11,10 @@ Item {
     required property TerminalView view
     required property bool wanted
     readonly property bool typing: view.guide === TerminalView.Guide.Typing
+    /// Words and the commands they are about, one above the other.
+    readonly property bool both: view.guideWords !== "" && view.guideParts.length > 0
     /// All of it, for a screen reader.
-    readonly property string all: typing ? view.guideParts.map(part => part.text + ": " + part.words).join(", ") : view.guideWords
+    readonly property string all: [view.guideWords, view.guideParts.map(part => part.text + ": " + part.words).join(", ")].filter(words => words !== "").join(" ")
 
     objectName: "guide"
     visible: wanted
@@ -41,11 +43,11 @@ Item {
 
         Text {
             objectName: "guideWords"
-            anchors.verticalCenter: parent.verticalCenter
+            y: guide.both ? 7 : (parent.height - height) / 2
             width: parent.width
             visible: !guide.typing
             wrapMode: Text.Wrap
-            maximumLineCount: 2
+            maximumLineCount: guide.both ? 1 : 2
             elide: Text.ElideRight
             horizontalAlignment: Text.AlignLeft
             textFormat: Text.PlainText
@@ -53,6 +55,8 @@ Item {
             font.pixelSize: 15
             color: {
                 switch (guide.view.guide) {
+                case TerminalView.Guide.AsksGrave:
+                    return Look.failed;
                 case TerminalView.Guide.Done:
                     return Look.finished;
                 case TerminalView.Guide.Idle:
@@ -67,13 +71,13 @@ Item {
             id: parts
 
             // Of a long command, the end is what is being typed.
-            y: height > parent.height ? parent.height - height - 5 : (parent.height - height) / 2
+            y: guide.both ? 31 : height > parent.height ? parent.height - height - 5 : (parent.height - height) / 2
             width: parent.width
-            visible: guide.typing
-            spacing: 4
+            visible: guide.view.guideParts.length > 0
+            spacing: guide.both ? 20 : 4
 
             Repeater {
-                model: guide.typing ? guide.view.guideParts : []
+                model: guide.view.guideParts
                 delegate: Row {
                     id: part
 

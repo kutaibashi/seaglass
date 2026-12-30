@@ -28,7 +28,7 @@ use crate::ffi::{
     ActKind, AlertData, AlertKind, ConversationData, DeskView, Elsewhere, FoundData, GuessData,
     GuessesData, GuideData, HeldCommand, InTheBox, LimitData, MaySend, News, NoticeData,
     NoticeKind, Offer, OfferKind, ProjectData, RanData, Sending, SendingState, SessionData,
-    SettingsData, StateKind, TalkData, TextData, Tint, WaitingData,
+    SettingsData, StateKind, TalkData, TextData, Tint, WaitingData, WishData, WishKind,
 };
 use crate::fixes::{Fix, FixKind, fix_for};
 use crate::guide::{Outcome, guide, lessons_of};
@@ -1463,8 +1463,18 @@ impl Desk {
     }
 
     /// What to say to a beginner about a session.
-    pub(crate) fn guide(&mut self, id: u32, typed: &str, more: bool, arabic: bool) -> GuideData {
+    pub(crate) fn guide(
+        &mut self,
+        id: u32,
+        typed: &str,
+        more: bool,
+        asked: &WishData,
+        arabic: bool,
+    ) -> GuideData {
         let id = SessionId(id);
+        let danger = (asked.kind == WishKind::Command)
+            .then(|| self.danger_of(id, &asked.text, in_words(arabic)))
+            .flatten();
         let tasks = (self.settings.has(Extra::Tasks)).then(|| self.keys_of(ActKind::Palette));
         let Some(live) = self
             .live
@@ -1485,6 +1495,14 @@ impl Desk {
             runs_for: live.session.runs_for(),
             outcome: live.outcome.as_ref(),
             tasks: tasks.as_deref(),
+            claude: (front.as_ref().is_some_and(Program::is_claude)).then(|| {
+                crate::guide::Claude {
+                    asked,
+                    danger: danger.map(|(_, _, title, about)| (title, about)),
+                    rests: live.tracker.state() != State::Working,
+                    at_home: shell.folder.as_ref() == Some(&self.home),
+                }
+            }),
             language: in_words(arabic),
         };
         let guide = guide(&facts, &self.learned);
@@ -1510,7 +1528,6 @@ impl Desk {
     }
 
     fn held(&self, id: SessionId, language: explain::Language) -> Option<HeldCommand> {
-        use explain::danger::{DangerKind, danger, say};
         let live = self
             .live
             .get(&id)
@@ -1520,28 +1537,41 @@ impl Desk {
             return None;
         }
         let line = live.session.look_at_the_end(TO_READ)?.typed?.text;
-        let folder = shell.folder.unwrap_or_else(|| self.home.clone());
-        let is_there = |name: &str| {
-            let about = place(name, &folder, &self.home).metadata();
-            about.is_ok_and(|about| about.is_file() && about.len() > 0)
-        };
-        let danger = danger(&line, &is_there)?;
-        let amount = (danger.kind == DangerKind::Deletes && !danger.unsure)
-            .then(|| amount(&danger.files, &folder, &self.home))
-            .flatten();
-        let (title, about) = say(&danger, amount, language);
+        let (grave, safer, title, about) = self.danger_of(id, &line, language)?;
         // The bin takes one line, and is a program of its own.
-        let safer = danger
-            .safer
-            .filter(|line| !line.contains('\n') && is_installed("gio"));
+        let safer = safer.filter(|line| !line.contains('\n') && is_installed("gio"));
         Some(HeldCommand {
             held: true,
-            grave: matches!(danger.kind, DangerKind::DeletesAll | DangerKind::Disk),
+            grave,
             line,
             title,
             about,
             safer: safer.unwrap_or_default(),
         })
+    }
+
+    /// Whether a line in a session can't be undone: if it could break the
+    /// computer, the same line with the bin, what it does and what to know.
+    fn danger_of(
+        &self,
+        id: SessionId,
+        line: &str,
+        language: explain::Language,
+    ) -> Option<(bool, Option<String>, String, String)> {
+        use explain::danger::{DangerKind, danger, say};
+        let shell = self.live.get(&id)?.session.shell();
+        let folder = shell.folder.unwrap_or_else(|| self.home.clone());
+        let is_there = |name: &str| {
+            let about = place(name, &folder, &self.home).metadata();
+            about.is_ok_and(|about| about.is_file() && about.len() > 0)
+        };
+        let danger = danger(line, &is_there)?;
+        let amount = (danger.kind == DangerKind::Deletes && !danger.unsure)
+            .then(|| amount(&danger.files, &folder, &self.home))
+            .flatten();
+        let (title, about) = say(&danger, amount, language);
+        let grave = matches!(danger.kind, DangerKind::DeletesAll | DangerKind::Disk);
+        Some((grave, danger.safer, title, about))
     }
 
     /// Puts a line at the prompt in place of what stands there.
@@ -4413,9 +4443,15 @@ mod tests {
     #[test]
     fn a_beginner_is_told_what_happens() {
         let (mut room, id) = beginner("guide = true");
-        let kind = |room: &mut Room, typed: &str| room.desk.guide(id, typed, false, false).kind;
+        let kind = |room: &mut Room, typed: &str| {
+            room.desk
+                .guide(id, typed, false, &WishData::default(), false)
+                .kind
+        };
         assert_eq!(kind(&mut room, ""), GuideKind::Idle);
-        let guide = room.desk.guide(id, "ls -a", false, true);
+        let guide = room
+            .desk
+            .guide(id, "ls -a", false, &WishData::default(), true);
         assert_eq!(guide.parts.len(), 2);
         room.type_in(id, "mkdir new\n");
         room.until("it went well", |room| {
@@ -4430,7 +4466,7 @@ mod tests {
                 .as_ref()
                 .is_some_and(|outcome| outcome.printed.is_some())
         });
-        let guide = room.desk.guide(id, "", false, false);
+        let guide = room.desk.guide(id, "", false, &WishData::default(), false);
         assert_eq!(guide.kind, GuideKind::Failed);
         assert!(guide.words.starts_with("Nothing here has this name"));
         room.type_in(id, "read -s word\n");
@@ -4442,14 +4478,20 @@ mod tests {
     fn without_the_setting_nothing_is_said() {
         let (mut room, id) = beginner("careful = true");
         assert_eq!(
-            room.desk.guide(id, "ls", false, false),
+            room.desk
+                .guide(id, "ls", false, &WishData::default(), false),
             GuideData::default()
         );
         let (mut room, id) = beginner("guide = true");
         room.type_in(id, "rm -rf src");
         room.until("it is typed", |room| typed(room, id) == "rm -rf src");
         assert_eq!(room.desk.hold(id, false), HeldCommand::default());
-        assert_eq!(room.desk.guide(id, "", false, false).kind, GuideKind::Idle);
+        assert_eq!(
+            room.desk
+                .guide(id, "", false, &WishData::default(), false)
+                .kind,
+            GuideKind::Idle
+        );
     }
 
     #[test]
@@ -4463,18 +4505,24 @@ mod tests {
             });
         }
         assert_eq!(
-            room.desk.guide(id, "ls", false, false).kind,
+            room.desk
+                .guide(id, "ls", false, &WishData::default(), false)
+                .kind,
             GuideKind::Nothing
         );
         let mut room = room.again();
         let id = room.open("موقعي");
         assert_eq!(
-            room.desk.guide(id, "ls", false, false).kind,
+            room.desk
+                .guide(id, "ls", false, &WishData::default(), false)
+                .kind,
             GuideKind::Nothing
         );
         room.desk.forget_learned();
         assert_eq!(
-            room.desk.guide(id, "ls", false, false).kind,
+            room.desk
+                .guide(id, "ls", false, &WishData::default(), false)
+                .kind,
             GuideKind::Typing
         );
     }

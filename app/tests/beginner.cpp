@@ -1,13 +1,27 @@
 // The first hours of somebody who has never used a terminal, for pictures. Run
 // by tools/hidden-screen.sh with -p WISH -x build/app/beginner.
 //
-//   beginner question|typing|done|failed|leave|password|more|stop [narrow]
+//   beginner question|typing|done|failed|leave|password|more|stop|asks|grave [narrow]
 
 #include <QGuiApplication>
 #include <QTimer>
 
 #include "bash.h"
 #include "interface.h"
+
+/// Asks as Claude Code does, for the command in ~/wish.
+constexpr const char *Asks = R"sh(#!/bin/bash
+[ "$1" = -p ] && exit
+account=${CLAUDE_CONFIG_DIR:-$HOME/.claude}; mkdir -p "$account/sessions"
+read -r stat < /proc/$$/stat; set -- $stat
+printf '{"sessionId":"3f2b8c1e-0000-4000-8000-123456789abc","cwd":"%s","procStart":"%s","status":"waiting"}' "$PWD" "${22}" > "$account/sessions/$$.json"
+wide=$(tput cols)
+rule() { printf '\033[2m'; printf "$1%.0s" $(seq $wide); printf '\033[m\n'; }
+printf '\033[48;2;50;50;50m❯ %s\033[K\033[m\n\n' "$(cat ~/said)"
+rule ─; printf ' \033[1mBash command\033[m\n'; rule ╌; fold -s -w $((wide - 6)) ~/wish | sed '1s/^/ │ /; 2,$s/^/ │  /'; rule ╌
+printf ' Do you want to proceed?\n \033[36m❯ 1. Yes\033[m\n   2. Yes, and switch to auto mode\n   3. No\n\n \033[2mesc to cancel\033[m\n'
+sleep 600
+)sh";
 
 int main(int argc, char *argv[])
 {
@@ -26,6 +40,10 @@ int main(int argc, char *argv[])
         home.write("home/" + pictures + "/" + QByteArray::number(number) + ".jpg", "x");
     home.write(arabic ? "home/رسالة.txt" : "home/letter.txt", "x\n");
     home.write(arabic ? "home/وصفات.txt" : "home/recipes.txt", "x\n");
+    home.write("home/bin/claude", Asks);
+    QFile::setPermissions(home.path("home/bin/claude"), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    home.write("home/said", arabic ? "رتّب الصور في مجلد جديد من فضلك" : "Please sort the photos into a new folder");
+    home.write("home/wish", wants("grave") ? "rm -rf '" + pictures + "'\n" : "mkdir -p 2026 && cp '" + pictures + "'/*.jpg 2026 && ls 2026 | wc -l\n");
     if (wants("question"))
         QFile::remove(home.path("config/seaglass/settings.toml"));
     else
@@ -60,6 +78,8 @@ int main(int argc, char *argv[])
             run(arabic ? QStringLiteral("echo 'مرحبا") : QStringLiteral("echo 'hello"));
         if (wants("stop"))
             run(QStringLiteral("rm -r ") + folder);
+        if (wants("asks") || wants("grave"))
+            run(QStringLiteral("clear; claude"));
     }
     return QGuiApplication::exec();
 }

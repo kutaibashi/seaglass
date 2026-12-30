@@ -6,7 +6,7 @@ use explain::Language;
 use explain::meaning::{Part, PartKind, explain, names};
 use term::Shell;
 
-use crate::ffi::{GuideData, GuideKind, GuidePart};
+use crate::ffi::{GuideData, GuideKind, GuidePart, WishData, WishKind};
 use crate::learned::Learned;
 
 /// A command that runs longer than this is worth a word.
@@ -37,13 +37,29 @@ pub(crate) struct Facts<'a> {
     pub(crate) outcome: Option<&'a Outcome>,
     /// The keys of the search, if it has tasks.
     pub(crate) tasks: Option<&'a str>,
+    pub(crate) claude: Option<Claude<'a>>,
     pub(crate) language: Language,
+}
+
+/// What is so while Claude Code has the keyboard.
+pub(crate) struct Claude<'a> {
+    pub(crate) asked: &'a WishData,
+    /// What the command would do that can't be undone, and what is worth knowing.
+    pub(crate) danger: Option<(String, String)>,
+    /// It waits for a message.
+    pub(crate) rests: bool,
+    /// It runs in the home folder, and not in one for its work.
+    pub(crate) at_home: bool,
 }
 
 /// What to say, and by which name it is learned.
 pub(crate) struct Guide {
     pub(crate) data: GuideData,
     pub(crate) name: Option<String>,
+}
+
+fn is_arabic(letter: char) -> bool {
+    ('\u{600}'..='\u{6FF}').contains(&letter)
 }
 
 fn nothing() -> Guide {
@@ -54,9 +70,14 @@ fn nothing() -> Guide {
 }
 
 fn say(kind: GuideKind, name: &str, words: impl Into<String>) -> Guide {
+    let words = words.into();
+    debug_assert!(
+        !words.contains(is_arabic) || words.starts_with(is_arabic),
+        "an Arabic sentence that begins with a Latin word turns around: {words}"
+    );
     let data = GuideData {
         kind,
-        words: words.into(),
+        words,
         ..GuideData::default()
     };
     let name = (!name.is_empty()).then(|| name.to_owned());
@@ -84,6 +105,9 @@ pub(crate) fn guide(facts: &Facts, learned: &Learned) -> Guide {
 
 fn while_it_runs(facts: &Facts) -> Guide {
     let language = facts.language;
+    if let Some(claude) = &facts.claude {
+        return with_claude(claude, language);
+    }
     if facts.hides {
         let words = language.of(
             "اكتب كلمة المرور ثم Enter. لا تظهر أثناء الكتابة، وهذا طبيعي.",
@@ -111,6 +135,88 @@ fn while_it_runs(facts: &Facts) -> Guide {
         return say(GuideKind::Running, "@running", words);
     }
     nothing()
+}
+
+fn with_claude(claude: &Claude, language: Language) -> Guide {
+    if let Some((title, about)) = &claude.danger {
+        let words = language.of("يسألك Claude: {} {}", "Claude asks you: {} {}");
+        let words = words.replacen("{}", title, 1).replacen("{}", about, 1);
+        return say(GuideKind::AsksGrave, "", words);
+    }
+    let text = format!("\u{2068}{}\u{2069}", claude.asked.text);
+    let about_file =
+        |name: &str, words: &str| say(GuideKind::Asks, name, words.replace("{}", &text));
+    match claude.asked.kind {
+        WishKind::Command => {
+            let words = language.of(
+                "يريد Claude تشغيل هذا الأمر. اضغط 1 لتوافق هذه المرة فقط، أو Esc لترفض.",
+                "Claude wants to run this command. Press 1 to say yes this one time, or Esc to say no.",
+            );
+            let mut guide = say(GuideKind::Asks, "", words);
+            guide.data.parts = commands_in(&claude.asked.text, language);
+            guide
+        }
+        WishKind::Create => about_file(
+            "@asks create",
+            language.of(
+                "يريد Claude إنشاء الملف {}. لا يُكتب شيء قبل موافقتك.",
+                "Claude wants to make the file {}. Nothing is written before you say yes.",
+            ),
+        ),
+        WishKind::Edit => about_file(
+            "@asks edit",
+            language.of(
+                "يريد Claude تعديل الملف {}. تُحذف الأسطر الحمراء وتُضاف الخضراء.",
+                "Claude wants to change the file {}. The red lines go, and the green ones come.",
+            ),
+        ),
+        WishKind::Read => about_file(
+            "@asks read",
+            language.of(
+                "يريد Claude قراءة الملف {}. القراءة لا تغيّر شيئًا فيه.",
+                "Claude wants to read the file {}. Reading changes nothing in it.",
+            ),
+        ),
+        WishKind::Fetch => about_file(
+            "@asks fetch",
+            language.of(
+                "يريد Claude قراءة هذه الصفحة من الإنترنت: {}",
+                "Claude wants to read this page of the internet: {}",
+            ),
+        ),
+        _ if !claude.rests => nothing(),
+        _ if claude.at_home => {
+            let words = language.of(
+                "يعمل Claude الآن في مجلدك الشخصي كله. الأفضل أن تفتحه في مجلد خاص بعملك.",
+                "Claude works in all of your home folder now. It is better off in a folder of its own.",
+            );
+            say(GuideKind::Claude, "@claude at home", words)
+        }
+        _ => {
+            let words = language.of(
+                "اكتب ما تريده بكلامك ثم Enter. Esc يوقف Claude، وCtrl+C مرتين يخرج منه.",
+                "Say what you want in your own words, then Enter. Esc stops Claude, Ctrl+C twice leaves it.",
+            );
+            say(GuideKind::Claude, "@claude", words)
+        }
+    }
+}
+
+/// The commands in a line, each once. What isn't known is said to be so.
+fn commands_in(line: &str, language: Language) -> Vec<GuidePart> {
+    let mut parts: Vec<GuidePart> = Vec::new();
+    for part in explain(line, language) {
+        let words = match part.kind {
+            PartKind::Command => part.words,
+            PartKind::Unknown => language.of("لا أعرفه", "not known here").to_owned(),
+            _ => continue,
+        };
+        let text = part.text;
+        if !parts.iter().any(|known| known.text == text) {
+            parts.push(GuidePart { text, words });
+        }
+    }
+    parts
 }
 
 fn at_the_prompt(facts: &Facts, learned: &Learned) -> Guide {
@@ -279,6 +385,7 @@ mod tests {
                 runs_for: Duration::ZERO,
                 outcome: self.outcome.as_ref(),
                 tasks: None,
+                claude: None,
                 language: Language::English,
             };
             change(&mut facts);
@@ -394,6 +501,92 @@ mod tests {
         assert!(words("echo 'a\nb").contains("quote '"));
         assert!(words("echo \"a\nb").contains("quote \""));
         assert!(words("for a in b\ndo").contains("isn't whole"));
+    }
+
+    #[test]
+    fn what_claude_asks_is_put_in_plain_words() {
+        let ask = |kind, text: &str, danger: Option<&str>| {
+            let asked = WishData {
+                kind,
+                text: text.to_owned(),
+            };
+            let danger = danger.map(|title| (title.to_owned(), "No way back.".to_owned()));
+            let room = Room::running("claude");
+            let shell = &room.shell;
+            let facts = Facts {
+                shell,
+                typed: "",
+                more: false,
+                hides: false,
+                front: Some("claude"),
+                runs_for: LONG,
+                outcome: None,
+                tasks: None,
+                claude: Some(Claude {
+                    asked: &asked,
+                    danger,
+                    rests: true,
+                    at_home: false,
+                }),
+                language: Language::English,
+            };
+            guide(&facts, &room.learned).data
+        };
+        let told = ask(WishKind::Command, "mkdir a && frob a | mkdir b", None);
+        assert_eq!(told.kind, GuideKind::Asks);
+        let parts: Vec<_> = told
+            .parts
+            .iter()
+            .map(|part| (part.text.as_str(), part.words.as_str()))
+            .collect();
+        assert_eq!(
+            parts,
+            [("mkdir", "makes a new folder"), ("frob", "not known here")]
+        );
+        let told = ask(WishKind::Command, "rm -rf a", Some("This deletes a."));
+        assert_eq!(told.kind, GuideKind::AsksGrave);
+        assert_eq!(told.words, "Claude asks you: This deletes a. No way back.");
+        assert!(
+            ask(WishKind::Read, "/etc/hosts", None)
+                .words
+                .contains("/etc/hosts")
+        );
+        assert_eq!(ask(WishKind::Nothing, "", None).kind, GuideKind::Claude);
+    }
+
+    #[test]
+    fn everything_can_be_said_in_arabic() {
+        let mut told = 0;
+        for kind in [
+            WishKind::Nothing,
+            WishKind::Command,
+            WishKind::Create,
+            WishKind::Edit,
+            WishKind::Read,
+            WishKind::Fetch,
+        ] {
+            for danger in [
+                None,
+                Some(("يحذف هذا الأمر كل شيء.".to_owned(), "لا رجوع.".to_owned())),
+            ] {
+                for at_home in [false, true] {
+                    let asked = WishData {
+                        kind,
+                        text: "a.txt".to_owned(),
+                    };
+                    let claude = Claude {
+                        asked: &asked,
+                        danger: danger.clone(),
+                        rests: true,
+                        at_home,
+                    };
+                    let words = with_claude(&claude, Language::Arabic).data.words;
+                    assert!(words.starts_with(is_arabic), "{words}");
+                    told += 1;
+                }
+            }
+        }
+        assert_eq!(told, 24);
     }
 
     #[test]

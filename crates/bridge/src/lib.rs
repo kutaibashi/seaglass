@@ -175,6 +175,7 @@ mod ffi {
         /// What is being typed at the prompt, and whether the shell asks for more.
         typed: String,
         typing_more: bool,
+        asked: WishData,
         on_top_row: u32,
         /// The Left and Right keys go the other way in this paragraph.
         arrows_swapped: bool,
@@ -649,6 +650,31 @@ mod ffi {
         Running,
         Done,
         Failed,
+        /// Claude asks for permission, for something that can be undone.
+        Asks,
+        /// The same for what can't be.
+        AsksGrave,
+        /// How to talk to Claude.
+        Claude,
+    }
+
+    /// What Claude asks permission for.
+    #[derive(Debug, Default)]
+    enum WishKind {
+        #[default]
+        Nothing,
+        Command,
+        Create,
+        Edit,
+        Read,
+        Fetch,
+    }
+
+    /// A question of Claude, and the command or file it is about.
+    #[derive(Clone, Debug, Default, PartialEq, Eq)]
+    struct WishData {
+        kind: WishKind,
+        text: String,
     }
 
     /// A part of a command, and what it means.
@@ -1287,7 +1313,15 @@ mod ffi {
         fn offer(self: &Desk, id: u32) -> Offer;
         /// What to say to a beginner about a session. `typed` is what stands at
         /// the prompt, and `more` says that the shell asks for the rest.
-        fn guide(self: &mut Desk, id: u32, typed: &str, more: bool, arabic: bool) -> GuideData;
+        /// `asked` is what Claude asks for.
+        fn guide(
+            self: &mut Desk,
+            id: u32,
+            typed: &str,
+            more: bool,
+            asked: &WishData,
+            arabic: bool,
+        ) -> GuideData;
         /// Whether what stands at the prompt should not run without a second word.
         fn hold(self: &Desk, id: u32, arabic: bool) -> HeldCommand;
         /// Puts another line in its place, and doesn't run it.

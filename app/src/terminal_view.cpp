@@ -274,7 +274,7 @@ void TerminalView::lookForGuide()
 {
     core::GuideData told{};
     if (has(QLatin1StringView("guide")) && m_session && !m_ending)
-        told = m_workspace->desk().guide(static_cast<quint32>(m_id), toRust(m_typed.toUtf8()), m_typingMore,
+        told = m_workspace->desk().guide(static_cast<quint32>(m_id), toRust(m_typed.toUtf8()), m_typingMore, m_asksFor,
                                          QGuiApplication::layoutDirection() == Qt::RightToLeft);
     if (told.again > 0)
         m_guideAgain.start(static_cast<int>(told.again));
@@ -443,6 +443,7 @@ void TerminalView::show(const core::Frame &frame)
     placeAnswers();
     m_typed = toQt(frame.typed);
     m_typingMore = frame.typing_more;
+    m_asksFor = frame.asked;
     lookForGuide();
     m_cursor = {frame.cursor_row, frame.cursor_cell, frame.cursor_visible, frame.cursor_block};
     if (currentArea() != marked)

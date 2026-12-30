@@ -3,6 +3,7 @@
 //! None of these files are documented, so whatever is missing, damaged or
 //! different is simply not known. Nothing here writes to them.
 
+mod asked;
 mod asking;
 mod choices;
 mod conversation;
@@ -11,6 +12,7 @@ mod limits;
 mod resume;
 mod running;
 
+pub use asked::{Asked, asked};
 pub use asking::{Asker, find_program};
 pub use choices::{Choice, choices};
 pub use conversation::{

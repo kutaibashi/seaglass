@@ -127,7 +127,7 @@ public:
     enum class Answer { Yes, Safe, No };
     Q_ENUM(Answer)
     /// As in the core.
-    enum class Guide { Nothing, Idle, Typing, More, Password, Leave, Text, Running, Done, Failed };
+    enum class Guide { Nothing, Idle, Typing, More, Password, Leave, Text, Running, Done, Failed, Asks, AsksGrave, Claude };
     Q_ENUM(Guide)
     /// The last four are what could help after a mistake.
     enum class Offer { Nothing, Conversation, Command, Meant, Upstream, Port, Package };
@@ -396,6 +396,8 @@ private:
     /// What stands at the prompt, and whether the shell asks for the rest of it.
     QString m_typed;
     bool m_typingMore = false;
+    /// What Claude asks permission for.
+    core::WishData m_asksFor{};
     /// Since the last key went to the program.
     QElapsedTimer m_sinceKey;
     QTimer m_guideAgain;

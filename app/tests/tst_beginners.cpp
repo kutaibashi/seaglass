@@ -4,6 +4,20 @@
 #include "bash.h"
 #include "interface.h"
 
+/// Asks as Claude Code 2.1.358 does, for the command in ~/wish.
+constexpr const char *Asks = R"sh(#!/bin/bash
+[ "$1" = -p ] && exit
+account=${CLAUDE_CONFIG_DIR:-$HOME/.claude}; mkdir -p "$account/sessions"
+read -r stat < /proc/$$/stat; set -- $stat
+tell() { printf '{"sessionId":"3f2b8c1e-0000-4000-8000-123456789abc","cwd":"%s","procStart":"%s","status":"%s"}' "$PWD" "${22}" "$1" > "$account/sessions/$$.json"; }
+rule() { printf "$1%.0s" $(seq 60); echo; }
+began=${22}
+printf '{"sessionId":"3f2b8c1e-0000-4000-8000-123456789abc","cwd":"%s","procStart":"%s","status":"waiting"}' "$PWD" "$began" > "$account/sessions/$$.json"
+rule ─; printf ' Bash command\n Does something\n'; rule ╌; sed 's/^/ │ /' ~/wish; rule ╌
+printf ' Do you want to proceed?\n ❯ 1. Yes\n   2. No\n\n esc to cancel\n'
+sleep 60
+)sh";
+
 /// What a person sees who has never used a terminal.
 class BeginnersTest : public QObject
 {
@@ -155,6 +169,29 @@ private Q_SLOTS:
         // It stands there, and nothing has run.
         QTRY_VERIFY(textRows(desk.view).last().endsWith(QStringLiteral("gio trash -- old.txt")));
         QVERIFY(QFile::exists(home.path("home/old.txt")));
+    }
+
+    void whatClaudeAsksIsPutInPlainWords()
+    {
+        const Home home;
+        with(home, "guide = true\n");
+        home.write("home/bin/claude", Asks);
+        QFile::setPermissions(home.path("home/bin/claude"), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        home.write("home/site/a.txt", "a");
+        home.write("home/wish", "mkdir new && ls new\n");
+        const Desk desk;
+        QVERIFY(ready(desk));
+        type(desk, QStringLiteral("claude"));
+        QTRY_COMPARE(desk.view->guide(), TerminalView::Guide::Asks);
+        QVERIFY(words(desk).startsWith(QStringLiteral("Claude wants to run this command.")));
+        QTRY_COMPARE(parts(desk), QStringList({"mkdir", "ls"}));
+        desk.press(46, Qt::ControlModifier, Qt::Key_C, QStringLiteral("\x03"));
+        home.write("home/wish", "rm -rf site\n");
+        QTRY_VERIFY(textRows(desk.view).last() == QStringLiteral("me>"));
+        type(desk, QStringLiteral("clear; claude"));
+        QTRY_COMPARE(desk.view->guide(), TerminalView::Guide::AsksGrave);
+        QCOMPARE(words(desk), QStringLiteral("Claude asks you: This deletes 1 file and 1 folder for good. They don't go into the bin and can't be brought back."));
+        QVERIFY(QFile::exists(home.path("home/site/a.txt")));
     }
 
     void ctrlCCopiesOrStops()
