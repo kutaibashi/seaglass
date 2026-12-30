@@ -60,24 +60,29 @@ mod system {
     use std::process::{Child, ChildStdin, Command, Stdio};
     use std::time::{Duration, Instant};
 
+    use hmac::{Hmac, Mac};
+    use sha2::Sha256;
+
     use crate::pty::secret;
 
     pub(crate) type Stream = TcpStream;
 
     /// The first byte of a keeper whose program runs.
     pub(crate) const STARTED: u8 = 1;
+    /// How long a key is, and what one side asks the other.
+    const LETTERS: usize = 32;
     /// How long the other side may take to prove who it is.
     const PATIENCE: Duration = Duration::from_secs(3);
     /// How long a new keeper may take, on a computer that is just starting.
     const START: Duration = Duration::from_secs(20);
 
-    /// The number of a door, and what each side says to prove who it is. It
-    /// stands in a file in the person's own folder, which nobody else can read.
+    /// The number of a door, and the key with which both sides prove who they
+    /// are. It stands in a file in the person's own folder, which nobody else can
+    /// read, and never goes over the connection.
     #[derive(Clone, Debug, PartialEq, Eq)]
     struct Way {
         port: u16,
-        keeper_says: String,
-        window_says: String,
+        key: String,
         process: u32,
     }
 
@@ -85,54 +90,74 @@ mod system {
         fn to(door: &TcpListener) -> Result<Self> {
             Ok(Self {
                 port: door.local_addr()?.port(),
-                keeper_says: secret()? + &secret()?,
-                window_says: secret()? + &secret()?,
+                key: secret()? + &secret()?,
                 process: std::process::id(),
             })
         }
 
         fn write(&self) -> String {
-            let Self {
-                port,
-                keeper_says,
-                window_says,
-                process,
-            } = self;
-            format!("{port} {keeper_says} {window_says} {process}\n")
+            let Self { port, key, process } = self;
+            format!("{port} {key} {process}\n")
         }
 
         fn read(line: &str) -> Option<Self> {
             let mut words = line.split_ascii_whitespace();
             let way = Self {
                 port: words.next()?.parse().ok()?,
-                keeper_says: words.next()?.to_owned(),
-                window_says: words.next()?.to_owned(),
+                key: words.next()?.to_owned(),
                 process: words.next()?.parse().ok()?,
             };
-            (way.keeper_says.len() == 32 && way.window_says.len() == 32).then_some(way)
+            (way.key.len() == LETTERS).then_some(way)
         }
     }
 
-    /// Proves who we are. Only the keeper speaks first: what it says is of no use
-    /// to whoever has its number by now.
-    fn prove(
-        mut stream: &Stream,
-        first: Option<&str>,
-        hears: &str,
-        then: Option<&str>,
-    ) -> Result<()> {
+    /// Which side proves something. One can't be sent back what it said itself.
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum Side {
+        Window,
+        Keeper,
+    }
+
+    impl Side {
+        /// What only this side of this one connection can say.
+        fn proof(self, key: &str, of_window: &[u8], of_keeper: &[u8]) -> Result<Hmac<Sha256>> {
+            let mut proof = Hmac::new_from_slice(key.as_bytes()).map_err(Error::other)?;
+            proof.update(match self {
+                Self::Window => b"window",
+                Self::Keeper => b"keeper",
+            });
+            proof.update(of_window);
+            proof.update(of_keeper);
+            Ok(proof)
+        }
+    }
+
+    /// Proves who we are, and lets the other side prove it. Each asks something
+    /// new every time, so what is heard once is of no use later.
+    fn prove(mut stream: &Stream, side: Side, key: &str) -> Result<()> {
         stream.set_nodelay(true)?;
         stream.set_read_timeout(Some(PATIENCE))?;
-        if let Some(first) = first {
-            stream.write_all(first.as_bytes())?;
+        let ours = secret()? + &secret()?;
+        stream.write_all(ours.as_bytes())?;
+        let mut theirs = [0; LETTERS];
+        stream.read_exact(&mut theirs)?;
+        let (of_window, of_keeper, other) = match side {
+            Side::Window => (ours.as_bytes(), &theirs[..], Side::Keeper),
+            Side::Keeper => (&theirs[..], ours.as_bytes(), Side::Window),
+        };
+        let says = side.proof(key, of_window, of_keeper)?.finalize();
+        // The window begins: a keeper says nothing to a stranger.
+        if side == Side::Window {
+            stream.write_all(&says.clone().into_bytes())?;
         }
-        let mut heard = vec![0; hears.len()];
+        let mut heard = [0; 32];
         stream.read_exact(&mut heard)?;
-        if heard != hears.as_bytes() {
-            return Err(ErrorKind::PermissionDenied.into());
-        }
-        if let Some(then) = then {
-            stream.write_all(then.as_bytes())?;
+        other
+            .proof(key, of_window, of_keeper)?
+            .verify_slice(&heard)
+            .map_err(|_| Error::from(ErrorKind::PermissionDenied))?;
+        if side == Side::Keeper {
+            stream.write_all(&says.into_bytes())?;
         }
         stream.set_read_timeout(None)
     }
@@ -160,12 +185,7 @@ mod system {
         /// The next one who proves to be a window of this person.
         pub(crate) fn next(&self) -> Result<Stream> {
             let (stream, _) = self.door.accept()?;
-            let Way {
-                keeper_says,
-                window_says,
-                ..
-            } = &self.way;
-            prove(&stream, Some(keeper_says), window_says, None)?;
+            prove(&stream, Side::Keeper, &self.way.key)?;
             Ok(stream)
         }
     }
@@ -196,7 +216,7 @@ mod system {
         let Ok(stream) = TcpStream::connect((Ipv4Addr::LOCALHOST, way.port)) else {
             return gone();
         };
-        match prove(&stream, None, &way.keeper_says, Some(&way.window_says)) {
+        match prove(&stream, Side::Window, &way.key) {
             Ok(()) => Ok(Some(stream)),
             Err(error) if error.kind() == ErrorKind::PermissionDenied => gone(),
             Err(error) => Err(error),
@@ -227,7 +247,7 @@ mod system {
             match door.accept() {
                 Ok((stream, _)) => {
                     stream.set_nonblocking(false)?;
-                    if prove(&stream, None, &way.keeper_says, Some(&way.window_says)).is_ok() {
+                    if prove(&stream, Side::Window, &way.key).is_ok() {
                         return Ok((child, stream));
                     }
                 }
@@ -250,13 +270,33 @@ mod system {
         BufReader::new(std::io::stdin()).read_line(&mut line)?;
         let way = Way::read(&line).ok_or_else(|| Error::from(ErrorKind::InvalidData))?;
         let stream = TcpStream::connect((Ipv4Addr::LOCALHOST, way.port))?;
-        prove(&stream, Some(&way.keeper_says), &way.window_says, None)?;
+        prove(&stream, Side::Keeper, &way.key)?;
         Ok(stream)
     }
 
     #[cfg(test)]
     mod tests {
         use super::*;
+
+        #[test]
+        fn a_window_trusts_nobody_who_sends_its_own_words_back() {
+            let door = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("a door");
+            let port = door.local_addr().expect("a number").port();
+            std::thread::scope(|scope| {
+                scope.spawn(|| {
+                    let (mut stream, _) = door.accept().expect("a guest");
+                    let mut heard = [0; LETTERS + 32];
+                    stream.read_exact(&mut heard[..LETTERS]).expect("asked");
+                    stream.write_all(&heard[..LETTERS]).expect("said");
+                    stream.read_exact(&mut heard[LETTERS..]).expect("proved");
+                    stream.write_all(&heard[LETTERS..]).expect("said");
+                });
+                let window = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).expect("there");
+                let key = "k".repeat(LETTERS);
+                let told = prove(&window, Side::Window, &key).expect_err("no keeper");
+                assert_eq!(told.kind(), ErrorKind::PermissionDenied);
+            });
+        }
 
         #[test]
         fn only_who_knows_the_words_comes_in() {
@@ -267,11 +307,21 @@ mod system {
             std::thread::scope(|scope| {
                 let guest = scope.spawn(|| door.next());
                 let mut stranger = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).expect("there");
-                stranger.write_all(&[b'0'; 32]).expect("said");
+                stranger.write_all(&[b'0'; LETTERS + 32]).expect("said");
                 assert!(guest.join().expect("no fault").is_err());
+                // It asked something, and then said no more.
+                let mut heard = Vec::new();
+                let _reset = stranger.read_to_end(&mut heard).is_err();
+                assert!(heard.len() <= LETTERS);
+                assert!(!String::from_utf8_lossy(&heard).contains(&door.way.key));
+
+                let guest = scope.spawn(|| door.next());
+                let friend = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).expect("there");
+                prove(&friend, Side::Window, &door.way.key).expect("the keeper is one");
+                guest.join().expect("no fault").expect("the window is one");
             });
             assert_eq!(Way::read(&door.way.write()).as_ref(), Some(&door.way));
-            assert_eq!(Way::read("7 a b 1"), None);
+            assert_eq!(Way::read("7 a 1"), None);
             // This process is no keeper, so what the file says is of another time.
             assert!(knock(&place).expect("no fault").is_none() && !place.exists());
         }

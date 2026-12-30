@@ -25,6 +25,9 @@ base64 = "0.23"
 cxx = "=1.0.206"
 cxx-build = "=1.0.206"
 getrandom = "0.4"
+# The two that the engine is built with, so that there is one of each.
+hmac = "0.12"
+sha2 = "0.10"
 ghostty-vt = { version = "=0.9.0", features = ["png"] }
 pulldown-cmark = { version = "0.13.6", default-features = false }
 memchr = "2"
