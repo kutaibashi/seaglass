@@ -62,7 +62,7 @@ jobs:
         run: |
           for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS=%%i"
           call "%VS%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
-          cmake -S trial/windows -B build/trial -G Ninja -DCMAKE_CXX_COMPILER=cl -DCMAKE_PREFIX_PATH=C:/Qt/6.10.2/msvc2022_64 -DPLEX="%RUNNER_TEMP:\=/%/plex" || exit /b 1
+          cmake -S trial/windows -B build/trial -G Ninja -DCMAKE_CXX_COMPILER=cl -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:/Qt/6.10.2/msvc2022_64 -DPLEX="%RUNNER_TEMP:\=/%/plex" || exit /b 1
           cmake --build build/trial || exit /b 1
           mkdir seaglass-trial
           copy build\trial\seaglass-trial.exe seaglass-trial\ || exit /b 1
