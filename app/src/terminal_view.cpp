@@ -285,10 +285,12 @@ void TerminalView::lookForGuide()
     QVariantList parts;
     for (const core::GuidePart &part : told.parts)
         parts += QVariantMap{{QStringLiteral("text"), toQt(part.text)}, {QStringLiteral("words"), toQt(part.words)}};
-    if (guide == m_guide && words == m_guideWords && parts == m_guideParts)
+    const auto way = static_cast<Way>(told.way);
+    if (guide == m_guide && words == m_guideWords && parts == m_guideParts && way == m_guideWay)
         return;
     m_guide = guide;
     m_guideWords = words;
+    m_guideWay = way;
     m_guideParts = std::move(parts);
     Q_EMIT guideChanged();
 }

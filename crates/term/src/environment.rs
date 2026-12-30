@@ -42,7 +42,22 @@ pub fn child_environment(
         ("TERM_PROGRAM", "seaglass"),
         ("TERM_PROGRAM_VERSION", env!("CARGO_PKG_VERSION")),
     ];
+    let parent: Vec<_> = parent.collect();
+    let value = |wanted: &str| Some(&parent.iter().find(|(name, _)| name == wanted)?.1);
+    // Claude Code and others install themselves there. Some systems only look
+    // there after the next login, and then a new program is "not found".
+    let path = value("PATH").and_then(|path| {
+        let own = std::path::Path::new(value("HOME")?).join(".local/bin");
+        let folders: Vec<_> = std::env::split_paths(path).collect();
+        let missing = own.is_absolute() && !folders.contains(&own);
+        missing.then(|| std::env::join_paths(folders.into_iter().chain([own])).ok())?
+    });
     parent
+        .into_iter()
+        .map(|(name, value)| match &path {
+            Some(path) if name == "PATH" => (name, path.clone()),
+            _ => (name, value),
+        })
         .filter(|(name, _)| {
             let name = name.to_string_lossy();
             !FOREIGN.contains(&&*name)
@@ -58,6 +73,25 @@ pub fn child_environment(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn programs_of_the_person_are_found_right_after_they_are_installed() {
+        let path = |given: &[(&str, &str)]| {
+            let found = environment(given)
+                .into_iter()
+                .find(|(name, _)| name == "PATH");
+            found.map(|(_, value)| value).unwrap_or_default()
+        };
+        assert_eq!(
+            path(&[("HOME", "/h"), ("PATH", "/usr/bin:/bin")]),
+            "/usr/bin:/bin:/h/.local/bin"
+        );
+        assert_eq!(
+            path(&[("HOME", "/h"), ("PATH", "/h/.local/bin:/bin")]),
+            "/h/.local/bin:/bin"
+        );
+        assert_eq!(path(&[("PATH", "/bin")]), "/bin");
+    }
 
     fn environment(names: &[(&str, &str)]) -> Vec<(String, String)> {
         let text = |value: &OsString| value.to_string_lossy().into_owned();

@@ -1,0 +1,45 @@
+# What people want to do, and the command for it.
+#
+#   in Arabic | in English | the command, its blanks in Arabic | the same in English | more words to find it by
+#
+# A blank stands in quotes, so that a name may have blanks. Nothing here runs by itself.
+
+أعرض ما في هذا المجلد | Show what is in this folder | ls -lh | ls -lh | ملفات محتوى قائمة files list content directory
+أعرف في أي مجلد أنا | See which folder I am in | pwd | pwd | مكان أين مسار where place path
+أدخل مجلدًا | Go into a folder | cd '{{اسم المجلد}}' | cd '{{folder}}' | أنتقل أفتح دليل open change directory
+أرجع إلى المجلد السابق في الترتيب | Go to the folder above | cd .. | cd .. | خلف فوق رجوع back up parent
+أرجع إلى مجلدي الشخصي | Go to my home folder | cd | cd | بيت الرئيسية home start
+أقرأ ملفًا نصيًا | Read a text file | less '{{اسم الملف}}' | less '{{file}}' | أفتح أعرض محتوى open view show content
+أعدّل ملفًا نصيًا | Edit a text file | nano '{{اسم الملف}}' | nano '{{file}}' | أكتب تعديل تحرير write change
+أفتح ملفًا ببرنامجه المعتاد | Open a file with its usual program | xdg-open '{{اسم الملف}}' | xdg-open '{{file}}' | صورة فيديو مستند picture video document view
+أنشئ مجلدًا جديدًا | Make a new folder | mkdir -p '{{اسم المجلد}}' | mkdir -p '{{folder}}' | إنشاء عمل create directory
+أنسخ ملفًا أو مجلدًا | Copy a file or a folder | cp -r '{{ما تنسخه}}' '{{إلى أين}}' | cp -r '{{what}}' '{{where to}}' | نسخ نسخة duplicate
+أنقل ملفًا أو أغيّر اسمه | Move a file, or give it another name | mv -i '{{ما تنقله}}' '{{المكان أو الاسم الجديد}}' | mv -i '{{what}}' '{{new place or name}}' | نقل تسمية اسم rename
+أنقل إلى سلة المهملات | Move something into the bin | gio trash -- '{{اسم الملف أو المجلد}}' | gio trash -- '{{file or folder}}' | حذف مسح إزالة delete remove trash erase
+أبحث عن ملف باسمه | Find a file by its name | find . -iname '*{{جزء من الاسم}}*' | find . -iname '*{{part of the name}}*' | أين ملف ضائع search where lost locate
+أبحث عن كلام داخل الملفات | Find words inside files | grep -rin -- '{{الكلام}}' . | grep -rin -- '{{words}}' . | نص محتوى بحث search text content
+أعرف أي المجلدات أكبر حجمًا | See which folders are the biggest | du -h --max-depth=1 . \| sort -hr | du -h --max-depth=1 . \| sort -hr | مساحة كبيرة ممتلئ size space large full
+أعرف المساحة الباقية على القرص | See how much room is left on the disk | df -h | df -h | تخزين ممتلئ فارغ storage space free full
+أفك ضغط ملف zip | Unpack a zip file | unzip '{{الملف}}' -d '{{إلى مجلد}}' | unzip '{{file}}' -d '{{into folder}}' | استخراج فتح مضغوط extract open archive
+أفك ضغط ملف tar.gz | Unpack a tar.gz file | tar -xzf '{{الملف}}' | tar -xzf '{{file}}' | استخراج فتح مضغوط tgz extract open archive
+أضغط مجلدًا في ملف zip | Pack a folder into a zip file | zip -r '{{اسم الملف}}.zip' '{{المجلد}}' | zip -r '{{name}}.zip' '{{folder}}' | تجميع أرشيف إرسال compress archive send
+أنزّل ملفًا من الإنترنت | Get a file from the internet | wget '{{العنوان}}' | wget '{{address}}' | تحميل تنزيل رابط download link url
+أثبّت برنامجًا | Install a program | sudo apt install '{{اسم البرنامج}}' | sudo apt install '{{program}}' | تثبيت تنصيب تركيب إضافة add setup
+أزيل برنامجًا | Remove a program | sudo apt remove '{{اسم البرنامج}}' | sudo apt remove '{{program}}' | حذف إلغاء إزالة uninstall delete
+أبحث عن برنامج لأثبّته | Look for a program to install | apt search '{{كلمة}}' | apt search '{{word}}' | متجر store find
+أحدّث النظام والبرامج | Update the system and its programs | sudo apt update && sudo apt upgrade | sudo apt update && sudo apt upgrade | ترقية تحديث upgrade newest
+أعرف ما الذي يبطئ الجهاز | See what makes the computer slow | top | top | بطيء معالج ذاكرة slow processor memory cpu busy
+أوقف برنامجًا لا يستجيب | Stop a program that hangs | pkill '{{اسم البرنامج}}' | pkill '{{program}}' | إغلاق عالق مجمد kill close frozen
+أسمح بتشغيل ملف | Let a file be run | chmod +x '{{اسم الملف}}' | chmod +x '{{file}}' | صلاحية تنفيذ permission execute script
+أفحص اتصالي بالإنترنت | Check my internet connection | ping -c 4 example.com | ping -c 4 example.com | شبكة نت network online
+أعرف عنوان جهازي على الشبكة | See the address of this computer | ip -brief address | ip -brief address | آي بي شبكة ip network
+أدخل إلى جهاز آخر | Work on another computer | ssh '{{المستخدم}}@{{العنوان}}' | ssh '{{user}}@{{address}}' | خادم سيرفر server remote connect
+أقرأ شرح أمر | Read the manual of a command | man '{{الأمر}}' | man '{{command}}' | مساعدة دليل help
+أرى الأوامر التي كتبتها | See the commands I typed | history | history | سابق سجل earlier past
+أنزّل مشروعًا من GitHub | Get a project from GitHub | git clone '{{العنوان}}' | git clone '{{address}}' | نسخ مستودع repository download
+أحفظ مرحلة من عملي في Git | Keep a stage of my work in Git | git add -A && git commit -m '{{ما الذي تغيّر}}' | git add -A && git commit -m '{{what changed}}' | حفظ commit save
+أشغّل مشروع JavaScript | Run a JavaScript project | npm install && npm run dev | npm install && npm run dev | موقع خادم node website server start
+أفتح موقعًا من هذا المجلد في المتصفح | Look at a website from this folder in the browser | python3 -m http.server 8000 | python3 -m http.server 8000 | خادم محلي html localhost server preview
+أبدأ مع Claude Code في هذا المجلد | Begin with Claude Code in this folder | claude | claude | ذكاء اصطناعي ai
+أكمل آخر محادثة مع Claude | Go on with my last conversation with Claude | claude --continue | claude --continue | ذكاء متابعة ai resume
+أطفئ الجهاز | Turn the computer off | poweroff | poweroff | إغلاق إيقاف shut down

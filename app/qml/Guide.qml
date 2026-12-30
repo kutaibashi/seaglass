@@ -16,6 +16,9 @@ Item {
     /// All of it, for a screen reader.
     readonly property string all: [view.guideWords, view.guideParts.map(part => part.text + ": " + part.words).join(", ")].filter(words => words !== "").join(" ")
 
+    signal claudeWanted
+    signal practiceWanted
+
     objectName: "guide"
     visible: wanted
     height: wanted ? 58 : 0
@@ -34,11 +37,31 @@ Item {
         height: 1
         color: Look.edge
     }
+    Choice {
+        id: way
+
+        objectName: "guideWay"
+        anchors.right: parent.right
+        anchors.rightMargin: 14
+        anchors.verticalCenter: parent.verticalCenter
+        visible: guide.view.guideWay !== TerminalView.Way.Nowhere
+        focusPolicy: Qt.NoFocus
+        text: guide.view.guideWay === TerminalView.Way.ToClaude ? qsTr("Start with Claude Code") : qsTr("Practise")
+        onClicked: {
+            if (guide.view.guideWay === TerminalView.Way.ToClaude)
+                guide.claudeWanted();
+            else
+                guide.practiceWanted();
+        }
+    }
     Item {
-        anchors.fill: parent
+        anchors.left: parent.left
+        anchors.right: way.visible ? way.left : parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
         anchors.topMargin: 1
         anchors.leftMargin: 22
-        anchors.rightMargin: 22
+        anchors.rightMargin: way.visible ? 14 : 22
         clip: true
 
         Text {

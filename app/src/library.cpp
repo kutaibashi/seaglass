@@ -1,5 +1,6 @@
 #include "library.h"
 
+#include <QRegularExpression>
 #include <QCoreApplication>
 #include <QDir>
 #include <QGuiApplication>
@@ -314,6 +315,12 @@ void Library::choose(const Row &row, bool reads)
         else
             Q_EMIT blanksAsked(row.account);
         break;
+    case Group::Tasks:
+        if (Workspace::blanks(row.account).isEmpty())
+            m_workspace->putCommand(row.account);
+        else
+            Q_EMIT blanksAsked(row.account);
+        break;
     case Group::Talks:
         if (reads) {
             if (row.id > 0)
@@ -386,6 +393,8 @@ void Library::gather()
         rows = m_talks;
         addPlaces(rows);
     } else if (m_open) {
+        if (!m_placesOnly)
+            addTasks(rows);
         addPlaces(rows);
         if (!m_placesOnly) {
             addActions(rows);
@@ -486,6 +495,29 @@ void Library::addSaved(std::vector<Row> &rows) const
         rows.push_back(row);
         ++many;
     }
+}
+
+void Library::addTasks(std::vector<Row> &rows) const
+{
+    std::size_t many = 0;
+    for (const core::TaskData &task : m_workspace->desk().tasks(toRust(m_wanted.toUtf8()), QGuiApplication::layoutDirection() == Qt::RightToLeft)) {
+        if (many++ >= MostOfAGroup)
+            break;
+        Row row;
+        row.group = Group::Tasks;
+        row.title = plain(toQt(task.title));
+        row.account = toQt(task.line);
+        row.key = u'k' + row.account;
+        // The names of the blanks, without their signs.
+        static const QRegularExpression blank(QStringLiteral("'?\\{\\{([^}]*)\\}\\}'?"));
+        row.line = plain(QString(row.account).replace(blank, QStringLiteral("‹\\1›")), true);
+        rows.push_back(row);
+    }
+}
+
+QString Library::plain(const QString &text, bool isCode)
+{
+    return QChar(!isCode && core::starts_right(toRust(text.toUtf8())) ? 0x200f : 0x200e) + text.toHtmlEscaped();
 }
 
 void Library::addActions(std::vector<Row> &rows) const

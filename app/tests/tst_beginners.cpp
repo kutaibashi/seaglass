@@ -56,6 +56,7 @@ private Q_SLOTS:
             desk.press(KeyEnter, {}, Qt::Key_Return, QStringLiteral("\r"));
             QTRY_VERIFY(!desk.item("firstQuestion")->isVisible());
             QCOMPARE(desk.workspace->extras(), QStringList({"guide", "careful", "easy_copy", "tasks"}));
+            QVERIFY(!desk.item("claudeStart")->isVisible());
             QVERIFY(ready(desk));
         }
         const Desk again;
@@ -192,6 +193,100 @@ private Q_SLOTS:
         QTRY_COMPARE(desk.view->guide(), TerminalView::Guide::AsksGrave);
         QCOMPARE(words(desk), QStringLiteral("Claude asks you: This deletes 1 file and 1 folder for good. They don't go into the bin and can't be brought back."));
         QVERIFY(QFile::exists(home.path("home/site/a.txt")));
+    }
+
+    void theWayToClaudeIsShown()
+    {
+        const Home home;
+        prepare(home);
+        home.write("home/.bashrc", "PS1='me> '\nPATH=~/bin:$PATH\nexport CLAUDE_CONFIG_DIR=~/.claude\n");
+        QFile::remove(home.path("config/seaglass/settings.toml"));
+        const Desk desk;
+        QTRY_VERIFY(desk.item("firstQuestion")->isVisible());
+        desk.press(KeyEnter, {}, Qt::Key_Return, QStringLiteral("\r"));
+        QQuickItem *start = desk.item("claudeStart");
+        QTRY_VERIFY(start->isVisible());
+        QVERIFY(!desk.workspace->extras().contains(QStringLiteral("tasks")));
+        // It is installed here already, so the next step is a folder.
+        QTRY_VERIFY(desk.item("makeFolder")->hasActiveFocus());
+        desk.press(KeyEnter, {}, Qt::Key_Return, QStringLiteral("\r"));
+        QTRY_VERIFY(QFileInfo(home.path("home/My first project")).isDir());
+        QTRY_VERIFY(desk.item("startClaude")->hasActiveFocus());
+        const int session = desk.workspace->focused();
+        QTRY_VERIFY(desk.viewOf(session)->prompt() >= 0);
+        desk.press(KeyEnter, {}, Qt::Key_Return, QStringLiteral("\r"));
+        QTRY_VERIFY(!start->isVisible());
+        QTRY_VERIFY(desk.panel(session)->property("claude").toBool());
+        QTRY_COMPARE(desk.viewOf(session)->guide(), TerminalView::Guide::Claude);
+    }
+
+    void claudeIsInstalledByThePersonAlone()
+    {
+        const Home home;
+        with(home, "guide = true\n");
+        home.write("config/seaglass/settings.toml", "beginning = \"claude\"\nguide = true\n");
+        QFile::remove(home.path("home/bin/claude"));
+        const QByteArray programs = qgetenv("PATH");
+        qputenv("PATH", "/usr/bin:/bin");
+        {
+            const Desk desk;
+            QVERIFY(ready(desk));
+            QQuickItem *way = desk.item("guideWay");
+            QTRY_VERIFY(way->isVisible());
+            desk.click(way);
+            QTRY_VERIFY(desk.item("installClaude")->hasActiveFocus());
+            desk.click(desk.item("installClaude"));
+            // It stands at the prompt, and nothing has run.
+            QTRY_VERIFY(textRows(desk.view).last().contains(QStringLiteral("claude.ai/install.sh | bash")));
+            QCOMPARE(desk.view->prompt(), -1);
+        }
+        qputenv("PATH", programs);
+    }
+
+    void tasksAreFoundInPlainWords()
+    {
+        const Home home;
+        with(home, "guide = true\ntasks = true\n");
+        const Desk desk;
+        QVERIFY(ready(desk));
+        desk.press(25, Both);
+        QTRY_VERIFY(desk.item("palette")->isVisible());
+        write(desk, QStringLiteral("make a folder"));
+        const auto title = [&] {
+            for (QQuickItem *row : desk.all("found")) {
+                if (row->property("index").toInt() == 0 && row->isVisible())
+                    return Desk::in(row, "foundTitle")->property("text").toString();
+            }
+            return QString();
+        };
+        QTRY_VERIFY(title().contains(QStringLiteral("Make a new folder")));
+        desk.press(KeyEnter, {}, Qt::Key_Return, QStringLiteral("\r"));
+        // It asks for the name, puts the command there, and runs nothing.
+        QTRY_VERIFY(!desk.item("palette")->isVisible());
+        QTest::qWait(100);
+        write(desk, QStringLiteral("my photos"));
+        desk.press(KeyEnter, {}, Qt::Key_Return, QStringLiteral("\r"));
+        QTRY_VERIFY(textRows(desk.view).last().endsWith(QStringLiteral("mkdir -p 'my photos'")));
+        QVERIFY(!QFileInfo::exists(home.path("home/my photos")));
+        QTRY_COMPARE(parts(desk), QStringList({"mkdir", "-p"}));
+    }
+
+    void theLessonsLeadThroughThePracticeFolder()
+    {
+        const Home home;
+        with(home, "guide = true\ntasks = true\n");
+        const Desk desk;
+        QVERIFY(ready(desk));
+        const int first = desk.workspace->focused();
+        QTRY_VERIFY(desk.item("guideWay")->isVisible());
+        desk.click(desk.item("guideWay"));
+        QTRY_VERIFY(desk.workspace->focused() != first);
+        QVERIFY(ready(desk));
+        const auto lesson = [&] { return desk.viewOf(desk.workspace->focused())->guideWords(); };
+        QTRY_VERIFY(lesson().startsWith(QStringLiteral("Lesson 1 of 10")));
+        type(desk, QStringLiteral("ls"));
+        QTRY_VERIFY(lesson().startsWith(QStringLiteral("Lesson 2 of 10")));
+        QVERIFY(QFile::exists(home.path("home/seaglass-practice/story.txt")));
     }
 
     void ctrlCCopiesOrStops()

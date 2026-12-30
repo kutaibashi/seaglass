@@ -40,6 +40,7 @@ Item {
     readonly property real firstHeight: portion(height - Look.gap, down < 0 ? workspace.down : down, 110)
 
     signal closeRequested(int session)
+    signal claudeWanted
     signal everywhereRequested(string words)
     signal saveRequested(TerminalView view)
     signal helpRequested(TerminalView view, bool claude)
@@ -168,6 +169,7 @@ Item {
             onOwnChanged: if (own)
                 own.panel = panel
             onCloseRequested: stage.closeRequested(itemId)
+            onClaudeWanted: stage.claudeWanted()
             onEverywhereRequested: words => stage.everywhereRequested(words)
             onElsewhereRequested: (session, words, pattern) => {
                 stage.workspace.show(session);

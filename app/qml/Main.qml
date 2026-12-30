@@ -546,9 +546,10 @@ Window {
                     changes.close();
                     reading.showTalk(session, account, conversation, folder);
                 }
-                asked: question.visible || command.visible || helper.visible || palette.visible || settings.visible || (side.visible && !side.beside)
+                asked: question.visible || claudeStart.visible || command.visible || helper.visible || palette.visible || settings.visible || (side.visible && !side.beside)
                 onCloseRequested: session => window.closeSession(session)
                 onSaveRequested: view => saver.save(view)
+                onClaudeWanted: claudeStart.open()
                 onHelpRequested: (view, claude) => {
                     if (own[view.session])
                         window.come();
@@ -738,7 +739,25 @@ Window {
             anchors.fill: parent
             anchors.topMargin: top.height
             workspace: workspace
-            onAnswered: window.giveFocus()
+            onAnswered: answer => {
+                window.giveFocus();
+                if (answer === "claude")
+                    claudeStart.open();
+            }
+        }
+        ClaudeStart {
+            id: claudeStart
+
+            LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
+            LayoutMirroring.childrenInherit: true
+            anchors.fill: parent
+            anchors.topMargin: top.height
+            workspace: workspace
+            onFolderWanted: folders.open()
+            onClosed: {
+                keys.holdEnter();
+                window.giveFocus();
+            }
         }
     }
     FolderChooser {

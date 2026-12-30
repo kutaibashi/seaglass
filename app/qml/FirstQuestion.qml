@@ -28,11 +28,11 @@ Item {
         }
     ]
 
-    signal answered
+    signal answered(string answer)
 
     function answer(name: string) {
         workspace.begin(name);
-        answered();
+        answered(name);
     }
 
     objectName: "firstQuestion"

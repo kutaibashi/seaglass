@@ -74,6 +74,8 @@ class TerminalView : public QQuickItem
     Q_PROPERTY(TerminalView::Guide guide READ guide NOTIFY guideChanged)
     Q_PROPERTY(QString guideWords READ guideWords NOTIFY guideChanged)
     Q_PROPERTY(QVariantList guideParts READ guideParts NOTIFY guideChanged)
+    /// What a button beside it leads to.
+    Q_PROPERTY(TerminalView::Way guideWay READ guideWay NOTIFY guideChanged)
     /// Whether the text looked for was counted, how often it is there, and
     /// which of the places is the current one, from 1.
     Q_PROPERTY(bool findKnown READ findKnown NOTIFY findChanged)
@@ -127,8 +129,10 @@ public:
     enum class Answer { Yes, Safe, No };
     Q_ENUM(Answer)
     /// As in the core.
-    enum class Guide { Nothing, Idle, Typing, More, Password, Leave, Text, Running, Done, Failed, Asks, AsksGrave, Claude };
+    enum class Guide { Nothing, Idle, Typing, More, Password, Leave, Text, Running, Done, Failed, Asks, AsksGrave, Claude, Lesson };
     Q_ENUM(Guide)
+    enum class Way { Nowhere, ToClaude, ToPractice };
+    Q_ENUM(Way)
     /// The last four are what could help after a mistake.
     enum class Offer { Nothing, Conversation, Command, Meant, Upstream, Port, Package };
     Q_ENUM(Offer)
@@ -179,6 +183,7 @@ public:
     Guide guide() const { return m_guide; }
     QString guideWords() const { return m_guideWords; }
     QVariantList guideParts() const { return m_guideParts; }
+    Way guideWay() const { return m_guideWay; }
     Q_INVOKABLE void answer(TerminalView::Answer answer);
     /// Does an act of a session. Returns whether it is one.
     Q_INVOKABLE bool perform(int act);
@@ -393,6 +398,7 @@ private:
     Guide m_guide = Guide::Nothing;
     QString m_guideWords;
     QVariantList m_guideParts;
+    Way m_guideWay = Way::Nowhere;
     /// What stands at the prompt, and whether the shell asks for the rest of it.
     QString m_typed;
     bool m_typingMore = false;

@@ -6,7 +6,7 @@ use explain::Language;
 use explain::meaning::{Part, PartKind, explain, names};
 use term::Shell;
 
-use crate::ffi::{GuideData, GuideKind, GuidePart, WishData, WishKind};
+use crate::ffi::{GuideData, GuideKind, GuidePart, WayKind, WishData, WishKind};
 use crate::learned::Learned;
 
 /// A command that runs longer than this is worth a word.
@@ -38,6 +38,10 @@ pub(crate) struct Facts<'a> {
     /// The keys of the search, if it has tasks.
     pub(crate) tasks: Option<&'a str>,
     pub(crate) claude: Option<Claude<'a>>,
+    /// What to do in the practice folder.
+    pub(crate) lesson: Option<&'a str>,
+    /// They came for Claude Code, which doesn't run here yet.
+    pub(crate) wants_claude: bool,
     pub(crate) language: Language,
 }
 
@@ -239,13 +243,19 @@ fn at_the_prompt(facts: &Facts, learned: &Learned) -> Guide {
         return say(GuideKind::More, "", words);
     }
     if !facts.typed.trim().is_empty() {
-        return typing(facts, learned);
+        let mut guide = typing(facts, learned);
+        if let Some(lesson) = facts.lesson {
+            // Both stay in sight: what to do, and what the command means.
+            guide.data.kind = GuideKind::Lesson;
+            lesson.clone_into(&mut guide.data.words);
+        }
+        return guide;
     }
     let Some(outcome) = facts.outcome else {
         return idle(facts);
     };
     if outcome.code == Some(0) {
-        if outcome.silent {
+        if outcome.silent && facts.lesson.is_none() {
             let words = language.of(
                 "تم. لا تظهر أي رسالة عندما ينجح هذا الأمر.",
                 "Done. This command says nothing when all went well.",
@@ -267,6 +277,18 @@ fn at_the_prompt(facts: &Facts, learned: &Learned) -> Guide {
 
 fn idle(facts: &Facts) -> Guide {
     let language = facts.language;
+    if let Some(lesson) = facts.lesson {
+        return say(GuideKind::Lesson, "", lesson);
+    }
+    if facts.wants_claude {
+        let words = language.of(
+            "هنا تكتب الأوامر. لتبدأ مع Claude Code اضغط الزر.",
+            "Commands are typed here. Press the button to begin with Claude Code.",
+        );
+        let mut guide = say(GuideKind::Idle, "", words);
+        guide.data.way = WayKind::Claude;
+        return guide;
+    }
     let mut words = language
         .of(
             "اكتب أمرًا ثم اضغط Enter.",
@@ -280,7 +302,11 @@ fn idle(facts: &Facts) -> Guide {
         );
         words += &search.replace("{}", &format!("\u{2068}{keys}\u{2069}"));
     }
-    say(GuideKind::Idle, "@idle", words)
+    let mut guide = say(GuideKind::Idle, "@idle", words);
+    if facts.tasks.is_some() {
+        guide.data.way = WayKind::Practice;
+    }
+    guide
 }
 
 /// What the parts of the command mean that the person doesn't know yet.
@@ -386,6 +412,8 @@ mod tests {
                 outcome: self.outcome.as_ref(),
                 tasks: None,
                 claude: None,
+                wants_claude: false,
+                lesson: None,
                 language: Language::English,
             };
             change(&mut facts);
@@ -528,6 +556,8 @@ mod tests {
                     rests: true,
                     at_home: false,
                 }),
+                wants_claude: false,
+                lesson: None,
                 language: Language::English,
             };
             guide(&facts, &room.learned).data

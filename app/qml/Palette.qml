@@ -50,6 +50,8 @@ Item {
     }
     function nameOf(group: int): string {
         switch (group) {
+        case Library.Group.Tasks:
+            return qsTr("What do you want to do?");
         case Library.Group.Places:
             return qsTr("Sessions and projects");
         case Library.Group.Actions:

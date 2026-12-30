@@ -288,6 +288,46 @@ void Workspace::begin(const QString &answer)
     tick();
 }
 
+QString Workspace::beginning() const
+{
+    return toQt(m_desk->beginning());
+}
+
+bool Workspace::hasClaude() const
+{
+    return m_desk->has_claude();
+}
+
+bool Workspace::isAtHome(int session) const
+{
+    return m_desk->is_at_home(number(session));
+}
+
+QString Workspace::folderNameOf(int session) const
+{
+    return QDir(folderOf(session)).dirName();
+}
+
+void Workspace::makeFolder(const QString &name)
+{
+    if (const QString folder = toQt(m_desk->make_folder(toRust(name.toUtf8()))); !folder.isEmpty())
+        addProject(QUrl::fromLocalFile(folder));
+}
+
+void Workspace::runLine(int session, const QString &line)
+{
+    m_desk->run_line(number(session), toRust(line.toUtf8()));
+}
+
+void Workspace::practise()
+{
+    const QString folder = toQt(m_desk->begin_practice(QGuiApplication::layoutDirection() == Qt::RightToLeft));
+    if (folder.isEmpty())
+        return;
+    m_desk->open_in_folder(toRust(folder.toUtf8()));
+    look();
+}
+
 void Workspace::forgetLearned()
 {
     m_desk->forget_learned();

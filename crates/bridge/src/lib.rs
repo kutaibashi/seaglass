@@ -16,6 +16,7 @@ use term::{
 };
 
 mod amount;
+mod chores;
 mod desk;
 mod differ;
 mod errand;
@@ -656,6 +657,24 @@ mod ffi {
         AsksGrave,
         /// How to talk to Claude.
         Claude,
+        /// What to do in the practice folder.
+        Lesson,
+    }
+
+    /// What a button beside the guide leads to.
+    #[derive(Debug, Default)]
+    enum WayKind {
+        #[default]
+        Nowhere,
+        Claude,
+        Practice,
+    }
+
+    /// A task in plain words, the command for it, and how well it fits.
+    #[derive(Clone, Debug, Default, PartialEq, Eq)]
+    struct TaskData {
+        title: String,
+        line: String,
     }
 
     /// What Claude asks permission for.
@@ -690,6 +709,7 @@ mod ffi {
         kind: GuideKind,
         words: String,
         parts: Vec<GuidePart>,
+        way: WayKind,
         /// Ask again after so many milliseconds. 0 when something will tell.
         again: u32,
     }
@@ -1334,6 +1354,21 @@ mod ffi {
         /// Takes the answer: "claude", "learn" or "known". It turns on the help
         /// that goes with it.
         fn begin(self: &mut Desk, answer: &str) -> bool;
+        /// The answer, or empty.
+        fn beginning(self: &Desk) -> String;
+        /// Claude Code is on this computer.
+        fn has_claude(self: &Desk) -> bool;
+        /// Whether a session is in the home folder, which is no place to work.
+        fn is_at_home(self: &Desk, id: u32) -> bool;
+        /// Makes a folder of this name in the home folder, and says where it is.
+        /// Empty when that is not possible.
+        fn make_folder(self: &Desk, name: &str) -> String;
+        /// Puts the practice files into their folder, begins with the first
+        /// lesson, and says where that is. Empty when it isn't possible.
+        fn begin_practice(self: &mut Desk, arabic: bool) -> String;
+        /// The tasks that fit some words in any language, the best first. All
+        /// of them without words. None while the setting is off.
+        fn tasks(self: &Desk, wanted: &str, arabic: bool) -> Vec<TaskData>;
         fn accept(self: &mut Desk, id: u32);
         fn dismiss(self: &mut Desk, id: u32);
     }

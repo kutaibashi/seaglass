@@ -42,6 +42,16 @@ impl Learned {
         }
     }
 
+    /// How far somebody got, by a name that nothing else has.
+    pub(crate) fn place(&self, name: &str) -> usize {
+        self.times.get(name).map_or(0, |times| *times as usize)
+    }
+
+    pub(crate) fn put(&mut self, name: &str, place: usize) {
+        let place = u32::try_from(place).unwrap_or_default();
+        self.changed |= self.times.insert(name.to_owned(), place) != Some(place);
+    }
+
     /// Everything is explained again.
     pub(crate) fn forget(&mut self) {
         self.changed |= !self.times.is_empty();

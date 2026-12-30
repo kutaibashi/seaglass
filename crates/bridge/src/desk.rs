@@ -23,12 +23,13 @@ use term::{
 };
 
 use crate::amount::{amount, place};
+use crate::chores::chores;
 use crate::errand::line_of;
 use crate::ffi::{
     ActKind, AlertData, AlertKind, ConversationData, DeskView, Elsewhere, FoundData, GuessData,
     GuessesData, GuideData, HeldCommand, InTheBox, LimitData, MaySend, News, NoticeData,
     NoticeKind, Offer, OfferKind, ProjectData, RanData, Sending, SendingState, SessionData,
-    SettingsData, StateKind, TalkData, TextData, Tint, WaitingData, WishData, WishKind,
+    SettingsData, StateKind, TalkData, TaskData, TextData, Tint, WaitingData, WishData, WishKind,
 };
 use crate::fixes::{Fix, FixKind, fix_for};
 use crate::guide::{Outcome, guide, lessons_of};
@@ -205,6 +206,9 @@ struct Live {
     /// When a message of a program was passed on.
     message_at: Option<Instant>,
 }
+
+/// The name by which it is remembered how far somebody got with the lessons.
+const PRACTICE: &str = "@practice";
 
 fn in_words(arabic: bool) -> explain::Language {
     if arabic {
@@ -757,6 +761,18 @@ impl Desk {
                 silent: run.silent,
                 printed: None,
             });
+            let room = self.home.join(explain::lessons::FOLDER);
+            if guides && let Some(folder) = shell.folder.as_ref().filter(|at| at.starts_with(&room))
+            {
+                let last = explain::lessons::Last {
+                    line: &run.line,
+                    folder,
+                };
+                let lesson = self.learned.place(PRACTICE);
+                if explain::lessons::is_done(lesson, &last, &room) {
+                    self.learned.put(PRACTICE, lesson + 1);
+                }
+            }
             if guides && run.code == Some(0) {
                 for name in lessons_of(&run.line) {
                     self.learned.seen(&name);
@@ -1484,6 +1500,10 @@ impl Desk {
             return GuideData::default();
         };
         let shell = live.session.shell();
+        let room = self.home.join(explain::lessons::FOLDER);
+        let lesson = (shell.folder.as_ref())
+            .filter(|folder| folder.starts_with(&room))
+            .map(|_| explain::lessons::words(self.learned.place(PRACTICE), in_words(arabic)));
         let running = shell.running.is_some();
         let front = running.then(|| live.session.foreground()).flatten();
         let facts = crate::guide::Facts {
@@ -1503,6 +1523,8 @@ impl Desk {
                     at_home: shell.folder.as_ref() == Some(&self.home),
                 }
             }),
+            lesson: lesson.as_deref(),
+            wants_claude: self.settings.beginning == Beginning::Claude,
             language: in_words(arabic),
         };
         let guide = guide(&facts, &self.learned);
@@ -1588,6 +1610,47 @@ impl Desk {
 
     pub(crate) fn is_first(&self) -> bool {
         self.first && self.settings.beginning == Beginning::Unasked
+    }
+
+    pub(crate) fn beginning(&self) -> String {
+        self.settings.beginning.name().to_owned()
+    }
+
+    pub(crate) fn has_claude(&self) -> bool {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        find_program(&self.home, &path).is_some()
+    }
+
+    pub(crate) fn is_at_home(&self, id: u32) -> bool {
+        let live = self.live.get(&SessionId(id));
+        let folder = live.and_then(|live| live.session.shell().folder);
+        folder.as_ref() == Some(&self.home)
+    }
+
+    pub(crate) fn make_folder(&self, name: &str) -> String {
+        let folder = self.home.join(name);
+        let inside = folder.parent() == Some(&self.home) && !name.is_empty();
+        // One that is there already is as good.
+        let made = inside && (folder.is_dir() || std::fs::create_dir(&folder).is_ok());
+        made.then(|| folder.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    }
+
+    /// Puts the practice files into their folder, and begins with the first lesson.
+    pub(crate) fn begin_practice(&mut self, arabic: bool) -> String {
+        let room = self.home.join(explain::lessons::FOLDER);
+        if explain::lessons::prepare(&room, in_words(arabic)).is_err() {
+            return String::new();
+        }
+        self.learned.put(PRACTICE, 0);
+        room.to_string_lossy().into_owned()
+    }
+
+    pub(crate) fn tasks(&self, wanted: &str, arabic: bool) -> Vec<TaskData> {
+        if !self.settings.has(Extra::Tasks) {
+            return Vec::new();
+        }
+        chores(wanted, in_words(arabic))
     }
 
     /// Takes the answer to the first question.
@@ -2491,7 +2554,7 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
-    use crate::ffi::GuideKind;
+    use crate::ffi::{GuideKind, WayKind};
     use crate::moving::{as_before, bring};
 
     const LIMIT: Duration = Duration::from_secs(8);
@@ -4559,5 +4622,68 @@ mod tests {
         assert_eq!(extras, ["guide", "careful", "easy_copy", "tasks"]);
         let room = room.again();
         assert!(!room.desk.is_first());
+    }
+
+    #[test]
+    fn the_lessons_go_on_with_what_is_done() {
+        let (mut room, id) = beginner("guide = true\ntasks = true");
+        let folder = room.desk.begin_practice(false);
+        assert!(folder.ends_with(explain::lessons::FOLDER));
+        let asked = WishData::default();
+        let words = |room: &mut Room| room.desk.guide(id, "", false, &asked, false).words;
+        assert!(!words(&mut room).starts_with("Lesson"));
+        for (line, lesson) in [
+            (format!("cd {folder}"), "Lesson 1 "),
+            ("true".to_owned(), "Lesson 1 "),
+            ("ls".to_owned(), "Lesson 2 "),
+            ("cat story.txt".to_owned(), "Lesson 3 "),
+            ("cd letters".to_owned(), "Lesson 4 "),
+        ] {
+            let before = room.live(id).session.shell().ended;
+            room.type_in(id, &format!("{line}\n"));
+            room.until(&line, |room| {
+                let shell = room.live(id).session.shell();
+                shell.ended > before && shell.at_prompt && room.live(id).outcome.is_some()
+            });
+            room.until("it is counted", |_| true);
+            assert!(
+                words(&mut room).starts_with(lesson),
+                "{line}: {}",
+                words(&mut room)
+            );
+        }
+        // While something is typed, both stay in sight.
+        let guide = room.desk.guide(id, "cd ..", false, &asked, false);
+        assert!(guide.words.starts_with("Lesson 4 ") && guide.parts.len() == 2);
+    }
+
+    #[test]
+    fn tasks_are_only_for_those_who_want_them() {
+        let (room, _) = beginner("guide = true\ntasks = true");
+        assert_eq!(
+            room.desk.tasks("unzip", false)[0].title,
+            "Unpack a zip file"
+        );
+        let (room, _) = beginner("guide = true");
+        assert!(room.desk.tasks("unzip", false).is_empty());
+    }
+
+    #[test]
+    fn the_way_to_claude_begins_with_a_folder() {
+        let mut room = Room::new();
+        assert!(room.desk.begin("claude"));
+        assert_eq!(room.desk.beginning(), "claude");
+        assert!(room.desk.has_claude() || std::env::var_os("PATH").is_some());
+        let id = room.desk.open_in_folder(&room.home().to_string_lossy());
+        room.start(id);
+        room.until("the folder", |room| room.desk.is_at_home(id));
+        let asked = WishData::default();
+        assert!(room.desk.guide(id, "", false, &asked, false).way == WayKind::Claude);
+        let folder = room.desk.make_folder("مشروعي الأول");
+        assert!(Path::new(&folder).is_dir());
+        assert_eq!(room.desk.make_folder("مشروعي الأول"), folder);
+        for name in ["", "../x", "a/b", "/tmp/x"] {
+            assert_eq!(room.desk.make_folder(name), "", "{name}");
+        }
     }
 }

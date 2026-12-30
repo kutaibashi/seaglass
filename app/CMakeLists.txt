@@ -67,6 +67,7 @@ qt_add_qml_module(terminal
     qml/FindBar.qml
     qml/Fix.qml
     qml/Guide.qml
+    qml/ClaudeStart.qml
     qml/FirstQuestion.qml
     qml/CommandBox.qml
     qml/HelperBox.qml

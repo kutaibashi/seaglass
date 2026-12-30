@@ -41,7 +41,7 @@ class Library : public QAbstractListModel
 public:
     /// Every act that keys can do: `act`, `text` and `keys`.
     Q_INVOKABLE QVariantList shortcuts() const;
-    enum class Group { Places, Actions, Saved, Talks, Commands };
+    enum class Group { Tasks, Places, Actions, Saved, Talks, Commands };
     Q_ENUM(Group)
 
     explicit Library(QObject *parent = nullptr);
@@ -132,6 +132,9 @@ private:
     void addPlaces(std::vector<Row> &rows) const;
     void addActions(std::vector<Row> &rows) const;
     void addSaved(std::vector<Row> &rows) const;
+    /// What a beginner may want to do, in plain words.
+    void addTasks(std::vector<Row> &rows) const;
+    static QString plain(const QString &text, bool isCode = false);
     bool isOf(Group group) const;
     void choose(const Row &row, bool reads);
     /// Marked words, safe to show whatever they are.

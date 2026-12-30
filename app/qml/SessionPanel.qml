@@ -37,6 +37,8 @@ Rectangle {
     readonly property real lifted: raised + (find.visible && find.hides ? find.height + 14 : 0)
 
     signal closeRequested
+    /// Somebody new wants to begin with Claude Code.
+    signal claudeWanted
     /// The person looks for words everywhere.
     signal everywhereRequested(string words)
     /// The person goes to what was found in another session.
@@ -777,6 +779,8 @@ Rectangle {
         anchors.margins: panel.border.width
         view: view
         wanted: panel.workspace.extras.includes("guide")
+        onClaudeWanted: panel.claudeWanted()
+        onPracticeWanted: panel.workspace.practise()
     }
     CommandBox {
         id: commands

@@ -1,0 +1,232 @@
+//! Ten small lessons in a folder with made-up files.
+
+use std::path::Path;
+
+use crate::Language;
+use crate::line::read;
+
+/// The name of the folder. In letters every keyboard has at hand there.
+pub const FOLDER: &str = "seaglass-practice";
+
+struct Lesson {
+    arabic: &'static str,
+    english: &'static str,
+    /// Whether it is done, from the last command and the folder of the lessons.
+    done: fn(&Last, &Path) -> bool,
+}
+
+/// The command that ended last.
+pub struct Last<'a> {
+    /// What was typed.
+    pub line: &'a str,
+    /// The folder the shell is in now.
+    pub folder: &'a Path,
+}
+
+impl Last<'_> {
+    /// Whether one of these commands ran, with this among its words.
+    fn ran(&self, names: &[&str], with: &str) -> bool {
+        read(self.line).steps.iter().any(|step| {
+            let mut words = step
+                .words
+                .iter()
+                .map(|word| word.text.trim_end_matches('/'));
+            words.next().is_some_and(|name| names.contains(&name))
+                && (with.is_empty() || words.any(|word| word == with))
+        })
+    }
+}
+
+const LESSONS: [Lesson; 10] = [
+    Lesson {
+        arabic: "اكتب ls ثم Enter لترى ما في هذا المجلد.",
+        english: "Type ls and press Enter to see what is in this folder.",
+        done: |last, _| last.ran(&["ls"], ""),
+    },
+    Lesson {
+        arabic: "الملف story.txt فيه نص. اكتب cat story.txt لتقرأه.",
+        english: "story.txt is a file with text. Type cat story.txt to read it.",
+        done: |last, _| last.ran(&["cat", "less", "head"], "story.txt"),
+    },
+    Lesson {
+        arabic: "المجلد letters فيه رسائل. اكتب cd letters لتدخله.",
+        english: "letters is a folder. Type cd letters to go into it.",
+        done: |last, room| last.folder == room.join("letters"),
+    },
+    Lesson {
+        arabic: "أنت الآن داخل letters. اكتب cd .. لترجع إلى المجلد الذي فوقه.",
+        english: "You are inside letters now. Type cd .. to go back to the folder above.",
+        done: |last, room| last.folder == room,
+    },
+    Lesson {
+        arabic: "أنشئ مجلدًا جديدًا: mkdir trip. لن تظهر أي رسالة، وهذا يعني أنه نجح.",
+        english: "Make a new folder: mkdir trip. No message comes, and that means it worked.",
+        done: |_, room| room.join("trip").is_dir(),
+    },
+    Lesson {
+        arabic: "انسخ القصة إلى المجلد الجديد: cp story.txt trip",
+        english: "Copy the story into the new folder: cp story.txt trip",
+        done: |_, room| room.join("trip/story.txt").exists(),
+    },
+    Lesson {
+        arabic: "انقل القائمة إليه أيضًا: mv shopping.txt trip. لن تبقى هنا بعد ذلك.",
+        english: "Move the list there, too: mv shopping.txt trip. Then it isn't here any more.",
+        done: |_, room| {
+            room.join("trip/shopping.txt").exists() && !room.join("shopping.txt").exists()
+        },
+    },
+    Lesson {
+        arabic: "اضغط السهم الأعلى ليعود أمر سابق، ثم Enter لتشغيله مرة أخرى. جرّب ذلك مع ls.",
+        english: "The arrow up brings back an earlier command, and Enter runs it again. Try it with ls.",
+        done: |last, _| last.ran(&["ls"], ""),
+    },
+    Lesson {
+        arabic: "افتح القصة صفحة بعد صفحة: less story.txt. للخروج اضغط q.",
+        english: "Open the story page by page: less story.txt. Press q to leave.",
+        done: |last, _| last.ran(&["less", "more"], "story.txt"),
+    },
+    Lesson {
+        arabic: "احذف المجلد الذي أنشأته: rm -r trip. سيُطلب منك التأكيد قبل الحذف.",
+        english: "Delete the folder you made: rm -r trip. You are asked before it happens.",
+        done: |_, room| !room.join("trip").exists(),
+    },
+];
+
+/// How many there are.
+#[must_use]
+pub fn count() -> usize {
+    LESSONS.len()
+}
+
+/// What to do in a lesson, counted from 0, or the last words after all of them.
+#[must_use]
+pub fn words(lesson: usize, language: Language) -> String {
+    let Some(this) = LESSONS.get(lesson) else {
+        return language
+            .of(
+                "انتهى التدريب. بهذه الأوامر تستطيع التنقل بين مجلداتك والعمل على ملفاتك. يمكنك حذف مجلد التدريب متى شئت.",
+                "That was the last one. With these you find your way through your own folders. You can delete the practice folder whenever you like.",
+            )
+            .to_owned();
+    };
+    let count = LESSONS.len();
+    let number = lesson + 1;
+    let what = language.of(this.arabic, this.english);
+    match language {
+        Language::Arabic => format!("تدريب {number} من {count}: {what}"),
+        Language::English => format!("Lesson {number} of {count}: {what}"),
+    }
+}
+
+/// Whether a lesson is done.
+#[must_use]
+pub fn is_done(lesson: usize, last: &Last, room: &Path) -> bool {
+    LESSONS
+        .get(lesson)
+        .is_some_and(|this| (this.done)(last, room))
+}
+
+/// Puts the files for the lessons into a folder. What the person made there in
+/// the meantime stays.
+///
+/// # Errors
+///
+/// When the folder can't be written.
+pub fn prepare(room: &Path, language: Language) -> std::io::Result<()> {
+    std::fs::create_dir_all(room.join("letters"))?;
+    let story = language.of(
+        "كان في قرية صغيرة بحّار عجوز يجمع الزجاج الذي يرميه البحر.\nكان البحر يصقله سنوات حتى يصير ناعمًا، ثم يعيده إلى الشاطئ.\nوحين سأله الأطفال لماذا يجمعه، قال: كان حادًا مثلكم، ثم تعلّم.\n",
+        "In a small village lived an old sailor who collected the glass that the sea threw out.\nFor years the sea had rubbed it smooth, and then brought it back to the beach.\nWhen the children asked him why he kept it, he said: it was sharp once, and then it learned.\n",
+    );
+    let files = [
+        ("story.txt", story),
+        (
+            "shopping.txt",
+            language.of("خبز\nزيت\nليمون\n", "bread\noil\nlemons\n"),
+        ),
+        (
+            "letters/mother.txt",
+            language.of(
+                "وصلتُ بخير. الطقس جميل.\n",
+                "I arrived safely. The weather is lovely.\n",
+            ),
+        ),
+        (
+            "letters/friend.txt",
+            language.of("متى تزورنا؟\n", "When will you visit us?\n"),
+        ),
+    ];
+    for (name, text) in files {
+        std::fs::write(room.join(name), text)?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::process::Command;
+
+    use super::*;
+
+    #[test]
+    fn whoever_does_what_it_says_gets_through() {
+        for language in [Language::Arabic, Language::English] {
+            let folder = tempfile::tempdir().expect("a folder");
+            let room = folder.path().canonicalize().expect("a path").join(FOLDER);
+            prepare(&room, language).expect("written");
+            let mut here = room.clone();
+            let mut before = String::new();
+            for (lesson, line) in [
+                "ls",
+                "cat story.txt",
+                "cd letters",
+                "cd ..",
+                "mkdir trip",
+                "cp story.txt trip",
+                "mv shopping.txt trip",
+                "ls",
+                "less story.txt",
+                "rm -r trip",
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                assert!(words(lesson, language).contains(line), "{line}");
+                let last = Last {
+                    line: &before,
+                    folder: &here,
+                };
+                assert!(!is_done(lesson, &last, &room), "{line} is not done yet");
+                match line.strip_prefix("cd ") {
+                    Some("..") => here = here.parent().expect("a folder above").to_owned(),
+                    Some(name) => here = here.join(name),
+                    None => {
+                        let done = Command::new("sh")
+                            .args(["-c", line])
+                            .current_dir(&here)
+                            .output();
+                        assert!(done.expect("it runs").status.success(), "{line}");
+                    }
+                }
+                let last = Last {
+                    line,
+                    folder: &here,
+                };
+                assert!(is_done(lesson, &last, &room), "{line} is done");
+                before = line.to_owned();
+            }
+            assert!(!words(count(), language).contains("10"));
+        }
+    }
+
+    #[test]
+    fn beginning_again_brings_the_files_back() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let room = folder.path().join(FOLDER);
+        prepare(&room, Language::English).expect("written");
+        std::fs::remove_file(room.join("shopping.txt")).expect("removed");
+        std::fs::write(room.join("mine.txt"), "mine").expect("written");
+        prepare(&room, Language::English).expect("written");
+        assert!(room.join("shopping.txt").exists() && room.join("mine.txt").exists());
+    }
+}

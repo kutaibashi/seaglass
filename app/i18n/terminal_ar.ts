@@ -191,6 +191,77 @@ For programs in a session, if the settings allow it:
     </message>
 </context>
 <context>
+    <name>ClaudeStart</name>
+    <message>
+        <source>Install Claude Code</source>
+        <translation>تثبيت Claude Code</translation>
+    </message>
+    <message>
+        <source>It is on this computer.</source>
+        <translation>موجود على هذا الجهاز.</translation>
+    </message>
+    <message>
+        <source>A program by Anthropic. It needs a paid Claude plan; the free one isn&apos;t enough.</source>
+        <translation>برنامج من شركة Anthropic. يحتاج اشتراكًا مدفوعًا في Claude، ولا تكفي الخطة المجانية.</translation>
+    </message>
+    <message>
+        <source>Choose a folder for your work</source>
+        <translation>اختيار مجلد لعملك</translation>
+    </message>
+    <message>
+        <source>This session is in %1.</source>
+        <translation>هذه الجلسة في %1.</translation>
+    </message>
+    <message>
+        <source>Claude reads and changes files there, so give it a folder of its own.</source>
+        <translation>يقرأ Claude الملفات هناك ويعدّلها، فخصّص له مجلدًا.</translation>
+    </message>
+    <message>
+        <source>Start it</source>
+        <translation>تشغيله</translation>
+    </message>
+    <message>
+        <source>The first time, your browser opens and you sign in. Then say what you want in your own words.</source>
+        <translation>في المرة الأولى يُفتح المتصفح لتسجّل الدخول. بعدها اكتب ما تريده بكلامك.</translation>
+    </message>
+    <message>
+        <source>done</source>
+        <translation>تم</translation>
+    </message>
+    <message>
+        <source>Your first conversation with Claude Code</source>
+        <translation>محادثتك الأولى مع Claude Code</translation>
+    </message>
+    <message>
+        <source>Put the command at the prompt</source>
+        <translation>ضع الأمر في سطر الأوامر</translation>
+    </message>
+    <message>
+        <source>Press Enter to install Claude Code. It takes a minute or two and shows little meanwhile. Then press the button below again.</source>
+        <translation>اضغط Enter لتثبيت Claude Code. يستغرق ذلك دقيقة أو دقيقتين ولا يظهر خلالها الكثير. بعدها اضغط الزر في الأسفل مرة أخرى.</translation>
+    </message>
+    <message>
+        <source>Make one for me</source>
+        <translation>أنشئ لي مجلدًا</translation>
+    </message>
+    <message>
+        <source>My first project</source>
+        <translation>مشروعي الأول</translation>
+    </message>
+    <message>
+        <source>Choose one</source>
+        <translation>اختر مجلدًا</translation>
+    </message>
+    <message>
+        <source>Start Claude Code</source>
+        <translation>شغّل Claude Code</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>لاحقًا</translation>
+    </message>
+</context>
+<context>
     <name>CommandBox</name>
     <message>
         <source>Command for Bash. Esc goes on in Bash itself.</source>
@@ -366,6 +437,17 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Lines: %1</source>
         <translation>الأسطر: %1</translation>
+    </message>
+</context>
+<context>
+    <name>Guide</name>
+    <message>
+        <source>Start with Claude Code</source>
+        <translation>ابدأ مع Claude Code</translation>
+    </message>
+    <message>
+        <source>Practise</source>
+        <translation>تدرّب</translation>
     </message>
 </context>
 <context>
@@ -929,6 +1011,10 @@ For programs in a session, if the settings allow it:
 </context>
 <context>
     <name>Palette</name>
+    <message>
+        <source>What do you want to do?</source>
+        <translation>ماذا تريد أن تفعل؟</translation>
+    </message>
     <message>
         <source>Sessions and projects</source>
         <translation>الجلسات والمشاريع</translation>

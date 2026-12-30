@@ -6,9 +6,11 @@
 
 pub mod danger;
 pub mod errors;
+pub mod lessons;
 pub mod line;
 pub mod meaning;
 pub mod programs;
+pub mod tasks;
 
 /// The language to say it in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

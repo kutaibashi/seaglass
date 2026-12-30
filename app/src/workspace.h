@@ -93,6 +93,8 @@ class Workspace : public QObject, public QQmlParserStatus
     Q_PROPERTY(QStringList extras READ extras NOTIFY settingsChanged)
     /// Nobody has said yet how well they know terminals, on the first day.
     Q_PROPERTY(bool first READ first NOTIFY settingsChanged)
+    /// What was answered then: "claude", "learn", "known" or nothing.
+    Q_PROPERTY(QString beginning READ beginning NOTIFY settingsChanged)
     /// Where the helper asks, and which model.
     Q_PROPERTY(QString aiAddress READ aiAddress NOTIFY settingsChanged)
     Q_PROPERTY(QString aiModel READ aiModel NOTIFY settingsChanged)
@@ -211,6 +213,7 @@ public:
     int scrollback() const { return m_scrollback; }
     QStringList extras() const { return m_extras; }
     bool first() const { return m_desk->is_first(); }
+    QString beginning() const;
     QString aiAddress() const { return m_aiAddress; }
     QString aiModel() const { return m_aiModel; }
     bool has(QLatin1StringView extra) const { return m_extras.contains(extra); }
@@ -254,6 +257,18 @@ public:
     Q_INVOKABLE bool changeSetting(const QString &name, const QString &value);
     /// Takes the answer to the first question: "claude", "learn" or "known".
     Q_INVOKABLE void begin(const QString &answer);
+    /// Claude Code is on this computer.
+    Q_INVOKABLE bool hasClaude() const;
+    /// The name of the folder a session is in.
+    Q_INVOKABLE QString folderNameOf(int session) const;
+    /// Whether a session is in the home folder, which is no place to work.
+    Q_INVOKABLE bool isAtHome(int session) const;
+    /// Makes a folder in the home folder, and begins a project there.
+    Q_INVOKABLE void makeFolder(const QString &name);
+    /// Runs a line in a session that waits for one, or puts it there.
+    Q_INVOKABLE void runLine(int session, const QString &line);
+    /// Opens a session in the practice folder, with the first lesson.
+    Q_INVOKABLE void practise();
     /// Explains everything to a beginner again.
     Q_INVOKABLE void forgetLearned();
     Q_INVOKABLE void openSettingsFile() const;
