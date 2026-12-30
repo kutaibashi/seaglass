@@ -307,9 +307,28 @@ bool TerminalView::holdsBack(const core::KeyPress &press)
     const core::HeldCommand held = m_workspace->desk().hold(static_cast<quint32>(m_id), QGuiApplication::layoutDirection() == Qt::RightToLeft);
     if (!held.held)
         return false;
-    m_heldBack = {toQt(held.title), toQt(held.about), toQt(held.safer), press};
-    setAsk(Ask::CannotUndo, toQt(held.line));
+    askAgain(held);
+    m_heldBack.press = press;
     return true;
+}
+
+bool TerminalView::holdsLine(const QString &line)
+{
+    if (!has(QLatin1StringView("careful")))
+        return false;
+    const core::HeldCommand held =
+        m_workspace->desk().hold_line(static_cast<quint32>(m_id), toRust(line.toUtf8()), QGuiApplication::layoutDirection() == Qt::RightToLeft);
+    if (!held.held)
+        return false;
+    askAgain(held);
+    m_heldBack.isElsewhere = true;
+    return true;
+}
+
+void TerminalView::askAgain(const core::HeldCommand &held)
+{
+    m_heldBack = {.title = toQt(held.title), .about = toQt(held.about), .safer = toQt(held.safer)};
+    setAsk(Ask::CannotUndo, toQt(held.line));
 }
 
 void TerminalView::lookForPrompt()
@@ -1585,6 +1604,10 @@ void TerminalView::answer(Answer answer)
     const Ask ask = m_ask;
     const QString text = m_asked;
     setAsk(Ask::Nothing);
+    if (ask == Ask::CannotUndo && m_heldBack.isElsewhere) {
+        Q_EMIT lineAnswered(answer, m_heldBack.safer);
+        return;
+    }
     if (answer == Answer::No)
         return;
     const auto safe = [&] { return toQt(core::safe_copy(toRust(text.toUtf8()))); };

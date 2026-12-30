@@ -3,47 +3,44 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use explain::danger::Amount;
+use explain::danger::{Amount, Named};
 
 /// Nobody waits longer for a number.
 const LONGEST: Duration = Duration::from_millis(150);
 const MOST: usize = 20_000;
 
-/// How many files and folders these names stand for in a folder, with all that is
-/// inside. None when that can't be known.
-pub(crate) fn amount(names: &[String], folder: &Path, home: &Path) -> Option<Amount> {
+/// How many files and folders these stand for, with all that is inside. None when
+/// that can't be known.
+pub(crate) fn amount(files: &[Named]) -> Option<Amount> {
     let end = Instant::now() + LONGEST;
+    let mut found = Vec::new();
+    for file in files {
+        found.extend(paths(file.path.as_deref()?, file.pattern)?);
+    }
+    // Named twice, it is still deleted only once.
+    found.sort();
     let mut amount = Amount::default();
-    for name in names {
-        for path in paths(name, folder, home)? {
-            count(&path, end, &mut amount);
+    let mut last: Option<&Path> = None;
+    for path in &found {
+        if last.is_none_or(|last| !path.starts_with(last)) {
+            count(path, end, &mut amount);
+            last = Some(path);
         }
     }
     (amount != Amount::default()).then_some(amount)
 }
 
-/// Where a name leads.
-pub(crate) fn place(name: &str, folder: &Path, home: &Path) -> PathBuf {
-    match name.strip_prefix('~') {
-        Some("") => home.to_owned(),
-        Some(rest) if rest.starts_with('/') => home.join(rest.trim_start_matches('/')),
-        _ => folder.join(name),
+/// The files a path stands for. Patterns are only known in its last part.
+fn paths(path: &Path, pattern: bool) -> Option<Vec<PathBuf>> {
+    if !pattern {
+        // What isn't there will not be deleted.
+        let there = path.symlink_metadata().is_ok();
+        return Some(there.then(|| path.to_owned()).into_iter().collect());
     }
-}
-
-/// The files a name stands for. Patterns are only known in its last part.
-fn paths(name: &str, folder: &Path, home: &Path) -> Option<Vec<PathBuf>> {
-    let special = |text: &str| text.contains(['*', '?', '[', '$', '`', '{']);
-    if !special(name) {
-        let path = place(name, folder, home);
-        // It isn't there, so nothing will be deleted.
-        return Some(path.symlink_metadata().map(|_| path).into_iter().collect());
-    }
-    let (above, pattern) = name.rsplit_once('/').unwrap_or((".", name));
-    if special(above) || pattern.contains(['[', '$', '`', '{']) {
+    let (above, pattern) = (path.parent()?, path.file_name()?.to_str()?);
+    if above.to_str()?.contains(['*', '?', '[']) || pattern.contains('[') {
         return None;
     }
-    let above = place(above, folder, home);
     let found = std::fs::read_dir(above).ok()?.flatten().filter(|entry| {
         let name = entry.file_name();
         let name = name.to_string_lossy();
@@ -108,8 +105,14 @@ mod tests {
             std::fs::write(path.join(file), "").expect("written");
         }
         std::os::unix::fs::symlink(path.join("old"), path.join("link")).expect("made");
-        let names: Vec<_> = names.iter().map(|name| (*name).to_owned()).collect();
-        let amount = amount(&names, path, path)?;
+        let files: Vec<_> = (names.iter())
+            .map(|name| Named {
+                name: (*name).to_owned(),
+                path: (*name != "$X").then(|| path.join(name)),
+                pattern: name.contains(['*', '?', '[']),
+            })
+            .collect();
+        let amount = amount(&files)?;
         assert!(!amount.more);
         Some((amount.files, amount.folders))
     }
@@ -118,7 +121,7 @@ mod tests {
     fn everything_inside_is_counted() {
         assert_eq!(told(&["old"]), Some((2, 2)));
         assert_eq!(told(&["old/", "a.txt"]), Some((3, 2)));
-        assert_eq!(told(&["~/old"]), Some((2, 2)));
+        assert_eq!(told(&["old/c", "a.txt", "old", "a.txt"]), Some((3, 2)));
         // The link goes, and what it leads to stays.
         assert_eq!(told(&["link"]), Some((1, 0)));
         assert_eq!(told(&["missing"]), None);

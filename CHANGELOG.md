@@ -2,6 +2,21 @@
 
 What is new in each version, for people who use Seaglass.
 
+## Next
+
+The question before commands that can't be undone looks closer:
+
+- Every danger in a line is named, the gravest first, and the files of all its deletions are counted together. Moving to the
+  bin is offered only when nothing else in the line can be lost.
+- It follows `cd`, so the number is that of the folder in which the command will run. Where the folder can't be known, it gives
+  no number.
+- The home folder is recognised however it is written, such as `${HOME}`, `~/.*` or `/home/name`, and so are more folders of
+  the system.
+- `truncate` is stopped only when it makes a file shorter, and the question names the file.
+- The command box asks, too. After "Go back", your words are still in it.
+- In a narrow window, the buttons stand one above the other.
+- The last lesson promises a question only when that setting is on.
+
 ## 0.2.1, 30 December 2026
 
 - Packages for Fedora 44 and 45.

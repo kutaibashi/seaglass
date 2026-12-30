@@ -1,5 +1,6 @@
 #include <QClipboard>
 #include <QGuiApplication>
+#include <QStandardPaths>
 #include <QTest>
 
 #include "bash.h"
@@ -74,6 +75,57 @@ private Q_SLOTS:
         // What was written last ends above it.
         const auto *box = desk.item("commandBox");
         QVERIFY(desk.view->mapToScene({0, desk.view->property("filled").toReal()}).y() <= box->mapToScene({}).y());
+    }
+
+    void whatCannotBeUndoneWaitsHereToo()
+    {
+        const Home home;
+        prepare(home);
+        home.write("config/seaglass/settings.toml", "command_box = true\ncareful = true\n");
+        home.write("home/notes.txt", "words");
+        const Desk desk;
+        QVERIFY(waits(desk));
+        const QQuickItem *notice = desk.item("notice");
+        write(desk, QStringLiteral("rm notes.txt"));
+        key(desk, Qt::Key_Return);
+        QTRY_VERIFY(notice->isVisible());
+        QVERIFY(desk.view->askTitle().contains(QStringLiteral("notes.txt")));
+        // Enter pressed twice loses nothing, and the words are still there.
+        key(desk, Qt::Key_Return);
+        QTRY_VERIFY(!notice->isVisible());
+        QVERIFY(waits(desk));
+        QCOMPARE(written(desk), QStringLiteral("rm notes.txt"));
+        QVERIFY(QFile::exists(home.path("home/notes.txt")));
+        if (!QStandardPaths::findExecutable(QStringLiteral("gio")).isEmpty()) {
+            key(desk, Qt::Key_Return);
+            QTRY_VERIFY(notice->isVisible());
+            desk.click(desk.item("safe"));
+            QVERIFY(waits(desk));
+            // It stands there, and nothing has run.
+            QCOMPARE(written(desk), QStringLiteral("gio trash -- notes.txt"));
+            QVERIFY(QFile::exists(home.path("home/notes.txt")));
+            desk.press(KeyC, Ctrl, Qt::Key_C, QStringLiteral("\x03"));
+            write(desk, QStringLiteral("rm notes.txt"));
+        }
+        key(desk, Qt::Key_Return);
+        QTRY_VERIFY(notice->isVisible());
+        // A question about other words than those that stand there now is gone.
+        desk.click(desk.item("commandText"));
+        key(desk, Qt::Key_End);
+        write(desk, QStringLiteral(" other.txt"));
+        QTRY_VERIFY(!notice->isVisible());
+        QCOMPARE(written(desk), QStringLiteral("rm notes.txt other.txt"));
+        QVERIFY(QFile::exists(home.path("home/notes.txt")));
+        key(desk, Qt::Key_Return);
+        QTRY_VERIFY(notice->isVisible());
+        desk.click(desk.item("yes"));
+        QTRY_VERIFY(!QFile::exists(home.path("home/notes.txt")));
+        QVERIFY(waits(desk));
+        QCOMPARE(written(desk), QString());
+        // What is harmless runs at once.
+        write(desk, QStringLiteral("echo fine"));
+        key(desk, Qt::Key_Return);
+        QVERIFY(Desk::shows(desk.view, QStringLiteral("\nfine")));
     }
 
     void aProgramHasTheSessionForItself()

@@ -171,7 +171,7 @@ All of it is optional. The first start asks what you came for and turns on what 
 - Three steps to the first conversation with Claude Code: install, choose a folder, start
 - Tasks in your own words, such as "unpack a zip file", in the search; the command goes to the prompt and never runs by itself
 - Ten small lessons in a folder with made-up files
-- Everything in Arabic and English, and whatever you know already is no longer explained
+- The common commands in Arabic and English, the rare ones in English; whatever you know already is no longer explained
 
 </details>
 

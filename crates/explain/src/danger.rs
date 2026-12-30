@@ -3,7 +3,11 @@
 //! Only what is known is stopped. That a command isn't named here says nothing
 //! about it.
 
+use std::ops::Range;
+use std::path::{Path, PathBuf};
+
 use crate::Language;
+use crate::around::{Around, Way, path_of, straight};
 use crate::line::{Join, Step, Word, read};
 
 /// What would be lost.
@@ -17,6 +21,8 @@ pub enum DangerKind {
     DeletesFound,
     /// A file that is there is written over.
     Overwrites,
+    /// A file that is there loses its end, or all that is in it.
+    Cuts,
     /// A disk is written over.
     Disk,
     /// Git throws away what was changed and not kept.
@@ -33,56 +39,122 @@ pub enum DangerKind {
     DropsTasks,
 }
 
-/// A command that can't be undone.
+/// A file or folder that a command names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Named {
+    /// As written, without quotes.
+    pub name: String,
+    /// Where it is, with its patterns still in it. None if that can't be known.
+    pub path: Option<PathBuf>,
+    /// It stands for several, such as `*.txt`.
+    pub pattern: bool,
+}
+
+/// One thing that can't be undone.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Danger {
     /// What would be lost.
     pub kind: DangerKind,
-    /// The files it is about, as written, without quotes.
-    pub files: Vec<String>,
+    /// What it is about.
+    pub files: Vec<Named>,
     /// What the files are can't be known before the shell runs it.
     pub unsure: bool,
-    /// The same line, but the files go into the bin.
+}
+
+/// All that can't be undone in a line, the gravest first. There is at least one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Warning {
+    /// Each kind once.
+    pub dangers: Vec<Danger>,
+    /// The same line, but the files go into the bin. Only when nothing dangerous
+    /// is left in it then.
     pub safer: Option<String>,
 }
 
-impl Danger {
-    fn of(kind: DangerKind) -> Self {
-        Self {
-            kind,
-            files: Vec::new(),
-            unsure: false,
-            safer: None,
-        }
+impl Warning {
+    /// Whether it could break the computer, or takes all that a person has.
+    #[must_use]
+    pub fn is_grave(&self) -> bool {
+        self.dangers.iter().any(|danger| danger.kind.is_grave())
     }
 }
 
-/// The first thing in a line that can't be undone. `is_there` says whether a
-/// file is there and has something in it, by its name as written.
+impl DangerKind {
+    fn is_grave(self) -> bool {
+        matches!(self, Self::DeletesAll | Self::Disk)
+    }
+}
+
+/// What was found in a line so far.
+#[derive(Default)]
+struct Found {
+    dangers: Vec<Danger>,
+    /// What to write in place of what, for the bin.
+    bin: Vec<(Range<usize>, String)>,
+    /// Something is deleted that the bin can't take.
+    no_bin: bool,
+    /// What earlier commands of the line have deleted already.
+    gone: Vec<PathBuf>,
+}
+
+impl Found {
+    fn add(&mut self, kind: DangerKind, files: Vec<Named>, unsure: bool) {
+        if let Some(same) = self.dangers.iter_mut().find(|danger| danger.kind == kind) {
+            same.files.extend(files);
+            same.unsure |= unsure;
+        } else {
+            self.dangers.push(Danger {
+                kind,
+                files,
+                unsure,
+            });
+        }
+    }
+
+    fn warning(mut self, line: &str) -> Option<Warning> {
+        self.dangers.sort_by_key(|danger| !danger.kind.is_grave());
+        let only = (self.dangers.iter()).all(|danger| danger.kind == DangerKind::Deletes);
+        let safer = (only && !self.no_bin).then(|| {
+            let mut safer = line.to_owned();
+            for (range, instead) in self.bin.into_iter().rev() {
+                safer.replace_range(range, &instead);
+            }
+            safer
+        });
+        (!self.dangers.is_empty()).then_some(Warning {
+            dangers: self.dangers,
+            safer,
+        })
+    }
+}
+
+/// Everything in a line that can't be undone.
 #[must_use]
-pub fn danger(line: &str, is_there: &dyn Fn(&str) -> bool) -> Option<Danger> {
+pub fn danger(line: &str, around: &Around) -> Option<Warning> {
     let read = read(line);
     // The shell waits for the rest first.
     if read.open.is_some() {
         return None;
     }
+    let mut found = Found::default();
+    let mut way = Way::new(around);
     let mut gets = false;
     for step in &read.steps {
+        let here = way.enter(step);
+        let here = here.as_deref();
         let (words, helped) = without_leaders(&step.words);
-        if let Some(danger) = of_step(line, words, helped) {
-            return Some(danger);
-        }
+        of_step(line, words, helped, here, around, &mut found);
         let name = name(words);
         if gets && matches!(name, "sh" | "bash" | "zsh" | "python3" | "python") {
-            return Some(Danger::of(DangerKind::RunsUnseen));
+            found.add(DangerKind::RunsUnseen, Vec::new(), false);
         }
         let passes = (step.joined.as_ref()).is_some_and(|(join, _)| *join == Join::Pipe);
         gets = passes && (gets || matches!(name, "curl" | "wget"));
-        if let Some(danger) = writes_over(step, is_there) {
-            return Some(danger);
-        }
+        writes_over(step, here, around, &mut found);
+        // With `sudo`, only that command goes there.
+        way.leave(step, if helped { &[] } else { words });
     }
-    None
+    found.warning(line)
 }
 
 /// The words without `sudo` and the like, and whether there was one.
@@ -125,15 +197,26 @@ fn has(words: &[Word], letters: &str, long: &[&str]) -> bool {
     })
 }
 
-fn of_step(line: &str, words: &[Word], helped: bool) -> Option<Danger> {
-    let (first, rest) = words.split_first()?;
+fn of_step(
+    line: &str,
+    words: &[Word],
+    helped: bool,
+    here: Option<&Path>,
+    around: &Around,
+    found: &mut Found,
+) {
+    let Some((first, rest)) = words.split_first() else {
+        return;
+    };
     let name = name(words);
     let sub = rest.iter().find(|word| !word.text.starts_with('-'));
     let sub = sub.map_or("", |word| word.text.as_str());
     let kind = match name {
         "rm" | "shred" => {
-            return deletes(line, first, rest, helped || name == "shred");
+            let no_bin = helped || name == "shred";
+            return deletes(line, first, rest, no_bin, here, around, found);
         }
+        "truncate" => return cuts(rest, here, around, found),
         "find" if rest.iter().any(|word| word.text == "-delete") => DangerKind::DeletesFound,
         "find"
             if rest
@@ -172,7 +255,7 @@ fn of_step(line: &str, words: &[Word], helped: bool) -> Option<Danger> {
             }
             "branch" if has(rest, "D", &[]) => DangerKind::DropsChanges,
             "push" if has(rest, "f", &["--force"]) => DangerKind::ReplacesOthers,
-            _ => return None,
+            _ => return,
         },
         "chmod"
             if rest
@@ -182,14 +265,9 @@ fn of_step(line: &str, words: &[Word], helped: bool) -> Option<Danger> {
             DangerKind::OpensToAll
         }
         "crontab" if has(rest, "r", &[]) => DangerKind::DropsTasks,
-        "truncate" => DangerKind::Overwrites,
-        _ => return None,
+        _ => return,
     };
-    let mut danger = Danger::of(kind);
-    if kind == DangerKind::Overwrites {
-        danger.files = files(rest).map(|word| word.text.clone()).collect();
-    }
-    Some(danger)
+    found.add(kind, Vec::new(), false);
 }
 
 /// The words that are no options.
@@ -202,57 +280,180 @@ fn files(words: &[Word]) -> impl Iterator<Item = &Word> {
     })
 }
 
-fn deletes(line: &str, first: &Word, rest: &[Word], no_bin: bool) -> Option<Danger> {
+fn named(word: &Word, here: Option<&Path>, around: &Around) -> Named {
+    Named {
+        name: word.text.clone(),
+        path: path_of(word, here, around.home),
+        pattern: word.pattern,
+    }
+}
+
+fn deletes(
+    line: &str,
+    first: &Word,
+    rest: &[Word],
+    no_bin: bool,
+    here: Option<&Path>,
+    around: &Around,
+    found: &mut Found,
+) {
     // It asks before each one itself.
     if has(rest, "iI", &["--interactive"]) && !has(rest, "f", &["--force"]) {
+        return;
+    }
+    let words: Vec<_> = files(rest).collect();
+    let Some(end) = (rest.iter().map(|word| word.range.end).max()).filter(|_| !words.is_empty())
+    else {
+        return;
+    };
+    let deep = has(rest, "rR", &["--recursive"]);
+    let (mut all, mut some) = (Vec::new(), Vec::new());
+    let mut unsure = false;
+    for word in &words {
+        if let Some(name) = everything(word, deep, here, around) {
+            all.push(Named {
+                name,
+                ..named(word, here, around)
+            });
+            continue;
+        }
+        let file = named(word, here, around);
+        // What stands in these brackets is known, only not to us.
+        unsure |= file.path.is_none() && !(file.name.contains('{') && !word.computed);
+        if !file.pattern {
+            found.gone.extend(file.path.clone());
+        }
+        some.push(file);
+    }
+    if !all.is_empty() {
+        found.add(DangerKind::DeletesAll, all, false);
+    }
+    if !some.is_empty() {
+        found.add(DangerKind::Deletes, some, unsure);
+    }
+    found.no_bin |= no_bin;
+    // The names stay as they are written, for the shell to read.
+    let words: Vec<_> = (words.iter())
+        .map(|word| &line[word.range.clone()])
+        .collect();
+    let instead = format!("gio trash -- {}", words.join(" "));
+    found.bin.push((first.range.start..end, instead));
+}
+
+/// What to call it when a word stands for the computer, or all that a person has.
+fn everything(word: &Word, deep: bool, here: Option<&Path>, around: &Around) -> Option<String> {
+    let mut path = path_of(word, here, around.home)?;
+    let mut name = word.text.as_str();
+    if word.pattern {
+        // All that is in a folder is as much as the folder.
+        while path
+            .file_name()
+            .is_some_and(|last| last == "*" || last == ".*")
+        {
+            path.pop();
+            name = name.trim_end_matches('/');
+            name = name.rsplit_once('/').map_or("", |(above, _)| above);
+            if name.is_empty() && word.text.starts_with('/') {
+                name = "/";
+            } else if name == "." {
+                name = "";
+            }
+        }
+    }
+    // Without the option for folders, only the files in it go.
+    if name.is_empty() && !deep {
         return None;
     }
-    let files: Vec<_> = files(rest).collect();
-    let last = files.last()?;
-    let all = files.iter().any(|word| is_everything(&word.text));
-    let kind = if all {
-        DangerKind::DeletesAll
-    } else {
-        DangerKind::Deletes
-    };
-    let mut danger = Danger::of(kind);
-    danger.unsure = files.iter().any(|word| word.computed);
-    if !no_bin && !all {
-        // The names stay as they are written, for the shell to read.
-        let named: Vec<_> = files.iter().map(|word| &line[word.range.clone()]).collect();
-        let (before, after) = (&line[..first.range.start], &line[last.range.end..]);
-        let end = rest.iter().map(|word| word.range.end).max()?;
-        let after = if end > last.range.end {
-            &line[end..]
-        } else {
-            after
-        };
-        danger.safer = Some(format!("{before}gio trash -- {}{after}", named.join(" ")));
+    let path = straight(&path);
+    let system = [
+        "/", "/home", "/root", "/etc", "/usr", "/var", "/boot", "/bin", "/sbin", "/lib", "/lib64",
+        "/opt",
+    ];
+    let is_everything = system.iter().any(|place| path == Path::new(place))
+        || path.parent() == Some(Path::new("/home"))
+        // Home itself, and whatever it lies in.
+        || straight(around.home).starts_with(&path);
+    is_everything.then(|| match name.trim_end_matches('/') {
+        "" if name.is_empty() && path == straight(around.home) => "~".to_owned(),
+        "" => path.to_string_lossy().into_owned(),
+        name => name.to_owned(),
+    })
+}
+
+fn writes_over(step: &Step, here: Option<&Path>, around: &Around, found: &mut Found) {
+    let files: Vec<_> = (step.files.iter())
+        .filter(|(join, _, _)| *join == Join::Into)
+        .filter_map(|(_, _, file)| file.as_ref())
+        .map(|word| named(word, here, around))
+        .filter(|file| {
+            let there = |path: &PathBuf| {
+                (around.length)(path).is_some_and(|length| length > 0)
+                    && !found.gone.iter().any(|gone| path.starts_with(gone))
+            };
+            file.path.as_ref().is_some_and(there)
+        })
+        .collect();
+    if !files.is_empty() {
+        found.add(DangerKind::Overwrites, files, false);
     }
-    danger.files = files.into_iter().map(|word| word.text.clone()).collect();
-    Some(danger)
 }
 
-/// The computer, or all that a person has.
-fn is_everything(path: &str) -> bool {
-    let bare = path.trim_end_matches(['/', '*']);
-    matches!(
-        bare,
-        "" | "~" | "$HOME" | "/home" | "/etc" | "/usr" | "/var" | "/boot" | "/bin" | "/lib"
-    ) && !matches!(path, "" | "*")
-        && !path.starts_with('*')
+/// `truncate`, which can make a file shorter or longer.
+fn cuts(rest: &[Word], here: Option<&Path>, around: &Around, found: &mut Found) {
+    let mut size = None;
+    let mut others = Vec::new();
+    let mut words = rest.iter();
+    while let Some(word) = words.next() {
+        let text = word.text.as_str();
+        match text {
+            "-s" | "--size" => size = words.next().map(|word| word.text.as_str()),
+            // As long as another file.
+            "-r" | "--reference" => {
+                words.next();
+            }
+            "--" => {
+                others.extend(words.by_ref());
+            }
+            _ if text.starts_with("--size=") => size = text.strip_prefix("--size="),
+            _ if text.starts_with("-s") => size = text.strip_prefix("-s"),
+            _ if text.starts_with('-') => {}
+            _ => others.push(word),
+        }
+    }
+    // Up to a length, or by one.
+    if size.is_some_and(|size| size.starts_with(['+', '>', '%'])) {
+        return;
+    }
+    let size = size.and_then(bytes);
+    let files: Vec<_> = (others.into_iter())
+        .map(|word| named(word, here, around))
+        .filter(|file| match &file.path {
+            Some(path) if !file.pattern => {
+                (around.length)(path).is_some_and(|length| length > size.unwrap_or(0))
+            }
+            _ => true,
+        })
+        .collect();
+    if !files.is_empty() {
+        found.add(DangerKind::Cuts, files, false);
+    }
 }
 
-fn writes_over(step: &Step, is_there: &dyn Fn(&str) -> bool) -> Option<Danger> {
-    let (_, _, file) = (step.files.iter()).find(|(join, _, file)| {
-        *join == Join::Into
-            && file
-                .as_ref()
-                .is_some_and(|word| !word.computed && is_there(&word.text))
-    })?;
-    let mut danger = Danger::of(DangerKind::Overwrites);
-    danger.files = file.iter().map(|word| word.text.clone()).collect();
-    Some(danger)
+/// A size such as `10`, `4K` or `2MB`. None if it isn't a plain one.
+fn bytes(size: &str) -> Option<u64> {
+    let digits = size.find(|letter: char| !letter.is_ascii_digit());
+    let (number, unit) = size.split_at(digits.unwrap_or(size.len()));
+    let number: u64 = number.parse().ok()?;
+    let Some(letter) = unit.chars().next() else {
+        return Some(number);
+    };
+    let base: u64 = match &unit[letter.len_utf8()..] {
+        "" | "iB" => 1024,
+        "B" => 1000,
+        _ => return None,
+    };
+    let power = "KMGTPE".find(letter.to_ascii_uppercase())?;
+    number.checked_mul(base.checked_pow(u32::try_from(power).ok()? + 1)?)
 }
 
 /// How much would be deleted.
@@ -266,19 +467,46 @@ pub struct Amount {
     pub more: bool,
 }
 
-/// What would happen, and what is worth knowing about it.
+/// What would happen, and what is worth knowing about it. The amount is that of all
+/// that is deleted.
 #[must_use]
-pub fn say(danger: &Danger, amount: Option<Amount>, language: Language) -> (String, String) {
-    let one = (danger.files.first()).filter(|_| danger.files.len() == 1);
-    let named = one.map_or_else(String::new, |file| format!("\u{2068}{file}\u{2069}"));
-    let title = match danger.kind {
-        DangerKind::Deletes => match amount {
-            Some(amount) if amount.files + amount.folders > 1 || amount.more => {
+pub fn say(warning: &Warning, amount: Option<Amount>, language: Language) -> (String, String) {
+    let sentences: Vec<_> = (warning.dangers.iter().enumerate())
+        .map(|(at, danger)| {
+            let sentence = sentence(danger, amount, language);
+            if at == 0 {
+                return sentence;
+            }
+            match language {
+                Language::Arabic => format!("و{}", sentence.replacen(" هذا الأمر ", " أيضًا ", 1)),
+                Language::English => sentence.replacen("This ", "It also ", 1),
+            }
+        })
+        .collect();
+    let about = match warning.dangers.as_slice() {
+        [first] => about(first, language),
+        [first, ..] if first.kind.is_grave() => about(first, language),
+        _ => language.of(
+            "راجع كل جزء قبل أن تتابع، فقد لا يمكن الرجوع عنه.",
+            "Look at each part before you go on. It may not be possible to undo it.",
+        ),
+    };
+    (sentences.join(" "), about.to_owned())
+}
+
+/// One sentence about one danger. In English it begins with "This", and in Arabic
+/// the second and third word are "هذا الأمر".
+fn sentence(danger: &Danger, amount: Option<Amount>, language: Language) -> String {
+    let files = danger.files.as_slice();
+    let named = names(files, language);
+    match danger.kind {
+        DangerKind::Deletes => match (files, amount) {
+            (_, Some(amount)) if amount.files + amount.folders > 1 || amount.more => {
                 deletes_so_many(amount, language)
             }
-            _ if one.is_some() => language
-                .of("يحذف هذا الأمر {} نهائيًا.", "This deletes {} for good.")
-                .replace("{}", &named),
+            ([one], None) => deletes_named(one, language),
+            ([one], _) if !one.pattern => deletes_named(one, language),
+            (_, Some(amount)) => deletes_so_many(amount, language),
             _ => language
                 .of(
                     "يحذف هذا الأمر ملفات نهائيًا.",
@@ -291,19 +519,43 @@ pub fn say(danger: &Danger, amount: Option<Amount>, language: Language) -> (Stri
                 "يحذف هذا الأمر كل ما في {}، وقد يتوقف الجهاز عن العمل.",
                 "This deletes everything in {}, and the computer may stop working.",
             )
-            .replace("{}", &named_or(&named, language)),
+            .replace("{}", &named),
         DangerKind::DeletesFound => language
             .of(
                 "يحذف هذا الأمر كل ما يجده، نهائيًا.",
                 "This deletes everything it finds, for good.",
             )
             .to_owned(),
-        DangerKind::Overwrites => language
-            .of(
+        DangerKind::Overwrites => match files.len() {
+            1 => language.of(
                 "يكتب هذا الأمر فوق الملف {}.",
                 "This writes over the file {}.",
-            )
-            .replace("{}", &named),
+            ),
+            2 => language.of(
+                "يكتب هذا الأمر فوق الملفين {}.",
+                "This writes over the files {}.",
+            ),
+            _ => language.of(
+                "يكتب هذا الأمر فوق الملفات {}.",
+                "This writes over the files {}.",
+            ),
+        }
+        .replace("{}", &named),
+        DangerKind::Cuts => match files.len() {
+            1 => language.of(
+                "يفرّغ هذا الأمر الملف {} أو يقصّره.",
+                "This empties or shortens the file {}.",
+            ),
+            2 => language.of(
+                "يفرّغ هذا الأمر الملفين {} أو يقصّرهما.",
+                "This empties or shortens the files {}.",
+            ),
+            _ => language.of(
+                "يفرّغ هذا الأمر الملفات {} أو يقصّرها.",
+                "This empties or shortens the files {}.",
+            ),
+        }
+        .replace("{}", &named),
         DangerKind::Disk => language
             .of(
                 "يكتب هذا الأمر فوق قرص كامل.",
@@ -346,16 +598,40 @@ pub fn say(danger: &Danger, amount: Option<Amount>, language: Language) -> (Stri
                 "This deletes all tasks that run at set times.",
             )
             .to_owned(),
-    };
-    (title, about(danger, language).to_owned())
+    }
 }
 
-fn named_or(named: &str, language: Language) -> String {
-    if named.is_empty() {
-        language.of("هذا المكان", "this place").to_owned()
-    } else {
-        named.to_owned()
+/// The names in a row, each apart from the words around it.
+fn names(files: &[Named], language: Language) -> String {
+    /// Nobody reads more.
+    const MOST: usize = 3;
+    let mut names: Vec<_> = (files.iter().take(MOST))
+        .map(|file| format!("\u{2068}{}\u{2069}", file.name))
+        .collect();
+    if files.len() > MOST {
+        let more = files.len() - MOST;
+        names.push(
+            language
+                .of("{} غيرها", "{} more")
+                .replace("{}", &more.to_string()),
+        );
     }
+    let Some(last) = names.pop() else {
+        return String::new();
+    };
+    if names.is_empty() {
+        return last;
+    }
+    match language {
+        Language::Arabic => format!("{} و{last}", names.join(" و")),
+        Language::English => format!("{} and {last}", names.join(", ")),
+    }
+}
+
+fn deletes_named(file: &Named, language: Language) -> String {
+    language
+        .of("يحذف هذا الأمر {} نهائيًا.", "This deletes {} for good.")
+        .replace("{}", &names(std::slice::from_ref(file), language))
 }
 
 fn about(danger: &Danger, language: Language) -> &'static str {
@@ -376,7 +652,13 @@ fn about(danger: &Danger, language: Language) -> &'static str {
             "يضيع ما فيه الآن. إن أردت الإضافة إلى آخره فاكتب >> بدل >.",
             "What is in it now is lost. To add to its end, write >> in place of >.",
         ),
-        DangerKind::DropsChanges => language.of("لا يمكن استرجاعها.", "They can't be brought back."),
+        DangerKind::Cuts => language.of(
+            "ما يُحذف منه لا يمكن استرجاعه.",
+            "What is cut off can't be brought back.",
+        ),
+        DangerKind::DropsChanges | DangerKind::DropsTasks => {
+            language.of("لا يمكن استرجاعها.", "They can't be brought back.")
+        }
         DangerKind::ReplacesOthers => language.of(
             "قد يضيع عمل أشخاص آخرين.",
             "The work of other people may be lost.",
@@ -389,7 +671,6 @@ fn about(danger: &Danger, language: Language) -> &'static str {
             "تابع فقط إذا كنت تثق بالموقع الذي أخذته منه.",
             "Go on only if you trust the site you have it from.",
         ),
-        DangerKind::DropsTasks => language.of("لا يمكن استرجاعها.", "They can't be brought back."),
     }
 }
 
@@ -443,49 +724,229 @@ fn arabic_count(number: usize, one: &str, two: &str, few: &str, many: &str, full
 mod tests {
     use super::*;
 
-    fn kind(line: &str) -> Option<DangerKind> {
-        danger(line, &|name| name == "notes.txt").map(|danger| danger.kind)
+    /// In `/w`, with `notes.txt` of ten bytes in it and in the folder `old`.
+    fn told(line: &str) -> Option<Warning> {
+        let around = Around {
+            folder: Path::new("/w"),
+            home: Path::new("/data/me"),
+            is_folder: &|path| !path.ends_with("missing"),
+            length: &|path| {
+                let path = straight(path);
+                let there = ["/w/notes.txt", "/w/old/notes.txt"].map(PathBuf::from);
+                there.contains(&path).then_some(10)
+            },
+        };
+        danger(line, &around)
+    }
+
+    fn kinds(line: &str) -> Vec<DangerKind> {
+        let dangers = told(line).map(|warning| warning.dangers);
+        (dangers.into_iter().flatten())
+            .map(|danger| danger.kind)
+            .collect()
+    }
+
+    fn safer(line: &str) -> Option<String> {
+        told(line).and_then(|warning| warning.safer)
+    }
+
+    fn title(line: &str, language: Language) -> String {
+        let warning = told(line).expect(line);
+        let title = say(&warning, None, language).0;
+        title.replace(['\u{2068}', '\u{2069}'], "")
     }
 
     #[test]
     fn deleting_is_stopped_and_the_bin_offered() {
-        let found = danger("rm -rf 'my files' *.log", &|_| false).expect("a danger");
-        assert_eq!(found.kind, DangerKind::Deletes);
-        assert_eq!(found.files, ["my files", "*.log"]);
+        let found = told("rm -rf 'my files' *.log").expect("a danger");
+        let files: Vec<_> = (found.dangers[0].files.iter())
+            .map(|file| (file.name.as_str(), file.path.as_deref(), file.pattern))
+            .collect();
         assert_eq!(
-            found.safer.as_deref(),
-            Some("gio trash -- 'my files' *.log")
+            files,
+            [
+                ("my files", Some(Path::new("/w/my files")), false),
+                ("*.log", Some(Path::new("/w/*.log")), true)
+            ]
         );
-        let safer = |line: &str| danger(line, &|_| false).and_then(|danger| danger.safer);
-        assert_eq!(
-            safer("cd a && rm b -r && ls").as_deref(),
-            Some("cd a && gio trash -- b && ls")
-        );
-        assert_eq!(safer("rm -- -odd").as_deref(), Some("gio trash -- -odd"));
-        // The bin of the person can't take what belongs to the system.
-        assert_eq!(safer("sudo rm /opt/x"), None);
-        assert!(danger("rm $X", &|_| false).is_some_and(|danger| danger.unsure));
+        for (line, expected) in [
+            (
+                "rm -rf 'my files' *.log",
+                Some("gio trash -- 'my files' *.log"),
+            ),
+            (
+                "cd a && rm b -r && ls",
+                Some("cd a && gio trash -- b && ls"),
+            ),
+            ("rm -- -odd", Some("gio trash -- -odd")),
+            ("rm a; rm -r b", Some("gio trash -- a; gio trash -- b")),
+            // The bin of the person can't take what belongs to the system.
+            ("sudo rm /opt/x", None),
+            ("rm a; sudo rm b", None),
+            // Something else would still be lost.
+            ("rm a; rm -rf ~", None),
+            ("rm a && git push --force", None),
+        ] {
+            let safer = safer(line);
+            assert_eq!(safer.as_deref(), expected, "{line}");
+            if let Some(safer) = safer {
+                assert_eq!(told(&safer), None, "{safer}");
+            }
+        }
+        let unsure = |line: &str| told(line).is_some_and(|warning| warning.dangers[0].unsure);
+        assert!(unsure("rm $X") && unsure("cd - && rm a"));
+        assert!(!unsure("rm $HOME/a") && !unsure("cd - && rm /tmp/a"));
     }
 
     #[test]
     fn deleting_everything_is_worse() {
-        for line in [
-            "rm -rf /",
-            "sudo rm -rf /*",
-            "rm -r ~",
-            "rm -rf ~/",
-            "rm -rf $HOME",
-            "rm -rf /etc",
+        for (line, name) in [
+            ("rm -rf /", "/"),
+            ("sudo rm -rf /*", "/"),
+            ("rm -r ~", "~"),
+            ("rm -rf ~/", "~"),
+            ("rm -rf ~/*", "~"),
+            ("rm -rf ~/.*", "~"),
+            ("rm -rf $HOME", "$HOME"),
+            ("rm -rf ${HOME}", "${HOME}"),
+            ("rm -rf \"${HOME}\"/*", "${HOME}"),
+            ("rm -rf /etc", "/etc"),
+            ("rm -rf /root", "/root"),
+            ("rm -rf /home/someone/", "/home/someone"),
+            ("rm -rf /data/me", "/data/me"),
+            ("rm -rf /data", "/data"),
+            ("rm -rf ../etc", "../etc"),
+            ("rm -rf keep ~", "~"),
+            ("cd ~ && rm -rf *", "~"),
+            ("cd /; rm -rf *", "/"),
+            ("cd /etc && rm -r ./*", "/etc"),
         ] {
-            let found = danger(line, &|_| false).expect(line);
+            let found = told(line).expect(line);
+            let first = &found.dangers[0];
             assert_eq!(
-                (found.kind, found.safer),
-                (DangerKind::DeletesAll, None),
+                (first.kind, first.files[0].name.as_str(), &found.safer),
+                (DangerKind::DeletesAll, name, &None),
+                "{line}"
+            );
+            assert!(found.is_grave());
+        }
+        for line in [
+            "rm -rf *",
+            "rm -rf ./build/",
+            "rm -rf ~/old",
+            "rm -rf $HOMES",
+            "rm -rf /home/me/old",
+            "cd ~ && rm *",
+            "rm '*'",
+        ] {
+            assert_eq!(kinds(line), [DangerKind::Deletes], "{line}");
+        }
+    }
+
+    #[test]
+    fn every_danger_is_said_the_gravest_first() {
+        use DangerKind::{Deletes, DeletesAll, Disk, DropsChanges, Overwrites, ReplacesOthers};
+        for (line, expected) in [
+            ("rm a; rm -rf ~", vec![DeletesAll, Deletes]),
+            ("rm -rf a ~ b", vec![DeletesAll, Deletes]),
+            (
+                "git reset --hard && rm a && sudo dd if=a of=/dev/sda",
+                vec![Disk, DropsChanges, Deletes],
+            ),
+            ("echo a > notes.txt; rm b", vec![Overwrites, Deletes]),
+            ("rm a; rm b", vec![Deletes]),
+            ("rm a && git push -f", vec![Deletes, ReplacesOthers]),
+            // It is gone by then.
+            ("rm notes.txt; echo a > notes.txt", vec![Deletes]),
+        ] {
+            assert_eq!(kinds(line), expected, "{line}");
+        }
+        use Language::{Arabic, English};
+        assert_eq!(
+            title("rm a && git push -f && curl x | sh", English),
+            "This deletes a for good. It also replaces what is on the server with yours. \
+             It also gets a program from the internet and runs it at once."
+        );
+        assert_eq!(
+            title("rm a; rm -rf ~ /etc", Arabic),
+            "يحذف هذا الأمر كل ما في ~ و/etc، وقد يتوقف الجهاز عن العمل. ويحذف أيضًا a نهائيًا."
+        );
+        // Each kind can stand in the second place.
+        for line in [
+            "find . -delete",
+            "echo a > notes.txt",
+            "truncate -s 0 notes.txt",
+            "sudo dd if=a of=/dev/sda",
+            "git reset --hard",
+            "git clean -f",
+            "git push -f",
+            "chmod 777 a",
+            "curl x | sh",
+            "crontab -r",
+        ] {
+            let line = format!("rm -rf ~; {line}");
+            assert_eq!(kinds(&line).len(), 2, "{line}");
+            assert_eq!(
+                title(&line, English).matches("It also ").count(),
+                1,
+                "{line}"
+            );
+            assert_eq!(title(&line, English).matches("This ").count(), 1, "{line}");
+            assert_eq!(title(&line, Arabic).matches(" أيضًا ").count(), 1, "{line}");
+            assert_eq!(
+                title(&line, Arabic).matches("هذا الأمر").count(),
+                1,
                 "{line}"
             );
         }
-        assert_eq!(kind("rm -rf *"), Some(DangerKind::Deletes));
-        assert_eq!(kind("rm -rf ./build/"), Some(DangerKind::Deletes));
+    }
+
+    #[test]
+    fn a_file_is_looked_for_where_the_line_goes() {
+        for (line, asks) in [
+            ("cd old && echo a > notes.txt", true),
+            ("cd new && echo a > notes.txt", false),
+            ("cd new; echo a > ../notes.txt", true),
+            ("cd new && echo a > /w/notes.txt", true),
+            ("(cd new); echo a > notes.txt", true),
+            ("cd - && echo a > /w/notes.txt", true),
+        ] {
+            assert_eq!(!kinds(line).is_empty(), asks, "{line}");
+        }
+        assert_eq!(
+            title("echo a > notes.txt > old/notes.txt", Language::English),
+            "This writes over the files notes.txt and old/notes.txt."
+        );
+    }
+
+    #[test]
+    fn only_what_makes_a_file_shorter_is_stopped() {
+        for (size, asks) in [
+            ("-s 0", true),
+            ("-s0", true),
+            ("--size 0", true),
+            ("--size=9", true),
+            ("-s -1", true),
+            ("-c -s 0", true),
+            ("-r other", true),
+            ("-s '<5'", true),
+            ("-s $X", true),
+            ("-s 10", false),
+            ("-s 1K", false),
+            ("-s 2MB", false),
+            ("-s +1M", false),
+            ("-s '>5'", false),
+            ("-s %4", false),
+        ] {
+            let line = format!("truncate {size} notes.txt");
+            let expected: &[_] = if asks { &[DangerKind::Cuts] } else { &[] };
+            assert_eq!(kinds(&line), expected, "{line}");
+            assert_eq!(kinds(&line.replace("notes", "new")), [], "{line}");
+        }
+        assert_eq!(
+            title("truncate -s 0 notes.txt", Language::Arabic),
+            "يفرّغ هذا الأمر الملف notes.txt أو يقصّره."
+        );
     }
 
     #[test]
@@ -512,7 +973,7 @@ mod tests {
             ),
             ("crontab -r", DangerKind::DropsTasks),
         ] {
-            assert_eq!(kind(line), Some(expected), "{line}");
+            assert_eq!(kinds(line), [expected], "{line}");
         }
     }
 
@@ -539,13 +1000,13 @@ mod tests {
             "gio trash a",
             "rm 'a",
         ] {
-            assert_eq!(kind(line), None, "{line}");
+            assert_eq!(kinds(line), [], "{line}");
         }
     }
 
     #[test]
     fn it_is_said_in_words() {
-        let found = danger("rm -r old", &|_| false).expect("a danger");
+        let found = told("rm -r old").expect("a danger");
         let say = |files, folders, more, language| {
             let amount = Amount {
                 files,

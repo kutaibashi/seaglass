@@ -53,6 +53,10 @@ pub struct Step {
     pub files: Vec<(Join, Range<usize>, Option<Word>)>,
     /// How it is joined to the next one.
     pub joined: Option<(Join, Range<usize>)>,
+    /// How many round brackets open before it, and close after it.
+    pub brackets: (usize, usize),
+    /// How the next one follows, when brackets stand between the two as well.
+    pub leads: Option<Join>,
 }
 
 /// A line, read.
@@ -70,6 +74,7 @@ pub fn read(line: &str) -> Line {
     let mut read = Line::default();
     let mut step = Step::default();
     let mut waiting: Option<(Join, Range<usize>)> = None;
+    let mut opened = 0;
     let mut at = 0;
     while let Some(letter) = line[at..].chars().next() {
         if letter == ' ' || letter == '\t' {
@@ -86,11 +91,31 @@ pub fn read(line: &str) -> Line {
             if let Some((join, range)) = waiting.take() {
                 step.files.push((join, range, None));
             }
+            let sign = line[range.clone()].to_owned();
             if join.takes_a_file() {
                 waiting = Some((join, range));
             } else if step != Step::default() {
+                step.leads = Some(join);
                 step.joined = Some((join, range));
+                step.brackets.0 = std::mem::take(&mut opened);
                 read.steps.push(std::mem::take(&mut step));
+            }
+            if sign == "(" {
+                opened += 1;
+            } else if sign == ")" {
+                // Nothing stands between the two of a function.
+                if opened > 0 {
+                    opened -= 1;
+                } else if let Some(last) = read.steps.last_mut() {
+                    last.brackets.1 += 1;
+                }
+            } else if let Some(last) = read.steps.last_mut()
+                && step == Step::default()
+                && last.brackets.1 > 0
+                && opened == 0
+                && !join.takes_a_file()
+            {
+                last.leads = Some(join);
             }
             continue;
         }
@@ -106,6 +131,7 @@ pub fn read(line: &str) -> Line {
         step.files.push((join, range, None));
     }
     if step != Step::default() {
+        step.brackets.0 = opened;
         read.steps.push(step);
     }
     read
@@ -219,6 +245,20 @@ mod tests {
             .collect();
         assert_eq!(joins, [Join::And, Join::Pipe, Join::Then]);
         assert_eq!(words("(cd a && ls)"), [vec!["cd", "a"], vec!["ls"]]);
+    }
+
+    #[test]
+    fn brackets_are_counted() {
+        let brackets = |line: &str| -> Vec<_> {
+            (read(line).steps.iter())
+                .map(|step| step.brackets)
+                .collect()
+        };
+        assert_eq!(brackets("(cd a && ls); b"), [(1, 0), (0, 1), (0, 0)]);
+        assert_eq!(brackets("a && ((b) | c)"), [(0, 0), (2, 1), (0, 1)]);
+        assert_eq!(brackets("f() { a; }")[1], (0, 0));
+        assert_eq!(read("(a) | b").steps[0].leads, Some(Join::Pipe));
+        assert_eq!(read("(a) && (b); c").steps[1].leads, Some(Join::Then));
     }
 
     #[test]

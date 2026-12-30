@@ -986,10 +986,17 @@ What runs, what an error means and how to leave a program are said, in both lang
     window beginners itSpeaksTheLanguageOfTheWindow
 Commands that can't be undone wait for a second word, and the bin is offered instead
     core explain danger
+    core explain around
     core bridge amount
     core bridge desk::a_command_that_cannot_be_undone_waits
+    core bridge desk::every_danger_of_a_line_is_named
+    core bridge desk::the_folder_a_line_goes_to_counts
+    core bridge desk::the_home_folder_is_known_by_all_its_names
+    core bridge desk::cutting_a_file_is_told_from_making_it_longer
     window beginners deletingWaitsForASecondWord
     window beginners theBinIsPutInItsPlace
+    window beginners theAnswersFitIntoANarrowWindow
+    window command_box whatCannotBeUndoneWaitsHereToo
 What Claude Code asks permission for is put in plain words
     core claude asked
     core bridge guide::what_claude_asks_is_put_in_plain_words
@@ -1008,6 +1015,7 @@ Tasks are found in one's own words, and their command is put at the prompt and n
 Ten lessons in a folder with made-up files
     core explain lessons
     core bridge desk::the_lessons_go_on_with_what_is_done
+    core bridge desk::the_last_lesson_promises_only_what_happens
     window beginners theLessonsLeadThroughThePracticeFolder
     window beginners practiceAndFirstStepsAreInTheSettingsToo
 Ctrl+C copies what is selected and stops a program otherwise, if wanted

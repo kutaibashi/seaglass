@@ -25,6 +25,13 @@ Rectangle {
     function takeFocus() {
         field.forceActiveFocus();
     }
+    function run() {
+        const words = field.text;
+        away = view.prompt;
+        field.write("");
+        field.chosen = -1;
+        line.run(words);
+    }
     /// What was written goes with the person.
     function leave() {
         const words = field.text;
@@ -61,6 +68,20 @@ Rectangle {
 
         interval: 150
         onTriggered: box.visible = false
+    }
+    Connections {
+        target: box.view
+        function onLineAnswered(answer, safer) {
+            if (answer === TerminalView.Answer.Yes) {
+                box.run();
+                return;
+            }
+            if (answer === TerminalView.Answer.Safe) {
+                field.write(safer);
+                field.look();
+            }
+            box.takeFocus();
+        }
     }
     CommandLine {
         id: line
@@ -173,6 +194,9 @@ Rectangle {
             onActiveFocusChanged: if (activeFocus)
                 box.workspace.show(box.session)
             onTextChanged: {
+                // The question was about the words before.
+                if (box.view.ask === TerminalView.Ask.CannotUndo)
+                    box.view.answer(TerminalView.Answer.No);
                 if (own)
                     return;
                 if (box.view.offersFix && text !== "")
@@ -185,11 +209,10 @@ Rectangle {
                 if (event.key === Qt.Key_Escape && plain) {
                     box.leave();
                 } else if (enters && plain) {
-                    const words = text;
-                    box.away = box.view.prompt;
-                    write("");
-                    chosen = -1;
-                    line.run(words);
+                    // What can't be undone waits for a second word, and stays here
+                    // until then.
+                    if (!box.view.holdsLine(text))
+                        box.run();
                 } else if (event.key === Qt.Key_Tab && plain) {
                     complete();
                 } else if (event.key === Qt.Key_Up && plain && (chosen >= 0 || !text.slice(0, cursorPosition).includes("\n"))) {

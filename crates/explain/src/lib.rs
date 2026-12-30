@@ -4,6 +4,7 @@
 //! Everything comes from fixed lists. Nothing is guessed, and what isn't known is
 //! called unknown.
 
+pub mod around;
 pub mod danger;
 pub mod errors;
 pub mod lessons;

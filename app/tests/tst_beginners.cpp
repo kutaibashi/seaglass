@@ -155,6 +155,49 @@ private Q_SLOTS:
         QVERIFY(Desk::shows(desk.view, QStringLiteral("\nfine")));
     }
 
+    void theAnswersFitIntoANarrowWindow_data()
+    {
+        QTest::addColumn<QByteArray>("language");
+        QTest::addColumn<int>("width");
+        for (const char *language : {"ar", "en"}) {
+            for (const int width : {360, 440, 490, 540, 900})
+                QTest::addRow("%s %d", language, width) << QByteArray(language) << width;
+        }
+    }
+    void theAnswersFitIntoANarrowWindow()
+    {
+        QFETCH(QByteArray, language);
+        QFETCH(int, width);
+        const Home home;
+        with(home, "careful = true\nlanguage = \"" + language + "\"\n");
+        home.write("home/old.txt", "a");
+        const Desk desk;
+        QVERIFY(ready(desk));
+        desk.window->resize(width, 600);
+        QTRY_COMPARE(desk.window->width(), width);
+        type(desk, QStringLiteral("rm old.txt"));
+        const QQuickItem *notice = desk.item("notice");
+        QTRY_VERIFY(notice->isVisible());
+        desk.settle(notice);
+        for (const char *name : {"cancel", "yes", "safe"})
+            desk.settle(desk.item(name));
+        const QRectF box = notice->mapRectToScene({0, 0, notice->width(), notice->height()});
+        QVERIFY(box.bottom() <= desk.window->height());
+        QList<QRectF> taken;
+        for (const char *name : {"cancel", "yes", "safe"}) {
+            const QQuickItem *button = desk.item(name);
+            if (!button->isVisible())
+                continue;
+            const QRectF place = button->mapRectToScene({0, 0, button->width(), button->height()});
+            QVERIFY2(box.contains(place), name);
+            QVERIFY2(button->width() >= button->implicitWidth(), name);
+            for (const QRectF &other : std::as_const(taken))
+                QVERIFY2(!other.intersects(place), name);
+            taken += place;
+        }
+        QVERIFY(taken.size() >= 2);
+    }
+
     void theBinIsPutInItsPlace()
     {
         if (QStandardPaths::findExecutable(QStringLiteral("gio")).isEmpty())

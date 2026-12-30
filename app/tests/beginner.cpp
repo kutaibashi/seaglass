@@ -1,7 +1,7 @@
 // The first hours of somebody who has never used a terminal, for pictures. Run
 // by tools/hidden-screen.sh with -p WISH -x build/app/beginner.
 //
-//   beginner question|typing|done|failed|leave|password|more|stop|asks|grave|way|install|tasks|found|lesson [narrow]
+//   beginner question|typing|done|failed|leave|password|more|stop|several|asks|grave|way|install|tasks|found|lesson [narrow|narrowest]
 
 #include <QGuiApplication>
 #include <QTimer>
@@ -55,7 +55,9 @@ int main(int argc, char *argv[])
         qputenv("PATH", "/usr/bin:/bin");
     }
     Desk desk;
-    if (wants("narrow"))
+    if (wants("narrowest"))
+        desk.window->resize(440, 700);
+    else if (wants("narrow"))
         desk.window->resize(640, 700);
     else
         desk.window->resize(1100, 640);
@@ -102,6 +104,8 @@ int main(int argc, char *argv[])
             run(arabic ? QStringLiteral("echo 'مرحبا") : QStringLiteral("echo 'hello"));
         if (wants("stop"))
             run(QStringLiteral("rm -r ") + folder);
+        if (wants("several"))
+            run((arabic ? QStringLiteral("rm رسالة.txt") : QStringLiteral("rm letter.txt")) + QStringLiteral("; rm -rf ~"));
         if (wants("asks") || wants("grave"))
             run(QStringLiteral("clear; claude"));
     }

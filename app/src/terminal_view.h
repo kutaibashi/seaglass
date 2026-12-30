@@ -185,6 +185,9 @@ public:
     QVariantList guideParts() const { return m_guideParts; }
     Way guideWay() const { return m_guideWay; }
     Q_INVOKABLE void answer(TerminalView::Answer answer);
+    /// Whether a line that is to run here waits for a second word. The answer comes
+    /// with `lineAnswered`.
+    Q_INVOKABLE bool holdsLine(const QString &line);
     /// Does an act of a session. Returns whether it is one.
     Q_INVOKABLE bool perform(int act);
     /// Opens a file in the editor, and anything else as the desktop does.
@@ -266,6 +269,8 @@ Q_SIGNALS:
     void naskhChanged();
     void textSizeChanged();
     void askChanged();
+    /// What to do with the line of `holdsLine`. `safer` is the same with the bin.
+    void lineAnswered(TerminalView::Answer answer, const QString &safer);
     void guideChanged();
     void findChanged();
     void currentAreaChanged();
@@ -351,6 +356,7 @@ private:
     void setAsk(Ask ask, const QString &shown = {}, const QString &text = {});
     /// Whether the command at the prompt waits for a second word now.
     bool holdsBack(const core::KeyPress &press);
+    void askAgain(const core::HeldCommand &held);
     void lookForGuide();
     bool has(QLatin1StringView extra) const;
     /// The mouse at a point of this item.
@@ -393,7 +399,9 @@ private:
         QString title;
         QString about;
         QString safer;
-        core::KeyPress press;
+        core::KeyPress press = {};
+        /// It was written outside of the session, and whoever asked runs it.
+        bool isElsewhere = false;
     } m_heldBack;
     Guide m_guide = Guide::Nothing;
     QString m_guideWords;

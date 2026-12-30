@@ -86,8 +86,8 @@ const LESSONS: [Lesson; 10] = [
         done: |last, _| last.ran(&["less", "more"], "story.txt"),
     },
     Lesson {
-        arabic: "احذف المجلد الذي أنشأته: rm -r trip. سيُطلب منك التأكيد قبل الحذف.",
-        english: "Delete the folder you made: rm -r trip. You are asked before it happens.",
+        arabic: "احذف المجلد الذي أنشأته: rm -r trip. {}",
+        english: "Delete the folder you made: rm -r trip. {}",
         done: |_, room| !room.join("trip").exists(),
     },
 ];
@@ -99,8 +99,9 @@ pub fn count() -> usize {
 }
 
 /// What to do in a lesson, counted from 0, or the last words after all of them.
+/// `asks` says whether a command that deletes waits for a second word.
 #[must_use]
-pub fn words(lesson: usize, language: Language) -> String {
+pub fn words(lesson: usize, asks: bool, language: Language) -> String {
     let Some(this) = LESSONS.get(lesson) else {
         return language
             .of(
@@ -111,7 +112,19 @@ pub fn words(lesson: usize, language: Language) -> String {
     };
     let count = LESSONS.len();
     let number = lesson + 1;
+    let deletes = if asks {
+        language.of(
+            "سيُطلب منك التأكيد قبل الحذف.",
+            "You are asked before it happens.",
+        )
+    } else {
+        language.of(
+            "يُحذف فورًا ولا يذهب إلى سلة المهملات.",
+            "It is gone at once, and doesn't go into the bin.",
+        )
+    };
     let what = language.of(this.arabic, this.english);
+    let what = what.replace("{}", deletes);
     match language {
         Language::Arabic => format!("تدريب {number} من {count}: {what}"),
         Language::English => format!("Lesson {number} of {count}: {what}"),
@@ -192,7 +205,7 @@ mod tests {
             .into_iter()
             .enumerate()
             {
-                assert!(words(lesson, language).contains(line), "{line}");
+                assert!(words(lesson, true, language).contains(line), "{line}");
                 let last = Last {
                     line: &before,
                     folder: &here,
@@ -216,7 +229,10 @@ mod tests {
                 assert!(is_done(lesson, &last, &room), "{line} is done");
                 before = line.to_owned();
             }
-            assert!(!words(count(), language).contains("10"));
+            assert!(!words(count(), true, language).contains("10"));
+            // It is said what happens, with the question and without.
+            let last = |asks| words(count() - 1, asks, language);
+            assert!(last(true) != last(false) && !last(true).contains('{'));
         }
     }
 

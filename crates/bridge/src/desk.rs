@@ -22,7 +22,7 @@ use term::{
     end_lasting, find_lasting, is_below,
 };
 
-use crate::amount::{amount, place};
+use crate::amount::amount;
 use crate::chores::chores;
 use crate::errand::line_of;
 use crate::ffi::{
@@ -1503,7 +1503,10 @@ impl Desk {
         let room = self.home.join(explain::lessons::FOLDER);
         let lesson = (shell.folder.as_ref())
             .filter(|folder| folder.starts_with(&room))
-            .map(|_| explain::lessons::words(self.learned.place(PRACTICE), in_words(arabic)));
+            .map(|_| {
+                let asks = self.settings.has(Extra::Careful);
+                explain::lessons::words(self.learned.place(PRACTICE), asks, in_words(arabic))
+            });
         let running = shell.running.is_some();
         let front = running.then(|| live.session.foreground()).flatten();
         let facts = crate::guide::Facts {
@@ -1549,16 +1552,39 @@ impl Desk {
             .unwrap_or_default()
     }
 
+    /// The same for a line that is written somewhere else and is to run there.
+    pub(crate) fn hold_line(&self, id: u32, line: &str, arabic: bool) -> HeldCommand {
+        // With hidden signs it only stands there, and doesn't run.
+        if term::has_hidden_controls(line) {
+            return HeldCommand::default();
+        }
+        let line = line.to_owned();
+        self.held_line(SessionId(id), line, in_words(arabic))
+            .unwrap_or_default()
+    }
+
     fn held(&self, id: SessionId, language: explain::Language) -> Option<HeldCommand> {
         let live = self
             .live
             .get(&id)
             .filter(|_| self.settings.has(Extra::Careful))?;
-        let shell = live.session.shell();
-        if !shell.at_prompt {
+        let line = live.session.look_at_the_end(TO_READ)?.typed?.text;
+        self.held_line(id, line, language)
+    }
+
+    fn held_line(
+        &self,
+        id: SessionId,
+        line: String,
+        language: explain::Language,
+    ) -> Option<HeldCommand> {
+        let live = self
+            .live
+            .get(&id)
+            .filter(|_| self.settings.has(Extra::Careful))?;
+        if !live.session.shell().at_prompt {
             return None;
         }
-        let line = live.session.look_at_the_end(TO_READ)?.typed?.text;
         let (grave, safer, title, about) = self.danger_of(id, &line, language)?;
         // The bin takes one line, and is a program of its own.
         let safer = safer.filter(|line| !line.contains('\n') && is_installed("gio"));
@@ -1583,17 +1609,22 @@ impl Desk {
         use explain::danger::{DangerKind, danger, say};
         let shell = self.live.get(&id)?.session.shell();
         let folder = shell.folder.unwrap_or_else(|| self.home.clone());
-        let is_there = |name: &str| {
-            let about = place(name, &folder, &self.home).metadata();
-            about.is_ok_and(|about| about.is_file() && about.len() > 0)
+        let around = explain::around::Around {
+            folder: &folder,
+            home: &self.home,
+            is_folder: &|path| path.is_dir(),
+            length: &|path| {
+                let about = path.metadata().ok()?;
+                about.is_file().then_some(about.len())
+            },
         };
-        let danger = danger(line, &is_there)?;
-        let amount = (danger.kind == DangerKind::Deletes && !danger.unsure)
-            .then(|| amount(&danger.files, &folder, &self.home))
-            .flatten();
-        let (title, about) = say(&danger, amount, language);
-        let grave = matches!(danger.kind, DangerKind::DeletesAll | DangerKind::Disk);
-        Some((grave, danger.safer, title, about))
+        let warning = danger(line, &around)?;
+        let deletes = (warning.dangers.iter()).find(|danger| danger.kind == DangerKind::Deletes);
+        let amount = deletes
+            .filter(|danger| !danger.unsure)
+            .and_then(|danger| amount(&danger.files));
+        let (title, about) = say(&warning, amount, language);
+        Some((warning.is_grave(), warning.safer, title, about))
     }
 
     /// Puts a line at the prompt in place of what stands there.
@@ -4616,6 +4647,171 @@ mod tests {
         room.desk.put_instead(id, "echo safe");
         room.until("it is there", |room| typed(room, id) == "echo safe");
         assert!(room.home().join("موقعي/src/a.ts").exists());
+    }
+
+    /// A session among files with something in them, and what is said about a
+    /// line there, without the signs around names.
+    fn among_files() -> (Room, u32) {
+        let (room, id) = beginner("careful = true");
+        let folder = room.home().join("موقعي");
+        for name in ["old", "keep"] {
+            std::fs::create_dir_all(folder.join(name)).expect("made");
+        }
+        for name in [
+            "notes.txt",
+            "other.txt",
+            "old/a.txt",
+            "keep/b.txt",
+            "keep/c.txt",
+        ] {
+            std::fs::write(folder.join(name), "words").expect("written");
+        }
+        (room, id)
+    }
+
+    fn warned(room: &Room, id: u32, line: &str) -> (bool, Option<String>, String) {
+        let told = room
+            .desk
+            .danger_of(SessionId(id), line, explain::Language::English);
+        let (grave, safer, title, _) = told.unwrap_or_default();
+        (grave, safer, title.replace(['\u{2068}', '\u{2069}'], ""))
+    }
+
+    #[test]
+    fn every_danger_of_a_line_is_named() {
+        let (room, id) = among_files();
+        let everything = "This deletes everything in ~, and the computer may stop working.";
+        for (line, grave, title) in [
+            (
+                "rm notes.txt; rm -rf ~",
+                true,
+                format!("{everything} It also deletes notes.txt for good."),
+            ),
+            (
+                "git reset --hard && rm -rf ~",
+                true,
+                format!("{everything} It also throws away changes that Git has not kept."),
+            ),
+            (
+                "echo hi > notes.txt; rm -rf ~",
+                true,
+                format!("{everything} It also writes over the file notes.txt."),
+            ),
+            (
+                "rm notes.txt && git push --force",
+                false,
+                "This deletes notes.txt for good. It also replaces what is on the server with yours."
+                    .to_owned(),
+            ),
+        ] {
+            assert_eq!(warned(&room, id, line), (grave, None, title), "{line}");
+        }
+        // What several of them delete is counted together, and all of it can go
+        // into the bin.
+        let (grave, safer, title) = warned(&room, id, "rm notes.txt && rm -r keep");
+        assert_eq!(title, "This deletes 3 files and 1 folder for good.");
+        assert_eq!(
+            (grave, safer.as_deref()),
+            (false, Some("gio trash -- notes.txt && gio trash -- keep"))
+        );
+    }
+
+    #[test]
+    fn the_folder_a_line_goes_to_counts() {
+        let (room, id) = among_files();
+        let title = |line: &str| warned(&room, id, line).2;
+        for line in ["cd old && rm -rf *", "cd old; rm *"] {
+            assert_eq!(title(line), "This deletes 1 file for good.", "{line}");
+        }
+        assert_eq!(title("cd keep && rm *"), "This deletes 2 files for good.");
+        assert_eq!(
+            title("cd old && echo hi > a.txt"),
+            "This writes over the file a.txt."
+        );
+        assert_eq!(title("cd old && echo hi > notes.txt"), "");
+        // Nobody knows where these lead, so no number is given.
+        for line in [
+            "cd \"$X\" && rm -r *",
+            "cd - && rm -r *",
+            "pushd old; rm -r *",
+        ] {
+            assert_eq!(title(line), "This deletes * for good.", "{line}");
+        }
+    }
+
+    #[test]
+    fn the_home_folder_is_known_by_all_its_names() {
+        let (room, id) = among_files();
+        let home = room.home().to_string_lossy().into_owned();
+        for (line, name) in [
+            ("rm -rf ${HOME}".to_owned(), "${HOME}"),
+            ("rm -rf \"${HOME}\"".to_owned(), "${HOME}"),
+            ("rm -rf /home/someone".to_owned(), "/home/someone"),
+            ("rm -rf /home/someone/".to_owned(), "/home/someone"),
+            ("rm -rf ~/.*".to_owned(), "~"),
+            ("rm -rf /root".to_owned(), "/root"),
+            (format!("rm -rf {home}"), home.as_str()),
+            (format!("rm -rf {home}/*"), home.as_str()),
+            ("cd ~ && rm -rf *".to_owned(), "~"),
+        ] {
+            let everything =
+                format!("This deletes everything in {name}, and the computer may stop working.");
+            assert_eq!(warned(&room, id, &line), (true, None, everything), "{line}");
+        }
+        assert_eq!(
+            warned(&room, id, "rm -rf keep ~").2,
+            "This deletes everything in ~, and the computer may stop working. \
+             It also deletes 2 files and 1 folder for good."
+        );
+    }
+
+    #[test]
+    fn cutting_a_file_is_told_from_making_it_longer() {
+        let (room, id) = among_files();
+        for line in [
+            "truncate -s 0 notes.txt",
+            "truncate --size=0 notes.txt",
+            "truncate -s -2 notes.txt",
+        ] {
+            let told = room
+                .desk
+                .danger_of(SessionId(id), line, explain::Language::English);
+            let (_, _, title, about) = told.expect(line);
+            assert!(title.contains("notes.txt"), "{line}: {title}");
+            assert!(!about.contains(">>"), "{line}: {about}");
+        }
+        for line in [
+            "truncate -s +1M notes.txt",
+            "truncate -s 1M notes.txt",
+            "truncate -s 0 missing.txt",
+        ] {
+            assert_eq!(warned(&room, id, line).2, "", "{line}");
+        }
+    }
+
+    #[test]
+    fn the_last_lesson_promises_only_what_happens() {
+        for (settings, asked) in [
+            ("guide = true", false),
+            ("guide = true\ncareful = true", true),
+        ] {
+            let (mut room, id) = beginner(settings);
+            let folder = room.desk.begin_practice(false);
+            room.type_in(id, &format!("cd {folder}\n"));
+            room.until("it is there", |room| {
+                let shell = room.live(id).session.shell();
+                shell.at_prompt && shell.folder.as_deref() == Some(Path::new(&folder))
+            });
+            room.desk.learned.put(PRACTICE, 9);
+            let told = room.desk.guide(id, "", false, &WishData::default(), false);
+            assert!(told.words.starts_with("Lesson 10 "), "{}", told.words);
+            assert_eq!(
+                told.words.contains("You are asked"),
+                asked,
+                "{}",
+                told.words
+            );
+        }
     }
 
     #[test]

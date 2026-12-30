@@ -15,8 +15,8 @@ Rectangle {
     readonly property bool isQuestion: view.ask !== TerminalView.Ask.Nothing && view.ask !== TerminalView.Ask.HiddenInCopy
 
     function close(answer) {
-        view.answer(answer);
         view.forceActiveFocus();
+        view.answer(answer);
     }
 
     objectName: "notice"
@@ -119,24 +119,41 @@ Rectangle {
                 font.family: "IBM Plex Mono"
             }
         }
-        RowLayout {
+        GridLayout {
+            id: answers
+
+            /// Side by side as long as there is room, and one above the other in a
+            /// narrow window.
+            readonly property real side: [cancel, yes, safe].reduce((sum, choice) => choice.visible ? sum + choice.implicitWidth + columnSpacing : sum, -columnSpacing)
+            readonly property bool fits: side <= content.width
+
             Layout.alignment: Qt.AlignRight
-            spacing: 8
+            Layout.fillWidth: !fits
+            columns: fits ? 3 : 1
+            columnSpacing: 8
+            rowSpacing: 8
 
             Choice {
                 id: cancel
 
+                Layout.fillWidth: !answers.fits
                 objectName: "cancel"
                 text: notice.stops ? qsTr("Go back") : notice.isQuestion ? qsTr("Cancel") : qsTr("Keep it")
                 onClicked: notice.close(TerminalView.Answer.No)
             }
             Choice {
+                id: yes
+
+                Layout.fillWidth: !answers.fits
                 objectName: "yes"
                 visible: notice.isQuestion
                 text: notice.stops ? qsTr("Run it anyway") : notice.view.ask === TerminalView.Ask.OtherAddress ? qsTr("Open") : qsTr("Paste")
                 onClicked: notice.close(TerminalView.Answer.Yes)
             }
             Choice {
+                id: safe
+
+                Layout.fillWidth: !answers.fits
                 objectName: "safe"
                 visible: notice.stops ? notice.view.askHasBin : notice.view.ask === TerminalView.Ask.HiddenInPaste || notice.view.ask === TerminalView.Ask.HiddenInCopy
                 strong: true

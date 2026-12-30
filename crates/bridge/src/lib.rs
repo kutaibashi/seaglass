@@ -1344,6 +1344,8 @@ mod ffi {
         ) -> GuideData;
         /// Whether what stands at the prompt should not run without a second word.
         fn hold(self: &Desk, id: u32, arabic: bool) -> HeldCommand;
+        /// The same for a line that is written somewhere else and is to run there.
+        fn hold_line(self: &Desk, id: u32, line: &str, arabic: bool) -> HeldCommand;
         /// Puts another line in its place, and doesn't run it.
         fn put_instead(self: &Desk, id: u32, line: &str);
         /// Explains everything again.
