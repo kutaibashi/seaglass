@@ -33,13 +33,13 @@ Seaglass is made for **KDE Plasma 6 on Wayland**, on 64-bit Intel and AMD comput
 **Ubuntu 26.04**
 
 ```sh
-sudo apt install ./seaglass_0.2.0_amd64.deb
+sudo apt install ./seaglass_0.2.1_amd64.deb
 ```
 
 **Fedora 44 or 45**
 
 ```sh
-sudo dnf install ./seaglass-0.2.0-1.fc45.x86_64.rpm       # or fc44
+sudo dnf install ./seaglass-0.2.1-1.fc45.x86_64.rpm       # or fc44
 ```
 
 It is then in the menu as "Seaglass". The [guide](docs/guide.md) explains how to make it your default terminal, and
@@ -350,7 +350,7 @@ tools/get-zig.sh                            # once: the compiler for Ghostty's e
 cmake -B build -G Ninja
 cmake --build build
 build/app/seaglass                          # try it without installing
-cmake --build build --target package        # build/seaglass_0.2.0_amd64.deb
+cmake --build build --target package        # build/seaglass_0.2.1_amd64.deb
 ```
 
 On Fedora, [the workflow](.github/workflows/fedora.yml) names the packages it is built with. The rest is the same, and the last

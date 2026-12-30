@@ -31,7 +31,7 @@ checksum = "6c7a9e344b352bef7873e51ff425c2f90d5aa2a252db2b84289c93ff30beb3d7"
 
 [[package]]
 name = "arabic"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "ghostty-vt",
  "grid",
@@ -42,7 +42,7 @@ dependencies = [
 
 [[package]]
 name = "assistants"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "tempfile",
 ]
@@ -98,7 +98,7 @@ dependencies = [
 
 [[package]]
 name = "bridge"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "arabic",
  "assistants",
@@ -154,7 +154,7 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
 name = "changes"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "tempfile",
  "thiserror",
@@ -188,7 +188,7 @@ checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
 name = "claude"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "assistants",
  "memchr",
@@ -397,7 +397,7 @@ dependencies = [
 
 [[package]]
 name = "explain"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "tempfile",
 ]
@@ -429,7 +429,7 @@ dependencies = [
 
 [[package]]
 name = "find"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "arabic",
  "memchr",
@@ -540,7 +540,7 @@ dependencies = [
 
 [[package]]
 name = "grid"
-version = "0.2.0"
+version = "0.2.1"
 
 [[package]]
 name = "hashbrown"
@@ -821,7 +821,7 @@ dependencies = [
 
 [[package]]
 name = "projects"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "claude",
  "grid",
@@ -1062,7 +1062,7 @@ dependencies = [
 
 [[package]]
 name = "settings"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "toml",
 ]
@@ -1160,7 +1160,7 @@ dependencies = [
 
 [[package]]
 name = "term"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "assistants",
  "base64",

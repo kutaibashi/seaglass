@@ -2,7 +2,7 @@
 
 What is new in each version, for people who use Seaglass.
 
-## Next
+## 0.2.1, 30 December 2026
 
 - Packages for Fedora 44 and 45.
 - Where programs come from `dnf`, the tasks for beginners use it instead of `apt`.
