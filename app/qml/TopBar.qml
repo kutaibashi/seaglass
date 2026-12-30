@@ -25,7 +25,7 @@ Item {
         /// What is left for it, in the middle of the window or beside the buttons.
         readonly property real beside: top.width - ends.width - 3 * Look.gap
         readonly property real centred: top.width - 2 * ends.width - 4 * Look.gap
-        readonly property real wish: top.waits ? sign.width + words.implicitWidth + go.width + 38 : 480
+        readonly property real wish: top.waits ? Math.ceil(words.implicitWidth) + go.width + 32 : 480
         readonly property bool isCentred: centred >= Math.min(wish, 320)
 
         objectName: "bar"

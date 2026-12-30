@@ -1107,10 +1107,10 @@ private Q_SLOTS:
     void settingsFile()
     {
         const QByteArray before = m_home->read(Settings);
-        m_home->write(Settings, QByteArray(before).replace("text_size = 17", "text_size = 20"));
+        m_home->write(Settings, "text_size = 20\n" + before);
         QTRY_COMPARE(view()->textSize(), 20.0);
         // A mistake costs only its line, and is named.
-        m_home->write(Settings, QByteArray(before).replace("text_size = 17", "text_size = 900"));
+        m_home->write(Settings, "text_size = 900\n" + before);
         QTRY_VERIFY(!work().notices().isEmpty());
         QTRY_COMPARE(view()->textSize(), 17.0);
         QTRY_VERIFY(part("adviceSeen"));

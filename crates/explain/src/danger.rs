@@ -66,9 +66,8 @@ pub fn danger(line: &str, is_there: &dyn Fn(&str) -> bool) -> Option<Danger> {
     if read.open.is_some() {
         return None;
     }
-    let mut steps = read.steps.iter().peekable();
     let mut gets = false;
-    while let Some(step) = steps.next() {
+    for step in &read.steps {
         let (words, helped) = without_leaders(&step.words);
         if let Some(danger) = of_step(line, words, helped) {
             return Some(danger);

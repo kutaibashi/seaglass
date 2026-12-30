@@ -324,6 +324,7 @@ void Workspace::practise()
     const QString folder = toQt(m_desk->begin_practice(QGuiApplication::layoutDirection() == Qt::RightToLeft));
     if (folder.isEmpty())
         return;
+    readSettings();
     m_desk->open_in_folder(toRust(folder.toUtf8()));
     look();
 }

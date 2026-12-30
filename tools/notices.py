@@ -107,6 +107,7 @@ def main():
     text += part("Zig standard library", "https://ziglang.org", [ROOT / "tools/zig/LICENSE"])
     text += part("Lobe Icons", "https://github.com/lobehub/lobe-icons\nThe marks of the AIs. They belong to those who make "
                  "the programs, and only say which one runs.", [ROOT / "packaging/assistants/LICENSE"])
+    text += part("tldr-pages", "https://github.com/tldr-pages/tldr", [ROOT / "packaging/tldr/LICENSE"])
     rust = pathlib.Path(subprocess.run(
         [pathlib.Path.home() / ".cargo/bin/rustc", "--print", "sysroot"],
         cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip())
@@ -117,7 +118,7 @@ def main():
         about = f"Version {library['version']}, {library['license']}\n{library['repository'] or ''}"
         text += part(library["name"], about, texts(folder))
     pathlib.Path(sys.argv[1]).write_text(text, encoding="utf-8")
-    names = ["Ghostty", "uucode", "simdutf", "highway", "wuffs", "Zig", "Lobe Icons", "Rust standard library"]
+    names = ["Ghostty", "uucode", "simdutf", "highway", "wuffs", "Zig", "Lobe Icons", "tldr-pages", "Rust standard library"]
     names += [library["name"] for library in libraries]
     pathlib.Path(sys.argv[2]).write_text("\n".join(names) + "\n", encoding="utf-8")
 

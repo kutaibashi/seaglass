@@ -2,6 +2,23 @@
 
 What is new in each version, for people who use Seaglass.
 
+## Next
+
+Help for people who are new to the terminal. The first start asks whether you came for Claude Code, want to learn the
+terminal, or know terminals already. Whoever already uses Seaglass sees nothing new; all of it is in the settings under "New to
+terminals".
+
+- A line below the session says what is going on: what each part of a command means while you type it, whether something
+  still runs, what an error means and how to leave a program.
+- Commands that can't be undone wait for a second word. Deleting can become moving to the bin.
+- `Ctrl+C` copies what is selected and `Ctrl+V` pastes.
+- What Claude Code asks permission for is put in plain words.
+- Three steps lead to the first conversation with Claude Code: install it, choose a folder, start it.
+- The search finds tasks in your own words, such as "unpack a zip file", and puts the command at the prompt.
+- Ten small lessons in a folder with made-up files.
+- Programs in `~/.local/bin` are found in every session.
+- The amber bar that says who waits is as wide as its words.
+
 ## 0.1.2, 30 December 2026
 
 - Two file names joined by «و» stand in the right order, as in «search.ts وREADME.md». The same goes for the other letters that

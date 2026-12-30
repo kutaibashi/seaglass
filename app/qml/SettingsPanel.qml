@@ -91,6 +91,7 @@ Item {
     ]
 
     signal closed
+    signal claudeWanted
     /// Something would be deleted. The words are functions.
     signal asked(var what, var yes, var then)
 
@@ -915,6 +916,40 @@ Item {
                             note: modelData.note
                             on: panel.workspace.extras.includes(key)
                             onTurned: panel.change(key, !on)
+                        }
+                    }
+                    Setting {
+                        text: qsTr("Practice")
+                        note: qsTr("Ten small lessons in a folder of its own, with made-up files. The line that says what is going on is turned on for them.")
+                        control: practise
+
+                        Choice {
+                            id: practise
+
+                            objectName: "practise"
+                            activeFocusOnTab: false
+                            text: qsTr("Practise")
+                            onClicked: {
+                                panel.workspace.practise();
+                                panel.close();
+                            }
+                        }
+                    }
+                    Setting {
+                        text: qsTr("First steps with Claude Code")
+                        note: qsTr("Install it, choose a folder, and start")
+                        control: claudeSteps
+
+                        Choice {
+                            id: claudeSteps
+
+                            objectName: "claudeSteps"
+                            activeFocusOnTab: false
+                            text: qsTr("Show")
+                            onClicked: {
+                                panel.close();
+                                panel.claudeWanted();
+                            }
                         }
                     }
                     Setting {

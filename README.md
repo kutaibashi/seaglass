@@ -97,6 +97,13 @@ while you are looking elsewhere, the bar at the top turns amber, and a click tak
 Codex, Antigravity, Gemini, Copilot, OpenCode, Cursor and Qwen. Claude Code has the most support, because Seaglass can also
 read its conversations; the others show what they report to the terminal.
 
+### New to terminals
+
+People who have never used a terminal can turn on a line that explains what they type, what happened and what to do next. Commands
+that delete things wait for a second word.
+
+![A command is explained while it is typed](docs/pictures/beginners.webp)
+
 ### Changes beside the conversation
 
 `Ctrl+Shift+G` shows what changed in the files. You can write notes on the lines and put all of them into your next message.
@@ -141,6 +148,24 @@ tests behind each of them.
 - `Ctrl+Shift+X` moves a paragraph to the other side
 - Search that ignores vowel marks and the forms of alef
 - The whole interface in Arabic and English, mirrored, changed at once
+
+</details>
+
+<details open>
+<summary><b>For beginners</b></summary>
+
+All of it is optional. The first start asks what you came for and turns on what fits.
+
+- A line below the session says what each part of a command means while you type it
+- It also says whether something still runs, what an error means, why a password stays invisible, and how to leave Vim
+- Many commands that can't be undone wait for a second word, with the number of files they would delete
+- Deleting can become moving to the bin
+- `Ctrl+C` copies what is selected and `Ctrl+V` pastes
+- What Claude Code asks permission for is put in plain words
+- Three steps to the first conversation with Claude Code: install, choose a folder, start
+- Tasks in your own words, such as "unpack a zip file", in the search; the command goes to the prompt and never runs by itself
+- Ten small lessons in a folder with made-up files
+- Everything in Arabic and English, and whatever you know already is no longer explained
 
 </details>
 

@@ -134,9 +134,10 @@ pub fn is_done(lesson: usize, last: &Last, room: &Path) -> bool {
 /// When the folder can't be written.
 pub fn prepare(room: &Path, language: Language) -> std::io::Result<()> {
     std::fs::create_dir_all(room.join("letters"))?;
+    // Short lines, so that none is cut in a small window.
     let story = language.of(
-        "كان في قرية صغيرة بحّار عجوز يجمع الزجاج الذي يرميه البحر.\nكان البحر يصقله سنوات حتى يصير ناعمًا، ثم يعيده إلى الشاطئ.\nوحين سأله الأطفال لماذا يجمعه، قال: كان حادًا مثلكم، ثم تعلّم.\n",
-        "In a small village lived an old sailor who collected the glass that the sea threw out.\nFor years the sea had rubbed it smooth, and then brought it back to the beach.\nWhen the children asked him why he kept it, he said: it was sharp once, and then it learned.\n",
+        "كان في قرية صغيرة بحّار عجوز\nيجمع الزجاج الذي يرميه البحر.\nيصقله البحر سنوات طويلة\nحتى يصير ناعمًا كالحجر.\n",
+        "In a small village lived\nan old sailor who collected\nthe glass the sea threw out.\nFor years it had been rubbed,\nuntil it was smooth as a stone.\n",
     );
     let files = [
         ("story.txt", story),

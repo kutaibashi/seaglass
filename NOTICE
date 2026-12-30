@@ -19,6 +19,9 @@ Parts by others keep their own licences:
 - Ghostty's engine, libghostty-vt (https://ghostty.org), MIT
 - The marks of the AI programs from Lobe Icons (https://github.com/lobehub/lobe-icons),
   MIT. The marks belong to the makers of those programs and only say which one runs.
+- What many commands do in one line comes from tldr-pages
+  (https://github.com/tldr-pages/tldr), by the tldr-pages contributors, CC BY 4.0,
+  shortened
 - Libraries written in Rust, under MIT, Apache 2.0, BSD, ISC, Zlib, Unicode and MPL 2.0
 
 The package brings the whole text of each of them, in

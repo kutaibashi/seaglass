@@ -243,6 +243,29 @@ private Q_SLOTS:
         qputenv("PATH", programs);
     }
 
+    void practiceAndFirstStepsAreInTheSettingsToo()
+    {
+        const Home home;
+        prepare(home);
+        const Desk desk;
+        QVERIFY(ready(desk));
+        const int first = desk.workspace->focused();
+        desk.press(51, Both);
+        QTRY_VERIFY(desk.item("settings")->isVisible());
+        desk.toSetting("claudeSteps");
+        desk.click(desk.item("claudeSteps"));
+        QTRY_VERIFY(desk.item("claudeStart")->isVisible());
+        desk.press(1, {}, Qt::Key_Escape);
+        QTRY_VERIFY(!desk.item("claudeStart")->isVisible());
+        desk.press(51, Both);
+        QTRY_VERIFY(desk.item("settings")->isVisible());
+        desk.toSetting("practise");
+        desk.click(desk.item("practise"));
+        QTRY_VERIFY(desk.workspace->focused() != first);
+        // Without the guide there would be nobody to teach.
+        QTRY_VERIFY(desk.workspace->extras().contains(QStringLiteral("guide")));
+    }
+
     void tasksAreFoundInPlainWords()
     {
         const Home home;

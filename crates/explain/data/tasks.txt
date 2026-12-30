@@ -7,7 +7,7 @@
 أعرض ما في هذا المجلد | Show what is in this folder | ls -lh | ls -lh | ملفات محتوى قائمة files list content directory
 أعرف في أي مجلد أنا | See which folder I am in | pwd | pwd | مكان أين مسار where place path
 أدخل مجلدًا | Go into a folder | cd '{{اسم المجلد}}' | cd '{{folder}}' | أنتقل أفتح دليل open change directory
-أرجع إلى المجلد السابق في الترتيب | Go to the folder above | cd .. | cd .. | خلف فوق رجوع back up parent
+أصعد إلى المجلد الذي فوق هذا | Go to the folder above | cd .. | cd .. | خلف رجوع أرجع السابق back up parent
 أرجع إلى مجلدي الشخصي | Go to my home folder | cd | cd | بيت الرئيسية home start
 أقرأ ملفًا نصيًا | Read a text file | less '{{اسم الملف}}' | less '{{file}}' | أفتح أعرض محتوى open view show content
 أعدّل ملفًا نصيًا | Edit a text file | nano '{{اسم الملف}}' | nano '{{file}}' | أكتب تعديل تحرير write change

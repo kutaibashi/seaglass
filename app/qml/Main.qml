@@ -700,6 +700,7 @@ Window {
                 window.giveFocus();
             }
             onAsked: (what, yes, then) => question.ask(what, [], yes, then)
+            onClaudeWanted: claudeStart.open()
         }
         SavedCommand {
             id: command

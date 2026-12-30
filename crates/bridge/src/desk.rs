@@ -756,7 +756,7 @@ impl Desk {
             live.fix = None;
             live.failed = None;
             let guides = self.settings.has(Extra::Guide) && !comes_back;
-            live.outcome = guides.then(|| Outcome {
+            live.outcome = guides.then_some(Outcome {
                 code: run.code,
                 silent: run.silent,
                 printed: None,
@@ -1632,8 +1632,10 @@ impl Desk {
         let inside = folder.parent() == Some(&self.home) && !name.is_empty();
         // One that is there already is as good.
         let made = inside && (folder.is_dir() || std::fs::create_dir(&folder).is_ok());
-        made.then(|| folder.to_string_lossy().into_owned())
-            .unwrap_or_default()
+        if !made {
+            return String::new();
+        }
+        folder.to_string_lossy().into_owned()
     }
 
     /// Puts the practice files into their folder, and begins with the first lesson.
@@ -1641,6 +1643,10 @@ impl Desk {
         let room = self.home.join(explain::lessons::FOLDER);
         if explain::lessons::prepare(&room, in_words(arabic)).is_err() {
             return String::new();
+        }
+        // The lessons speak through the guide.
+        if !self.settings.has(Extra::Guide) {
+            self.change_file(|text| settings::change(text, Extra::Guide.name(), "true"));
         }
         self.learned.put(PRACTICE, 0);
         room.to_string_lossy().into_owned()

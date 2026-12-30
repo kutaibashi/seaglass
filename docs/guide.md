@@ -134,6 +134,18 @@ the colour of the glass (smoke, blue or teal), text size, fonts, the space betwe
 those of Konsole), solid panels, alerts, staying awake, Claude's limits, sessions that go on, how many lines are kept, saved
 output and every shortcut. Everything counts at once.
 
+**New to terminals** helps people who have not used one before. The first start asks once and turns on what fits:
+
+| Setting | What it does |
+|---|---|
+| `guide` | A line below the session says what a command means, what happened and what to do next |
+| `careful` | Many commands that can't be undone wait for a second word. It doesn't know all of them |
+| `easy_copy` | `Ctrl+C` copies what is selected and stops a program otherwise; `Ctrl+V` pastes |
+| `tasks` | The search finds tasks in plain words and puts the command at the prompt |
+
+"Practise" opens ten small lessons in `~/seaglass-practice`. "First steps with Claude Code" shows how to install and start it.
+What you have used five times is no longer explained; "Begin again" forgets that.
+
 **Advanced** is a part of its own, and all of it is off until you turn it on:
 
 | Setting | What it does |

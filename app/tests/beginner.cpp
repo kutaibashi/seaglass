@@ -1,7 +1,7 @@
 // The first hours of somebody who has never used a terminal, for pictures. Run
 // by tools/hidden-screen.sh with -p WISH -x build/app/beginner.
 //
-//   beginner question|typing|done|failed|leave|password|more|stop|asks|grave [narrow]
+//   beginner question|typing|done|failed|leave|password|more|stop|asks|grave|way|install|tasks|found|lesson [narrow]
 
 #include <QGuiApplication>
 #include <QTimer>
@@ -48,7 +48,13 @@ int main(int argc, char *argv[])
         QFile::remove(home.path("config/seaglass/settings.toml"));
     else
         home.write("config/seaglass/settings.toml", settings + "\nbeginning = \"learn\"\nguide = true\ncareful = true\neasy_copy = true\ntasks = true\n");
-    const Desk desk;
+    if (wants("way") || wants("install"))
+        home.write("config/seaglass/settings.toml", settings + "\nbeginning = \"claude\"\nguide = true\ncareful = true\neasy_copy = true\n");
+    if (wants("install")) {
+        QFile::remove(home.path("home/bin/claude"));
+        qputenv("PATH", "/usr/bin:/bin");
+    }
+    Desk desk;
     if (wants("narrow"))
         desk.window->resize(640, 700);
     else
@@ -63,7 +69,25 @@ int main(int argc, char *argv[])
         if (!QTest::qWaitFor(waits, 5000))
             return 1;
         desk.view->forceActiveFocus();
+        if (wants("way") || wants("install") || wants("lesson")) {
+            QTest::qWaitFor([&] { return desk.item("guideWay")->isVisible(); }, 5000);
+            desk.click(desk.item("guideWay"));
+            QTest::qWait(500);
+            if (wants("lesson")) {
+                desk.view = desk.viewOf(desk.workspace->focused());
+                QTest::qWaitFor(waits, 5000);
+                for (const char *line : {"ls", "cat story.txt"})
+                    run(QString::fromLatin1(line));
+                write(desk, QStringLiteral("cd letters"));
+            }
+            return QGuiApplication::exec();
+        }
         run(QStringLiteral("ls"));
+        if (wants("tasks") || wants("found")) {
+            desk.press(25, Both);
+            if (wants("found"))
+                write(desk, arabic ? QStringLiteral("كيف أحذف ملف") : QStringLiteral("how do I delete a file"));
+        }
         if (wants("typing"))
             write(desk, QStringLiteral("cp -r ") + folder + (arabic ? QStringLiteral(" نسخة && ls -lh") : QStringLiteral(" copy && ls -lh")));
         if (wants("done"))

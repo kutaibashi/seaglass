@@ -1668,6 +1668,26 @@ For programs in a session, if the settings allow it:
         <translation>اكتب ما تريد فعله، مثل «فك ضغط ملف». يُوضع الأمر في سطر الأوامر، ولا يعمل من تلقاء نفسه.</translation>
     </message>
     <message>
+        <source>Practice</source>
+        <translation>التدريب</translation>
+    </message>
+    <message>
+        <source>Practise</source>
+        <translation>تدرّب</translation>
+    </message>
+    <message>
+        <source>First steps with Claude Code</source>
+        <translation>الخطوات الأولى مع Claude Code</translation>
+    </message>
+    <message>
+        <source>Install it, choose a folder, and start</source>
+        <translation>التثبيت واختيار المجلد والبدء</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>عرض</translation>
+    </message>
+    <message>
         <source>Begin again</source>
         <translation>البدء من جديد</translation>
     </message>
@@ -1786,6 +1806,10 @@ For programs in a session, if the settings allow it:
     <message>
         <source>In each session, about. Many lines take much memory.</source>
         <translation>تقريبًا في كل جلسة. الأسطر الكثيرة تستهلك ذاكرة كبيرة.</translation>
+    </message>
+    <message>
+        <source>Ten small lessons in a folder of its own, with made-up files. The line that says what is going on is turned on for them.</source>
+        <translation>عشرة دروس صغيرة في مجلد خاص بملفات للتجربة. ويُشغَّل لأجلها خيار «اشرح ما يحدث».</translation>
     </message>
     <message>
         <source>Change the shortcuts…</source>

@@ -953,6 +953,67 @@ It starts from there with an empty home
     package --help
     package --help in Arabic
 
+## For beginners
+The first start asks once what somebody came for, and whoever knows terminals sees nothing new
+    core bridge desk::a_new_person_is_asked_once
+    core settings whoever_knows_terminals_gets_no_help_unasked
+    window beginners aNewPersonIsAskedOnce
+    window beginners whoeverKnowsTerminalsSeesNothingNew
+What each part of a command means is said while it is typed
+    core explain line
+    core explain meaning
+    core explain programs::a_command_without_a_file_waits_for_text
+    core grid typed
+    core term::bash what_is_being_typed_is_told
+    core term::bash a_program_that_hides_what_is_typed_is_known
+    core bridge guide::the_command_being_typed_is_explained
+    core bridge guide::a_command_that_is_not_whole_says_what_is_missing
+    window beginners theCommandIsExplainedWhileItIsTyped
+What is known already is no longer explained, also next time
+    core bridge guide::what_is_known_is_no_longer_explained
+    core bridge learned
+    core bridge desk::what_is_known_stays_known
+What runs, what an error means and how to leave a program are said, in both languages
+    core explain errors
+    core explain programs::everybody_finds_the_way_out
+    core term::bash it_is_known_whether_a_command_said_anything
+    core bridge guide::a_program_that_runs_is_talked_about
+    core bridge guide::the_end_of_a_command_is_told
+    core bridge guide::everything_can_be_said_in_arabic
+    core bridge desk::a_beginner_is_told_what_happens
+    core bridge desk::without_the_setting_nothing_is_said
+    window beginners whatHappensIsSaid
+    window beginners itSpeaksTheLanguageOfTheWindow
+Commands that can't be undone wait for a second word, and the bin is offered instead
+    core explain danger
+    core bridge amount
+    core bridge desk::a_command_that_cannot_be_undone_waits
+    window beginners deletingWaitsForASecondWord
+    window beginners theBinIsPutInItsPlace
+What Claude Code asks permission for is put in plain words
+    core claude asked
+    core bridge guide::what_claude_asks_is_put_in_plain_words
+    window beginners whatClaudeAsksIsPutInPlainWords
+Three steps lead to the first conversation with Claude Code, and nothing is installed by itself
+    core bridge desk::the_way_to_claude_begins_with_a_folder
+    core term environment
+    window beginners theWayToClaudeIsShown
+    window beginners claudeIsInstalledByThePersonAlone
+Tasks are found in one's own words, and their command is put at the prompt and never run
+    core explain tasks
+    core bridge chores
+    core bridge desk::tasks_are_only_for_those_who_want_them
+    core bridge guide::whoever_has_tasks_is_told_where
+    window beginners tasksAreFoundInPlainWords
+Ten lessons in a folder with made-up files
+    core explain lessons
+    core bridge desk::the_lessons_go_on_with_what_is_done
+    window beginners theLessonsLeadThroughThePracticeFolder
+    window beginners practiceAndFirstStepsAreInTheSettingsToo
+Ctrl+C copies what is selected and stops a program otherwise, if wanted
+    core term::bash one_key_copies_or_stops
+    window beginners ctrlCCopiesOrStops
+
 ## Speed
 A key is on the screen in under 8 ms, 95 times of 100
     speed key_95_ms 8
