@@ -47,6 +47,10 @@ set(core_library "${cargo_target}/${cargo_folder}/${CMAKE_STATIC_LIBRARY_PREFIX}
 # where that is installed.
 set(keeper_name "seaglass-keeper${CMAKE_EXECUTABLE_SUFFIX}")
 set(keeper "${CMAKE_BINARY_DIR}/app/${keeper_name}")
+if(WIN32)
+  # Qt puts programs at the top there, beside the libraries they need.
+  set(keeper "${CMAKE_BINARY_DIR}/${keeper_name}")
+endif()
 add_custom_target(core-build
   COMMAND ${CMAKE_COMMAND} -E env "RUSTUP_AUTO_INSTALL=0" "${cargo_surroundings}"
     "${CARGO}" build --quiet --locked --package bridge --package term ${cargo_options} --config "${cargo_paths}"

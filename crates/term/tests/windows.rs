@@ -294,7 +294,7 @@ fn the_program_in_front_is_known() {
     )
     .expect("written");
     desk.type_in("node node_modules/@anthropic-ai/claude-code/cli.js\r");
-    in_front("node", Some(Assistant::Claude));
+    in_front("claude", Some(Assistant::Claude));
     desk.type_in("\r");
     desk.until("it ended", |session| session.shell().at_prompt);
     assert_eq!(desk.session().shell().last_code, Some(3));

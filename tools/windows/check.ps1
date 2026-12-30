@@ -10,15 +10,18 @@ foreach ($folder in $place, $pictures, $person) {
     if (Test-Path $folder) { Remove-Item -Recurse -Force $folder }
 }
 Copy-Item build\seaglass-windows\Seaglass $place -Recurse
-Copy-Item build\windows\app\seaglass-check.exe, "$Qt\bin\Qt6Test.dll" $place
+Copy-Item build\windows\seaglass-check.exe, "$Qt\bin\Qt6Test.dll" $place
 New-Item -ItemType Directory $pictures, "$person\bin" | Out-Null
-Copy-Item build\windows\app\claude.exe "$person\bin"
+Copy-Item build\windows\claude.exe "$person\bin"
 
 # A home of its own, and nothing of Qt but what stands beside the program.
 $env:USERPROFILE = $person
 $env:HOMEDRIVE = Split-Path $person -Qualifier
 $env:HOMEPATH = Split-Path $person -NoQualifier
 $env:Path = "$person\bin;" + (($env:Path -split ';' | Where-Object { $_ -notmatch '\\Qt\\' }) -join ';')
+# The real Claude Code as well, if it can be had. It is asked nothing.
+pwsh -NoProfile -Command 'Invoke-RestMethod https://claude.ai/install.ps1 | Invoke-Expression'
+$env:Path = "$person\bin;" + $env:Path
 $run = Start-Process "$place\seaglass-check.exe" -ArgumentList "`"$pictures`"" -PassThru -NoNewWindow `
     -RedirectStandardOutput "$pictures\result.txt" -RedirectStandardError "$pictures\errors.txt"
 # Otherwise it forgets how it ended.

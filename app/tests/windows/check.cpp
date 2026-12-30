@@ -217,6 +217,23 @@ private Q_SLOTS:
         run(QStringLiteral("quit"));
         QTRY_VERIFY_WITH_TIMEOUT(rowOf(session) && !rowOf(session)->claude, Long);
     }
+    void theRealClaudeCodeIsKnown()
+    {
+        // Nobody is signed in there, so it only asks for that.
+        const QString program = place(QStringLiteral(".local/bin/claude.exe"));
+        if (!QFileInfo::exists(program))
+            QSKIP("Claude Code is not here");
+        QVERIFY(m_desk->workspace->act(Workspace::Act::NewSession));
+        QVERIFY(ready());
+        const int session = m_desk->workspace->focused();
+        run(QStringLiteral("& '%1'").arg(QDir::toNativeSeparators(program)));
+        QTRY_VERIFY_WITH_TIMEOUT(rowOf(session) && rowOf(session)->claude, Long);
+        QTest::qWait(12000);
+        keep("08b-real-claude");
+        qInfo().noquote() << Desk::textOf(view());
+        m_desk->workspace->close(session);
+        QTest::qWait(1000);
+    }
     void searchAndSettingsOpen()
     {
         m_desk->press(KeyP, Both);

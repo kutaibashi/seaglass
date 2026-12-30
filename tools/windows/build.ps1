@@ -25,7 +25,7 @@ cmake --build build/windows
 $whole = 'build\seaglass-windows\Seaglass'
 if (Test-Path build\seaglass-windows) { Remove-Item -Recurse build\seaglass-windows }
 New-Item -ItemType Directory $whole | Out-Null
-Copy-Item build\windows\app\seaglass.exe, build\windows\app\seaglass-keeper.exe, tools\conpty\* $whole
+Copy-Item build\windows\seaglass.exe, build\windows\seaglass-keeper.exe, tools\conpty\* $whole
 Copy-Item tools\fonts $whole\fonts -Recurse
 Copy-Item packaging\logo\seaglass-256.png $whole\seaglass.png
 Copy-Item LICENSE $whole\LICENSE.txt

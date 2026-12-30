@@ -49,6 +49,8 @@ jobs:
             & $shell -NoProfile -Command '$PSVersionTable.PSVersion.ToString(); Get-ExecutionPolicy; Get-Module PSReadLine -ListAvailable | Format-List Name, Version, Path'
           }
       - run: cargo nextest run --workspace --exclude bridge --locked --no-fail-fast
+      - if: always()
+        run: cargo nextest run -p term --test windows --locked --no-fail-fast --stress-count 4 lasting goes_on
 
   window:
     name: The program on Windows
