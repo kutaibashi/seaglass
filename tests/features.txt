@@ -469,7 +469,7 @@ The row of a session says what ran, since when and on which branch, and the last
 The row of a session shows the mark of the AI in it, and its profile
     core assistants a_report_names_its_ai
     core assistants a_title_tells_who_works_and_who_asks
-    core assistants only_the_one_variable_is_read
+    core processes linux::only_the_one_variable_is_read
     core assistants the_folder_of_claude_names_the_profile
     core assistants codex_is_told_its_profile
     core assistants a_script_is_known_by_its_file
@@ -1040,6 +1040,12 @@ PowerShell is explained, watched and helped as Bash is
 No text makes the program ask another computer for a file
     core term shell::folders_of_other_computers_are_not_ours
     core term links::only_files_that_exist_are_links
+What Seaglass asks of the system is asked the same way on Linux and on Windows
+    core processes this_program_is_known
+    core processes what_a_shell_has_started_is_below_it
+    core processes a_program_that_is_not_there_says_nothing
+    core term bell::a_ring_is_heard_once
+    core private nobody_else_can_read_them
 
 ## Speed
 A key is on the screen in under 8 ms, 95 times of 100
