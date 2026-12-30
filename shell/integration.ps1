@@ -76,9 +76,18 @@ function global:__terminal_find_reader {
             Where-Object Name -NotLike '*Polyfiller*' | Select-Object -First 1
         Import-Module $library.FullName -Global -ErrorAction Stop
     } catch { }
-    if ('Microsoft.PowerShell.PSConsoleReadLine' -as [type]) {
-        function global:PSConsoleHostReadLine {
-            [Microsoft.PowerShell.PSConsoleReadLine]::ReadLine($Host.Runspace, $ExecutionContext)
+    $reader = 'Microsoft.PowerShell.PSConsoleReadLine' -as [type]
+    if ($reader) {
+        $short = $reader.GetMethods() | Where-Object { $_.Name -eq 'ReadLine' -and $_.GetParameters().Count -eq 2 }
+        if ($short) {
+            function global:PSConsoleHostReadLine {
+                [Microsoft.PowerShell.PSConsoleReadLine]::ReadLine($Host.Runspace, $ExecutionContext)
+            }
+        } else {
+            # Newer ones also want to hear how the last command ended.
+            function global:PSConsoleHostReadLine {
+                [Microsoft.PowerShell.PSConsoleReadLine]::ReadLine($Host.Runspace, $ExecutionContext, $true)
+            }
         }
     } else {
         function global:PSConsoleHostReadLine { $Host.UI.ReadLine() }

@@ -270,7 +270,8 @@ private Q_SLOTS:
         run(QStringLiteral("Write-Output \"it is $kept\""));
         QVERIFY(shows(QStringLiteral("it is 42")));
         keep("13-again");
-        for (const RowsModel::Row &row : QList(m_desk->workspace->rows()->rows())) {
+        const auto rows = m_desk->workspace->rows()->rows();
+        for (const RowsModel::Row &row : rows) {
             if (row.kind == RowsModel::Kind::Session)
                 m_desk->workspace->close(row.id);
         }
