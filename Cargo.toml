@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/arabic", "crates/assistants", "crates/bridge", "crates/changes", "crates/claude", "crates/find", "crates/grid", "crates/projects", "crates/settings", "crates/term"]
+members = ["crates/arabic", "crates/assistants", "crates/bridge", "crates/changes", "crates/claude", "crates/explain", "crates/find", "crates/grid", "crates/projects", "crates/settings", "crates/term"]
 
 [workspace.package]
 version = "0.1.2"
@@ -13,6 +13,7 @@ arabic = { path = "crates/arabic" }
 assistants = { path = "crates/assistants" }
 changes = { path = "crates/changes" }
 claude = { path = "crates/claude" }
+explain = { path = "crates/explain" }
 find = { path = "crates/find" }
 grid = { path = "crates/grid" }
 projects = { path = "crates/projects" }

@@ -20,7 +20,9 @@ use ghostty_vt::terminal::{
     ClipboardLocation, ColorScheme, Mode, Point, PointCoordinate, ScrollViewport,
 };
 use ghostty_vt::{Event, Terminal, TerminalOptions, snapshot};
-use grid::{Report, Screen};
+
+use grid::{Report, Screen, Typed};
+use rustix::termios::{LocalModes, tcgetattr};
 
 use crate::caret::keys_to;
 use crate::commands::{everything, go_to_command, last_output, take_last_output};
@@ -205,6 +207,8 @@ pub enum Command {
     KeepLines(u32),
     /// Whether the command stays above its output when it leaves at the top.
     KeepOnTop(bool),
+    /// Whether each screen says what is being typed at the prompt.
+    FollowTyping(bool),
     /// End the program and the session.
     Close,
     /// End only the session, and let the program go on without it. One that
@@ -279,6 +283,8 @@ pub struct Shown {
     pub after: String,
     /// Whether the program shows the cursor.
     pub cursor: bool,
+    /// What stands at the prompt, if [`Command::FollowTyping`] is on.
+    pub typed: Option<Typed>,
 }
 
 impl Shown {
@@ -303,6 +309,7 @@ impl Shown {
             rows,
             after,
             cursor: cursor.visible,
+            typed: screen.typed.clone(),
         }
     }
 }
@@ -739,6 +746,15 @@ impl Session {
         self.program(process_in_front(&self.pty)?)
     }
 
+    /// The program reads a line that it doesn't show, as for a password.
+    #[must_use]
+    pub fn hides_typing(&self) -> bool {
+        tcgetattr(&*self.pty).is_ok_and(|modes| {
+            let modes = modes.local_modes;
+            modes.contains(LocalModes::ICANON) && !modes.contains(LocalModes::ECHO)
+        })
+    }
+
     /// Everything that closing the session would stop, but for the program it
     /// was started with. One for each group that works together.
     #[must_use]
@@ -833,6 +849,8 @@ struct Frames {
     commands: Commands,
     /// The command stays above its output when it leaves at the top.
     on_top: bool,
+    /// Each screen says what is being typed.
+    follows: bool,
     /// Where the last prompt began.
     prompt: Option<TrackedGridRef>,
     /// What the person looks for.
@@ -856,6 +874,13 @@ impl Frames {
             if self.on_top {
                 let prompt = self.prompt.as_ref();
                 screen.on_top = self.commands.on_top(terminal, prompt).unwrap_or_default();
+            }
+            if self.follows
+                && let Some(prompt) = &self.prompt
+                && let Some(row) = row_of(prompt)?
+            {
+                let first = row.saturating_sub(screen.bar.above);
+                screen.typed = screen.typed_from(first as usize);
             }
             if let Some(search) = &self.search {
                 screen.found = search.visible(terminal, &screen)?;
@@ -961,6 +986,7 @@ impl<'a> Engine<'a> {
             listings: Listings::default(),
             commands: Commands::default(),
             on_top: false,
+            follows: false,
             prompt: None,
             search: None,
         }));
@@ -1291,6 +1317,11 @@ impl<'a> Engine<'a> {
             Command::KeepOnTop(keep) => {
                 let mut frames = self.frames.borrow_mut();
                 frames.on_top = keep;
+                frames.changed = true;
+            }
+            Command::FollowTyping(follow) => {
+                let mut frames = self.frames.borrow_mut();
+                frames.follows = follow;
                 frames.changed = true;
             }
             Command::KeepLines(lines) => {

@@ -1,0 +1,330 @@
+# What commands do, in words for somebody who has never typed one.
+#
+#   name, or name and its second word | in Arabic | in English
+#     -o --option | in Arabic | in English       "=" after the names: a word follows it
+#
+# Words after an option count for the whole command. "*" is what follows a command.
+
+ls | يعرض ما في المجلد | shows what is in a folder
+  -l | مع الحجم والتاريخ والصلاحيات | with size, date and permissions
+  -a --all | مع الملفات المخفية | hidden files too
+  -A | مع الملفات المخفية | hidden files too
+  -h --human-readable | الأحجام بوحدات مفهومة مثل MB | sizes as people read them, like MB
+  -t | الأحدث أولًا | newest first
+  -r --reverse | بالترتيب المعكوس | in reverse order
+  -R --recursive | مع كل ما في المجلدات الداخلية | with everything in the folders inside
+  -S | الأكبر أولًا | biggest first
+  -1 | اسم في كل سطر | one name on each line
+
+cd | ينتقل إلى مجلد آخر | goes to another folder
+  - | إلى المجلد السابق | back to the folder before
+
+pwd | يقول في أي مجلد أنت | says which folder you are in
+
+cat | يعرض ما في ملف | shows what is in a file
+  -n --number | مع أرقام الأسطر | with line numbers
+
+less | يعرض ملفًا طويلًا صفحة بعد صفحة | shows a long file page by page
+more | يعرض ملفًا طويلًا صفحة بعد صفحة | shows a long file page by page
+
+head | يعرض أول الملف | shows the beginning of a file
+  -n= --lines= | هذا العدد من الأسطر | so many lines
+
+tail | يعرض آخر الملف | shows the end of a file
+  -n= --lines= | هذا العدد من الأسطر | so many lines
+  -f --follow | ويتابع ما يُضاف إليه | and goes on as it grows
+
+mkdir | ينشئ مجلدًا جديدًا | makes a new folder
+  -p --parents | مع المجلدات التي فوقه إن لم تكن موجودة | with the folders above it, if they are missing
+  -v --verbose | ويقول ما يفعله | and says what it does
+
+rmdir | يحذف مجلدًا فارغًا | removes an empty folder
+
+touch | ينشئ ملفًا فارغًا، أو يحدّث تاريخه | makes an empty file, or renews its date
+
+cp | ينسخ ملفًا | copies a file
+  -r -R --recursive | المجلدات مع كل ما فيها | folders with everything in them
+  -a --archive | كل شيء كما هو، مع التواريخ والصلاحيات | everything as it is, with dates and permissions
+  -i --interactive | ويسأل قبل أن يستبدل ملفًا | asks before it replaces a file
+  -n --no-clobber | ولا يستبدل ملفًا موجودًا | never replaces a file
+  -f --force | من دون سؤال | without asking
+  -v --verbose | ويقول ما يفعله | and says what it does
+
+mv | ينقل ملفًا أو يغيّر اسمه | moves a file, or gives it another name
+  -i --interactive | ويسأل قبل أن يستبدل ملفًا | asks before it replaces a file
+  -n --no-clobber | ولا يستبدل ملفًا موجودًا | never replaces a file
+  -f --force | من دون سؤال | without asking
+  -v --verbose | ويقول ما يفعله | and says what it does
+
+rm | يحذف نهائيًا، لا إلى سلة المهملات | deletes for good, not into the bin
+  -r -R --recursive | المجلدات مع كل ما فيها | folders with everything in them
+  -f --force | من دون سؤال | without asking
+  -i | ويسأل قبل كل ملف | asks before each file
+  -v --verbose | ويقول ما يفعله | and says what it does
+  -d --dir | والمجلدات الفارغة | empty folders too
+
+ln | ينشئ رابطًا إلى ملف | makes a link to a file
+  -s --symbolic | رابطًا يدل على مكانه | one that points to its place
+
+gio trash | ينقل إلى سلة المهملات | moves into the bin
+gio open | يفتح الملف بالبرنامج المناسب | opens the file with the right program
+xdg-open | يفتح الملف بالبرنامج المناسب | opens the file with the right program
+
+find | يبحث عن ملفات | looks for files
+  -name= | بهذا الاسم | with this name
+  -iname= | بهذا الاسم، من دون تفريق بين الحروف الكبيرة والصغيرة | with this name, big or small letters
+  -type= | من هذا النوع: f للملفات وd للمجلدات | of this kind: f for files, d for folders
+  -size= | بهذا الحجم | of this size
+  -mtime= | تغيّرت قبل هذا العدد من الأيام | changed so many days ago
+  -delete | ويحذف ما يجده نهائيًا | and deletes what it finds, for good
+  -exec= | ويشغّل أمرًا على كل ملف يجده | and runs a command on each file it finds
+
+grep | يبحث عن كلام داخل الملفات | looks for words inside files
+  -r -R --recursive | في المجلد وكل ما فيه | in the folder and everything in it
+  -i --ignore-case | من دون تفريق بين الحروف الكبيرة والصغيرة | big and small letters alike
+  -n --line-number | مع أرقام الأسطر | with line numbers
+  -v --invert-match | الأسطر التي ليس فيها هذا الكلام | the lines without it
+  -l --files-with-matches | أسماء الملفات فقط | only the names of the files
+  -c --count | العدد فقط | only how many
+rg | يبحث عن كلام داخل الملفات | looks for words inside files
+
+sort | يرتب الأسطر | puts lines in order
+  -r --reverse | بالترتيب المعكوس | in reverse order
+  -n --numeric-sort | حسب الأرقام | by number
+  -h --human-numeric-sort | حسب الأحجام مثل 2K و1G | by sizes like 2K and 1G
+  -u --unique | من دون تكرار | each only once
+uniq | يحذف الأسطر المكررة المتتالية | drops lines that repeat
+  -c --count | مع عدد المرات | with how many times
+wc | يعدّ الأسطر والكلمات | counts lines and words
+  -l --lines | الأسطر فقط | only lines
+  -w --words | الكلمات فقط | only words
+diff | يعرض الفرق بين ملفين | shows how two files differ
+tee | يكتب الناتج في ملف ويعرضه أيضًا | writes what comes into a file, and shows it too
+sed | يغيّر الكلام في النص | changes words in a text
+  -i --in-place | في الملف نفسه، من دون رجوع | in the file itself, with no way back
+awk | يأخذ أعمدة من النص | takes columns out of a text
+xargs | يشغّل أمرًا على كل ما يصله | runs a command on everything it is given
+echo | يكتب هذا الكلام على الشاشة | prints these words
+printf | يكتب هذا الكلام على الشاشة | prints these words
+clear | يمسح الشاشة | clears the screen
+history | يعرض الأوامر السابقة | shows the commands from before
+man | يعرض شرح أمر | shows the manual of a command
+which | يقول أين يوجد البرنامج | says where a program is
+file | يقول ما نوع الملف | says what kind of file it is
+stat | يعرض معلومات عن الملف | shows what is known about a file
+exit | يغلق هذه الجلسة | ends this session
+export | يحفظ قيمة للبرامج التي تعمل بعده | keeps a value for the programs after it
+source | يشغّل ما في ملف داخل هذه الجلسة | runs a file inside this session
+alias | يعطي أمرًا اسمًا أقصر | gives a command a shorter name
+
+nano | يفتح الملف للتعديل هنا | opens the file to edit it here
+vim | يفتح الملف للتعديل هنا | opens the file to edit it here
+vi | يفتح الملف للتعديل هنا | opens the file to edit it here
+nvim | يفتح الملف للتعديل هنا | opens the file to edit it here
+code | يفتح الملف في VS Code | opens it in VS Code
+
+sudo | يشغّل ما بعده بصلاحيات مدير الجهاز | runs what follows as the administrator
+  -i | يفتح جلسة لمدير الجهاز | opens a session of the administrator
+  -u= --user= | باسم هذا المستخدم | as this user
+su | يدخل باسم مستخدم آخر | goes on as another user
+pkexec | يشغّل ما بعده بصلاحيات مدير الجهاز | runs what follows as the administrator
+passwd | يغيّر كلمة المرور | changes a password
+whoami | يقول من أنت على هذا الجهاز | says who you are on this computer
+chmod | يغيّر من يستطيع قراءة الملف أو تعديله أو تشغيله | changes who may read, change or run a file
+  -R --recursive | وكل ما في المجلد | and everything in the folder
+  +x | يسمح بتشغيله | lets it be run
+chown | يغيّر صاحب الملف | changes who owns a file
+  -R --recursive | وكل ما في المجلد | and everything in the folder
+
+apt | يدير برامج النظام | manages the programs of the system
+  -y --yes | من دون سؤال | without asking
+apt update | يحدّث قائمة البرامج المتاحة، ولا يغيّر برامجك | renews the list of programs, and changes none of yours
+apt upgrade | يحدّث البرامج المثبتة | updates the programs you have
+apt full-upgrade | يحدّث البرامج، وقد يحذف بعضها | updates the programs, and may remove some
+apt install | يثبّت برنامجًا | installs a program
+apt remove | يزيل برنامجًا | removes a program
+apt purge | يزيل برنامجًا مع إعداداته | removes a program and its settings
+apt autoremove | يزيل ما لم يعد مطلوبًا | removes what nothing needs any more
+apt search | يبحث عن برنامج | looks for a program
+apt list | يعرض البرامج | lists programs
+apt-get | يدير برامج النظام | manages the programs of the system
+apt-get update | يحدّث قائمة البرامج المتاحة، ولا يغيّر برامجك | renews the list of programs, and changes none of yours
+apt-get install | يثبّت برنامجًا | installs a program
+dpkg | يثبّت ملفات deb | installs deb files
+  -i --install | يثبّت هذا الملف | installs this file
+snap | يدير برامج من متجر Snap | manages programs of the Snap store
+snap install | يثبّت برنامجًا | installs a program
+snap remove | يزيل برنامجًا | removes a program
+flatpak | يدير برامج Flatpak | manages Flatpak programs
+flatpak install | يثبّت برنامجًا | installs a program
+
+ps | يعرض البرامج التي تعمل | shows the programs that run
+top | يعرض ما يشغل الجهاز الآن | shows what keeps the computer busy
+htop | يعرض ما يشغل الجهاز الآن | shows what keeps the computer busy
+kill | يوقف برنامجًا حسب رقمه | stops a program by its number
+  -9 -KILL | فورًا، وقد يضيع ما لم يُحفظ | at once, and unsaved work may be lost
+pkill | يوقف برامج حسب اسمها | stops programs by their name
+killall | يوقف كل البرامج التي لها هذا الاسم | stops all programs of this name
+df | يعرض المساحة الباقية على الأقراص | shows how much room the disks have
+  -h --human-readable | بوحدات مفهومة مثل GB | as people read it, like GB
+du | يعرض حجم المجلدات | shows how big folders are
+  -h --human-readable | بوحدات مفهومة مثل MB | as people read it, like MB
+  -s --summarize | المجموع فقط | only the sum
+free | يعرض الذاكرة الباقية | shows how much memory is free
+  -h --human | بوحدات مفهومة مثل GB | as people read it, like GB
+uname | يعرض اسم النظام | shows the name of the system
+date | يعرض التاريخ والوقت | shows date and time
+uptime | يقول منذ متى يعمل الجهاز | says how long the computer has run
+sleep | ينتظر هذا العدد من الثواني | waits so many seconds
+systemctl | يدير خدمات النظام | manages the services of the system
+systemctl status | يعرض حال خدمة | shows how a service is
+systemctl start | يشغّل خدمة | starts a service
+systemctl stop | يوقف خدمة | stops a service
+systemctl restart | يعيد تشغيل خدمة | starts a service anew
+systemctl enable | يشغّل خدمة مع كل إقلاع | starts a service with the computer
+journalctl | يعرض سجل النظام | shows the log of the system
+reboot | يعيد تشغيل الجهاز | restarts the computer
+shutdown | يطفئ الجهاز | turns the computer off
+poweroff | يطفئ الجهاز | turns the computer off
+
+tar | يجمع ملفات في ملف واحد، أو يخرجها منه | packs files into one, or takes them out
+  -x --extract | يخرج ما فيه | takes them out
+  -c --create | ينشئ ملفًا جديدًا | makes a new one
+  -t --list | يعرض ما فيه | lists what is in it
+  -z --gzip | مضغوطًا بصيغة gz | compressed as gz
+  -j --bzip2 | مضغوطًا بصيغة bz2 | compressed as bz2
+  -J --xz | مضغوطًا بصيغة xz | compressed as xz
+  -v --verbose | ويقول ما يفعله | and says what it does
+  -f= --file= | هذا الملف | this file
+  -C= --directory= | في هذا المجلد | in this folder
+zip | يضغط ملفات في ملف zip | packs files into a zip file
+  -r | المجلدات مع كل ما فيها | folders with everything in them
+unzip | يخرج ما في ملف zip | takes out what is in a zip file
+  -d= | إلى هذا المجلد | into this folder
+  -l | يعرض ما فيه فقط | only lists what is in it
+gzip | يضغط ملفًا | compresses a file
+gunzip | يفك ضغط ملف | unpacks a compressed file
+
+curl | ينزّل من الإنترنت | gets something from the internet
+  -o= --output= | في ملف بهذا الاسم | into a file of this name
+  -O --remote-name | في ملف بالاسم نفسه | into a file of the same name
+  -L --location | حتى لو تغيّر العنوان | even if the address has moved
+  -s --silent | من دون كلام | without a word
+  -S --show-error | إلا عند الخطأ | but tells what goes wrong
+  -f --fail | ويتوقف عند الخطأ | and stops at an error
+  -X= --request= | بهذه الطريقة | in this way
+  -H= --header= | مع هذه المعلومة | with this note
+  -d= --data= | ويرسل هذه البيانات | and sends this
+wget | ينزّل ملفًا من الإنترنت | gets a file from the internet
+  -O= | باسم هذا الملف | under this name
+ping | يفحص هل يجيب جهاز آخر | looks whether another computer answers
+ssh | يدخل إلى جهاز آخر | works on another computer
+  -p= | عبر هذا المنفذ | through this port
+  -i= | بهذا المفتاح | with this key
+scp | ينسخ ملفات بين جهازين | copies files between two computers
+  -r | المجلدات مع كل ما فيها | folders with everything in them
+rsync | ينسخ ما تغيّر فقط | copies only what has changed
+  -a --archive | كل شيء كما هو | everything as it is
+  -v --verbose | ويقول ما يفعله | and says what it does
+  --delete | ويحذف في الهدف ما ليس في المصدر | and deletes there what is not here
+  -n --dry-run | تجربة فقط، ولا يغيّر شيئًا | only tries, and changes nothing
+ip | يعرض إعدادات الشبكة | shows the network
+
+git | يحفظ مراحل عملك | keeps the stages of your work
+  -C= | في هذا المجلد | in this folder
+git init | يبدأ حفظ المراحل في هذا المجلد | begins to keep stages in this folder
+git clone | ينزّل نسخة من مشروع | gets a copy of a project
+  --depth= | آخر المراحل فقط | only the last stages
+git status | يعرض ما تغيّر منذ آخر حفظ | shows what changed since the last stage
+  -s --short | باختصار | in short
+git add | يختار ما يدخل في المرحلة التالية | chooses what goes into the next stage
+  -A --all | كل ما تغيّر | everything that changed
+git commit | يحفظ مرحلة من عملك | keeps a stage of your work
+  -m= --message= | مع هذا الوصف | with this note
+  -a --all | مع كل ما تغيّر | with everything that changed
+  --amend | بدل المرحلة السابقة | in place of the last one
+git push | يرسل المراحل إلى الخادم | sends your stages to the server
+  -u --set-upstream | ويتذكر المكان | and remembers where
+  -f --force | ويستبدل ما هناك، وقد يضيع عمل غيرك | and replaces what is there, others may lose work
+git pull | يأتي بالجديد من الخادم | brings what is new from the server
+git fetch | ينظر ما الجديد في الخادم | looks what is new on the server
+git log | يعرض المراحل السابقة | shows the stages so far
+  --oneline | سطر لكل مرحلة | a line for each
+git diff | يعرض ما تغيّر في الأسطر | shows what changed in the lines
+git show | يعرض مرحلة واحدة | shows one stage
+git branch | يعرض الفروع أو ينشئ فرعًا | lists branches, or makes one
+  -d --delete | يحذف هذا الفرع | deletes this branch
+  -D | يحذف هذا الفرع حتى لو ضاع ما فيه | deletes this branch even if its work is lost
+git checkout | ينتقل إلى فرع آخر، أو يعيد ملفًا كما كان | goes to another branch, or puts a file back
+  -b= | ينشئ فرعًا جديدًا | makes a new branch
+git switch | ينتقل إلى فرع آخر | goes to another branch
+  -c= --create= | ينشئ فرعًا جديدًا | makes a new branch
+git restore | يعيد الملفات كما كانت في آخر حفظ | puts files back to the last stage
+  --staged | من دون تغيير الملف نفسه | without a change to the file itself
+git merge | يدمج فرعًا في هذا الفرع | brings another branch into this one
+git rebase | ينقل مراحلك فوق فرع آخر | puts your stages on top of another branch
+git reset | يرجع إلى مرحلة سابقة | goes back to an earlier stage
+  --hard | ويرمي ما لم يُحفظ | and throws away what was not kept
+  --soft | ويبقي عملك | and keeps your work
+git clean | يحذف الملفات التي لا يعرفها Git | deletes files that Git doesn't know
+  -f --force | فعلًا | for real
+  -d | والمجلدات أيضًا | folders too
+  -x | وما يتجاهله أيضًا | what it ignores, too
+  -n --dry-run | تجربة فقط، ولا يحذف شيئًا | only tries, and deletes nothing
+git stash | يضع تغييراتك جانبًا | puts your changes aside
+gh | يتعامل مع GitHub | works with GitHub
+
+node | يشغّل برنامج JavaScript | runs a JavaScript program
+npm | يدير مكتبات JavaScript | manages JavaScript libraries
+npm install | يثبّت مكتبات هذا المشروع | installs the libraries of this project
+  -g --global | لكل المشاريع | for all projects
+  -D --save-dev | للعمل على المشروع فقط | only to work on the project
+npm run | يشغّل مهمة من مهام المشروع | runs a task of the project
+npm start | يشغّل المشروع | starts the project
+npm test | يشغّل اختبارات المشروع | runs the tests of the project
+npm init | يبدأ مشروعًا جديدًا | begins a new project
+npm uninstall | يزيل مكتبة | removes a library
+npx | يشغّل أداة من دون تثبيتها | runs a tool without installing it
+python3 | يشغّل برنامج Python | runs a Python program
+  -m= | هذه الأداة من أدوات Python | this tool of Python
+  -c= | هذا السطر | this line
+python | يشغّل برنامج Python | runs a Python program
+  -m= | هذه الأداة من أدوات Python | this tool of Python
+pip | يدير مكتبات Python | manages Python libraries
+pip install | يثبّت مكتبة | installs a library
+  -r= --requirement= | كل ما في هذا الملف | everything in this file
+pip uninstall | يزيل مكتبة | removes a library
+cargo | يبني برامج Rust | builds Rust programs
+cargo build | يبني البرنامج | builds the program
+cargo run | يبني البرنامج ويشغّله | builds the program and runs it
+cargo test | يشغّل الاختبارات | runs the tests
+make | يبني المشروع حسب خطواته المكتوبة | builds the project by its written steps
+docker | يدير برامج في صناديق معزولة | manages programs in closed boxes
+docker run | يشغّل صندوقًا | starts a box
+docker ps | يعرض الصناديق التي تعمل | shows the boxes that run
+docker stop | يوقف صندوقًا | stops a box
+bash | يشغّل ملف أوامر | runs a file of commands
+  -c= | هذه الأوامر | these commands
+sh | يشغّل ملف أوامر | runs a file of commands
+  -c= | هذه الأوامر | these commands
+
+claude | يبدأ محادثة مع Claude Code في هذا المجلد | begins a conversation with Claude Code in this folder
+  -c --continue | يكمل آخر محادثة | goes on with the last conversation
+  -r --resume | يختار محادثة سابقة ليكملها | chooses an earlier conversation to go on with
+  -p --print | يجيب مرة واحدة ثم يغلق | answers once and leaves
+  --model= | بهذا النموذج | with this model
+  --dangerously-skip-permissions | من دون أن يسألك قبل أي شيء | without asking you before anything
+claude update | يحدّث Claude Code | updates Claude Code
+codex | يبدأ محادثة مع Codex في هذا المجلد | begins a conversation with Codex in this folder
+gemini | يبدأ محادثة مع Gemini في هذا المجلد | begins a conversation with Gemini in this folder
+seaglass | يفتح جلسة في هذه الطرفية | opens a session in this terminal
+
+dd | ينسخ أقراصًا كاملة، وقد يمسح ما على القرص | copies whole disks, and can wipe one
+  of= | يكتب هنا | writes here
+  if= | يقرأ من هنا | reads from here
+mkfs | يهيئ قرصًا ويمسح كل ما عليه | formats a disk and wipes everything on it
+shred | يحذف ملفًا بلا رجعة | destroys a file beyond recovery
+truncate | يقصّ ملفًا أو يفرغه | cuts a file short, or empties it
+crontab | يدير المهام المؤقتة | manages tasks that run at set times
+  -e | يفتحها للتعديل | opens them to edit
+  -r | يحذفها كلها | deletes all of them

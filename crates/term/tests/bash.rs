@@ -909,3 +909,42 @@ fn the_output_comes_by_commands() {
     assert_eq!(failed, [false, true, false]);
     assert_eq!(sections[2].lines, []);
 }
+
+#[test]
+fn what_is_being_typed_is_told() {
+    let desk = Desk::new();
+    let typed = |what: &str| {
+        let longest = Duration::from_secs(1);
+        desk.until(what, |session| {
+            let shown = session.look(longest).and_then(|shown| shown.typed);
+            shown.is_some_and(|typed| typed.text + if typed.more { "+" } else { "" } == what)
+        });
+    };
+    write(&desk, "ls");
+    desk.shows("me1> ls");
+    assert_eq!(desk.session.look(LIMIT).expect("a screen").typed, None);
+    desk.session.send(Command::FollowTyping(true));
+    typed("ls");
+    write(&desk, " -la 'مرحبا بك'");
+    typed("ls -la 'مرحبا بك'");
+    // The cursor may stand anywhere in it.
+    write(&desk, "\x1b[D\x1b[D");
+    typed("ls -la 'مرحبا بك'");
+    write(&desk, "\x05\x15");
+    typed("");
+    write(&desk, "true\r");
+    desk.shows("me2>");
+    write(&desk, "echo 'a\rb");
+    typed("echo 'a\nb+");
+}
+
+#[test]
+fn a_program_that_hides_what_is_typed_is_known() {
+    let desk = Desk::new();
+    assert!(!desk.session.hides_typing());
+    write(&desk, "read -s word\r");
+    desk.until("it hides", Session::hides_typing);
+    write(&desk, "secret\r");
+    desk.shows("me2>");
+    desk.until("it shows again", |session| !session.hides_typing());
+}

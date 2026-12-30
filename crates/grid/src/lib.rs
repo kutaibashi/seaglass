@@ -8,8 +8,10 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 mod status;
+mod typed;
 
 pub use status::{Kind, Report, State};
+pub use typed::Typed;
 
 /// Who wrote a cell, as marked by the shell.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -258,6 +260,8 @@ pub struct Screen {
     pub failed: Vec<Failed>,
     /// The command to show above the first row, if that is wanted.
     pub on_top: Option<OnTop>,
+    /// The command that is being typed, if that is wanted.
+    pub typed: Option<Typed>,
     /// The program puts mixed text in order itself; show it as it came.
     pub as_received: bool,
     /// What the program calls itself, on one line. Never trust or run it.
