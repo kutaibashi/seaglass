@@ -1,43 +1,14 @@
 #include "alerts.h"
 
-#include <QDBusConnection>
-#include <QDBusMessage>
-#include <QDBusPendingCallWatcher>
-#include <QDBusPendingReply>
-
 #include <algorithm>
 #include <utility>
 
 #include "words.h"
 
-namespace {
-
-QDBusMessage call(const QString &method)
-{
-    const QString service = QStringLiteral("org.freedesktop.Notifications");
-    return QDBusMessage::createMethodCall(service, QStringLiteral("/org/freedesktop/Notifications"), service, method);
-}
-
-void close(uint id)
-{
-    QDBusMessage message = call(QStringLiteral("CloseNotification"));
-    message << id;
-    QDBusConnection::sessionBus().send(message);
-}
-
-} // namespace
-
 Alerts::Alerts(QObject *parent)
     : QObject(parent)
 {
-    QDBusConnection bus = QDBusConnection::sessionBus();
-    const auto listen = [&](const QString &signal, const char *slot) {
-        const QString name = QStringLiteral("org.freedesktop.Notifications");
-        bus.connect(name, QStringLiteral("/org/freedesktop/Notifications"), name, signal, this, slot);
-    };
-    listen(QStringLiteral("ActionInvoked"), SLOT(acted(uint, QString)));
-    listen(QStringLiteral("ActivationToken"), SLOT(tokenCame(uint, QString)));
-    listen(QStringLiteral("NotificationClosed"), SLOT(closed(uint)));
+    listen();
 }
 
 Alerts::~Alerts()
@@ -90,31 +61,10 @@ void Alerts::tell(int session, int kind, int code, const QString &text)
         body = name;
         break;
     }
-    QDBusMessage message = call(QStringLiteral("Notify"));
-    const Shown before = m_shown.value(session);
     // A question stays until it is seen.
-    const int time = static_cast<core::AlertKind>(kind) == core::AlertKind::NeedsYou ? 0 : -1;
-    message << QStringLiteral("Seaglass") << before.id << QStringLiteral("utilities-terminal") << head
-            // The desktop reads the body as a kind of HTML, and programs wrote it.
-            << body.toHtmlEscaped() << QStringList{QStringLiteral("default"), tr("Show")}
-            << QVariantMap{{QStringLiteral("suppress-sound"), true},
-                           {QStringLiteral("desktop-entry"), QStringLiteral("seaglass")}}
-            << time;
-    m_shown[session] = {before.id, false};
-    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, session] {
-        watcher->deleteLater();
-        const QDBusPendingReply<uint> reply = *watcher;
-        const auto shown = m_shown.find(session);
-        if (reply.isError() || shown == m_shown.end())
-            return;
-        if (shown->over) {
-            close(reply.value());
-            m_shown.erase(shown);
-        } else {
-            shown->id = reply.value();
-        }
-    });
+    const bool stays = static_cast<core::AlertKind>(kind) == core::AlertKind::NeedsYou;
+    m_shown[session].over = false;
+    show(session, head, body, stays);
 }
 
 void Alerts::takeBack(int session)

@@ -22,7 +22,7 @@ Inside::Inside(QDBusConnection bus, QObject *parent)
     bus.registerObject(path(), this, QDBusConnection::ExportScriptableSlots);
 }
 
-Inside::Answer Inside::ask(const QDBusConnection &bus, Wish wish, const QString &text, const QString &line)
+Inside::Answer Inside::ask(Wish wish, const QString &text, const QString &line)
 {
     QDBusMessage call = QDBusMessage::createMethodCall(OneWindow::name(), path(),
                                                        QStringLiteral("io.github.kutaibashi.Seaglass.Inside"),
@@ -30,7 +30,7 @@ Inside::Answer Inside::ask(const QDBusConnection &bus, Wish wish, const QString 
     // It must not start a window that nobody asked for.
     call.setAutoStartService(false);
     call << static_cast<int>(wish) << text << line;
-    const QDBusReply<int> answer = bus.call(call, QDBus::Block, 3000);
+    const QDBusReply<int> answer = QDBusConnection::sessionBus().call(call, QDBus::Block, 3000);
     const bool known = answer.isValid() && answer.value() >= 0 && answer.value() < static_cast<int>(Answer::Nobody);
     return known ? static_cast<Answer>(answer.value()) : Answer::Nobody;
 }

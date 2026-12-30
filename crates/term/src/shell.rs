@@ -161,12 +161,17 @@ fn place_of(path: &[u8]) -> Option<PathBuf> {
     of_disk.then(|| path.replace('/', "\\").into())
 }
 
-/// Whether a name on the screen means a file of another computer, such as
-/// `\\server\x`. Windows signs in there when a program only looks whether the
-/// file exists, and any text can hold such a name.
-pub(crate) fn leads_away(name: &str) -> bool {
-    let mut letters = name.chars().map(|letter| matches!(letter, '/' | '\\'));
-    cfg!(windows) && letters.next() == Some(true) && letters.next() == Some(true)
+/// Whether a path may lead to another computer, such as `\\server\x`. Windows
+/// signs in there when a program only looks whether the file exists, and any text
+/// can hold such a name. Only what begins with a disk is known to stay here.
+#[must_use]
+pub fn leads_away(path: &Path) -> bool {
+    use std::path::{Component, Prefix};
+    let stays = path.components().next().is_some_and(|first| {
+        matches!(first, Component::Prefix(it)
+            if matches!(it.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)))
+    });
+    cfg!(windows) && !stays
 }
 
 /// Whether the output of a command is a list, such as file names, whose rows
@@ -325,10 +330,16 @@ mod tests {
         ] {
             assert_eq!(folder_in(address, "desk"), None, "{address}");
         }
-        for name in [r"\\server\a", "//server/a", r"\/server/a", r"\\.\pipe\a"] {
-            assert!(leads_away(name), "{name}");
+        for name in [
+            r"\\server\a",
+            "//server/a",
+            r"\/server/a",
+            r"\\.\pipe\a",
+            r"\\?\UNC\s\a",
+        ] {
+            assert!(leads_away(Path::new(name)), "{name}");
         }
-        assert!(!leads_away(r"C:\a") && !leads_away("a//b") && !leads_away("/a"));
+        assert!(!leads_away(Path::new(r"C:\a")) && !leads_away(Path::new(r"\\?\C:\a")));
     }
 
     #[test]

@@ -1,13 +1,26 @@
 set_source_files_properties(qml/Look.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
+# What each system does its own way. The files of both have the same names.
+if(WIN32)
+  set(system windows)
+  set(system_sources src/windows/pipe.h src/windows/pipe.cpp)
+else()
+  set(system linux)
+endif()
+foreach(name folder_chooser global_key inside one_window tray wallet)
+  list(APPEND system_sources src/${system}/${name}.h src/${system}/${name}.cpp)
+endforeach()
+foreach(name alerts awake desktop_glass starting)
+  list(APPEND system_sources src/${system}/${name}.cpp)
+endforeach()
+set_source_files_properties(qml/${system}/DropWindow.qml PROPERTIES QT_RESOURCE_ALIAS qml/DropWindow.qml)
+
 # Everything but main(), so the tests use the same window.
 qt_add_library(terminal STATIC)
 qt_add_qml_module(terminal
   URI Seaglass
   SOURCES
     src/alerts.h src/alerts.cpp
-    src/tray.h src/tray.cpp
-    src/global_key.h src/global_key.cpp
     src/arguments.h src/arguments.cpp
     src/awake.h src/awake.cpp
     src/changes_model.h src/changes_model.cpp
@@ -15,14 +28,12 @@ qt_add_qml_module(terminal
     src/borders.h src/borders.cpp
     src/colours.h src/colours.cpp
     src/contrast.h src/contrast.cpp
-    src/folder_chooser.h src/folder_chooser.cpp
+    src/desktop_glass.h
     src/glass_window.h src/glass_window.cpp
+    src/starting.h
     src/interface.h src/interface.cpp
     src/keyboard.h src/keyboard.cpp
     src/library.h src/library.cpp
-    src/one_window.h src/one_window.cpp
-    src/inside.h src/inside.cpp
-    src/wallet.h src/wallet.cpp
     src/helper.h src/helper.cpp
     src/spoken.h src/spoken.cpp
     src/opening.h src/opening.cpp
@@ -44,6 +55,7 @@ qt_add_qml_module(terminal
     src/workspace.h src/workspace.cpp
     src/given_pictures.h src/given_pictures.cpp
     src/writing.h src/writing.cpp
+    ${system_sources}
   QML_FILES
     qml/AssistantIcon.qml
     qml/ChangesPanel.qml
@@ -62,7 +74,7 @@ qt_add_qml_module(terminal
     qml/OwnWindow.qml
     qml/SavedCommand.qml
     qml/SavedMessages.qml
-    qml/DropWindow.qml
+    qml/${system}/DropWindow.qml
     qml/FailedMarks.qml
     qml/FindBar.qml
     qml/Fix.qml
@@ -94,14 +106,28 @@ qt_add_qml_module(terminal
     qml/TopBar.qml
     qml/Veil.qml
     qml/WritingBox.qml)
-target_include_directories(terminal PUBLIC src)
-target_compile_options(terminal PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+target_include_directories(terminal PUBLIC src src/${system})
+if(MSVC)
+  set(strict /W4 /permissive- /utf-8)
+else()
+  set(strict -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+endif()
+target_compile_options(terminal PRIVATE ${strict})
 target_compile_definitions(terminal PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_CAST_TO_ASCII APP_VERSION="${PROJECT_VERSION}")
-target_link_libraries(terminal PUBLIC Qt6::Quick Qt6::DBus Qt6::Network KF6::WindowSystem core)
+target_link_libraries(terminal PUBLIC Qt6::Quick Qt6::Network core)
+if(WIN32)
+  target_compile_definitions(terminal PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _WIN32_WINNT=0x0A00)
+  target_link_libraries(terminal PUBLIC advapi32 dwmapi ole32 runtimeobject shell32 user32)
+  file(GLOB logo CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/packaging/logo/*.png")
+  qt_add_resources(terminal logo PREFIX /logo BASE "${CMAKE_SOURCE_DIR}/packaging/logo" FILES ${logo})
+else()
+  target_link_libraries(terminal PUBLIC Qt6::DBus KF6::WindowSystem)
+endif()
 
 # The words of the window in other languages.
-find_program(LRELEASE lrelease HINTS /usr/lib/qt6/bin /usr/lib64/qt6/bin REQUIRED)
-find_program(LUPDATE lupdate HINTS /usr/lib/qt6/bin /usr/lib64/qt6/bin REQUIRED)
+set(tools_of_qt "${QT6_INSTALL_PREFIX}/bin" /usr/lib/qt6/bin /usr/lib64/qt6/bin)
+find_program(LRELEASE lrelease HINTS ${tools_of_qt} REQUIRED)
+find_program(LUPDATE lupdate HINTS ${tools_of_qt} REQUIRED)
 set(arabic_words "${CMAKE_CURRENT_BINARY_DIR}/terminal_ar.qm")
 add_custom_command(OUTPUT "${arabic_words}"
   COMMAND "${LRELEASE}" -silent "${CMAKE_CURRENT_SOURCE_DIR}/i18n/terminal_ar.ts" -qm "${arabic_words}"
@@ -117,11 +143,21 @@ qt_add_resources(terminal assistants PREFIX /assistants BASE "${CMAKE_CURRENT_SO
 function(add_window_program name)
   qt_add_executable(${name} ${ARGN})
   set_target_properties(${name} PROPERTIES QT_QML_MODULE_NO_IMPORT_SCAN TRUE)
-  target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+  target_compile_options(${name} PRIVATE ${strict})
   target_link_libraries(${name} PRIVATE terminal terminalplugin terminalplugin_init)
 endfunction()
 
 add_window_program(seaglass src/main.cpp)
+if(WIN32)
+  # Its picture, and no black console beside the window.
+  set(resource "${CMAKE_SOURCE_DIR}/packaging/windows/seaglass.rc")
+  target_sources(seaglass PRIVATE "${resource}")
+  set_source_files_properties("${resource}" PROPERTIES COMPILE_DEFINITIONS
+    "SEAGLASS_VERSION=\"${PROJECT_VERSION}\";SEAGLASS_NUMBERS=${PROJECT_VERSION_MAJOR},${PROJECT_VERSION_MINOR},${PROJECT_VERSION_PATCH},0")
+  set_target_properties(seaglass PROPERTIES WIN32_EXECUTABLE ON)
+  # The tests of the window speak to the desktop of Linux.
+  return()
+endif()
 set_target_properties(seaglass PROPERTIES INSTALL_RPATH "")
 install(TARGETS seaglass RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(PROGRAMS "${keeper}" DESTINATION "${CMAKE_INSTALL_LIBEXECDIR}")

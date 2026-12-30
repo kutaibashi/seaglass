@@ -8,7 +8,7 @@ cp i18n/terminal_ar.ts "$copy"
 "$1" -silent -locations none src qml -ts "$copy"
 # What the core says is for programmers. The window has words for each of its
 # troubles.
-if grep -n 'what()' src/*.cpp; then
+if grep -n 'what()' src/*.cpp src/*/*.cpp; then
     echo "this shows English words of the core" >&2
     exit 1
 fi
@@ -17,7 +17,7 @@ if grep -nE 'error\.to_string\(\)' ../crates/bridge/src/*.rs ../crates/projects/
     exit 1
 fi
 # Words in the window that nobody can translate. A language names itself.
-if grep -nE '(text|name|title): *"[^"]*[[:alpha:]]' qml/*.qml | grep -vE '"(العربية|English|#[0-9a-f]{6})"'; then
+if grep -nE '(text|name|title): *"[^"]*[[:alpha:]]' qml/*.qml qml/*/*.qml | grep -vE '"(العربية|English|#[0-9a-f]{6})"'; then
     echo "this is not translated" >&2
     exit 1
 fi

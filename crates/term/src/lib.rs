@@ -53,4 +53,4 @@ pub use session::{
     Asked, Colours, Command, Ending, Found, Hint, Question, Session, SessionError, SessionOptions,
     Shown, USUAL_LINES,
 };
-pub use shell::{Program, Run, Shell, shell_program, usual_shell};
+pub use shell::{Program, Run, Shell, leads_away, shell_program, usual_shell};

@@ -432,7 +432,7 @@ private:
     struct
     {
         QPointF at;
-        ulong time = 0;
+        quint64 time = 0;
         Qt::MouseButton button = Qt::NoButton;
         quint8 count = 0;
     } m_click;

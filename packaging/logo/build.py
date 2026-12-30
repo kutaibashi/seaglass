@@ -9,6 +9,7 @@ drawing for 16 to 24 px; no blur, no glow, no shadow under the object.
 """
 import math
 import shutil
+import struct
 import subprocess
 from pathlib import Path
 
@@ -159,6 +160,17 @@ def plain(name, colour, title, tiny=False):
     write(name, title, f'<path fill="{colour}" fill-rule="evenodd" d="{piece}{cut}{bar}"/>')
 
 
+def for_windows():
+    """All sizes in the one file that Windows wants."""
+    pictures = [(size, (HERE / f"seaglass-{size}.png").read_bytes()) for size in (16, 24, 32, 48, 64, 256)]
+    at = 6 + 16 * len(pictures)
+    head, body = struct.pack("<HHH", 0, 1, len(pictures)), b""
+    for size, picture in pictures:
+        head += struct.pack("<BBBBHHII", size % 256, size % 256, 0, 0, 1, 32, len(picture), at + len(body))
+        body += picture
+    (HERE.parent / "windows/seaglass.ico").write_bytes(head + body)
+
+
 if __name__ == "__main__":
     full()
     small()
@@ -170,3 +182,4 @@ if __name__ == "__main__":
             drawing = HERE / ("seaglass-small.svg" if size < 32 else "seaglass.svg")
             picture = HERE / f"seaglass-{size}.png"
             subprocess.run([vectorcraft, "convert", drawing, picture, "--width", str(size), "--background", "transparent"], check=True)
+    for_windows()

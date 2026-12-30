@@ -20,7 +20,7 @@ public:
     static QString name();
     static QString path();
 
-    explicit OneWindow(const QDBusConnection &bus, QObject *parent = nullptr);
+    explicit OneWindow(const QDBusConnection &bus = QDBusConnection::sessionBus(), QObject *parent = nullptr);
 
     /// Whether this is the first, or the only one that answers.
     bool claim();

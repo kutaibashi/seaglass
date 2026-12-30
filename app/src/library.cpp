@@ -95,7 +95,7 @@ QString nameOf(const QString &folder)
 QString shortened(const QString &folder)
 {
     const QString home = QDir::homePath();
-    return folder == home || folder.startsWith(home + u'/') ? u'~' + folder.sliced(home.size()) : folder;
+    return QDir::toNativeSeparators(folder == home || folder.startsWith(home + u'/') ? u'~' + folder.sliced(home.size()) : folder);
 }
 
 } // namespace
@@ -356,7 +356,7 @@ void Library::takeFound()
         row.group = Group::Talks;
         row.key = toQt(talk.conversation);
         row.account = toQt(talk.account);
-        row.folder = toQt(talk.folder);
+        row.folder = pathOf(talk.folder);
         row.title = marked(talk.title, false);
         row.line = marked(talk.line, false);
         if (row.line == row.title)
@@ -374,7 +374,7 @@ void Library::takeFound()
         row.key = toQt(command.line);
         row.title = marked(command.spans, true);
         row.isCode = true;
-        row.place = nameOf(toQt(command.folder));
+        row.place = nameOf(pathOf(command.folder));
         row.when = timeOf(command.at);
         if (command.failed)
             row.note = tr("failed");

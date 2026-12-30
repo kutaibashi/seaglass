@@ -166,7 +166,7 @@ void Reading::begin(int host, int session, const core::ConversationData &talk, c
     m_session = session;
     m_account = toQt(talk.account);
     m_conversation = toQt(talk.conversation);
-    m_folder = file.isEmpty() ? toQt(talk.folder) : QFileInfo(file).absolutePath();
+    m_folder = file.isEmpty() ? pathOf(talk.folder) : QFileInfo(file).absolutePath();
     m_file = file;
     m_open = true;
     ask();

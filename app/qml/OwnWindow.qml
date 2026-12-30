@@ -89,6 +89,7 @@ Window {
             id: glass
 
             hangs: own.drops
+            night: Look.night
             anchors.fill: parent
             panels: [body]
         }

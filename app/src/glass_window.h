@@ -19,6 +19,8 @@ class Glass : public QQuickItem
     /// The window hangs from the upper edge of the screen. Nobody moves it, and
     /// it slides down and up.
     Q_PROPERTY(bool hangs READ hangs WRITE setHangs NOTIFY hangsChanged)
+    /// The colours are those of the night. The glass of Windows follows them.
+    Q_PROPERTY(bool night READ night WRITE setNight NOTIFY nightChanged)
 
 public:
     explicit Glass(QQuickItem *parent = nullptr);
@@ -29,6 +31,8 @@ public:
     bool blurred() const { return m_blurred; }
     bool hangs() const { return m_hangs; }
     void setHangs(bool hangs);
+    bool night() const { return m_night; }
+    void setNight(bool night);
     /// The edges of the window that a press at a point pulls.
     Qt::Edges edgesAt(QPointF at) const;
     /// Where the desktop is blurred, in the units of the window.
@@ -37,6 +41,7 @@ public:
 Q_SIGNALS:
     void blurredChanged();
     void hangsChanged();
+    void nightChanged();
 
 protected:
     void componentComplete() override;
@@ -54,6 +59,8 @@ private:
     QList<QQuickItem *> m_panels;
     bool m_blurred = false;
     bool m_hangs = false;
+    bool m_night = false;
+    bool m_wasNight = false;
     QRegion m_region;
     QPointF m_pressed;
 };

@@ -2,6 +2,7 @@
 
 #include <QByteArray>
 #include <QDateTime>
+#include <QDir>
 #include <QString>
 
 #include "rust/cxx.h"
@@ -21,6 +22,12 @@ inline rust::String toRustString(const QString &text)
 inline QString toQt(const rust::String &text)
 {
     return QString::fromUtf8(text.data(), static_cast<qsizetype>(text.size()));
+}
+
+/// A folder or file that the core names, as the rest of the window writes them.
+inline QString pathOf(const rust::String &place)
+{
+    return QDir::fromNativeSeparators(toQt(place));
 }
 
 /// When something was, short. Digits stay Western in every language.

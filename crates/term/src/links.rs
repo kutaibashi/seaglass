@@ -230,7 +230,7 @@ fn file_in(word: &str, folder: &Path) -> Option<Target> {
             Some(rest) => std::env::home_dir()?.join(rest),
             None => folder.join(name),
         };
-        (!name.is_empty() && !leads_away(name) && path.exists()).then_some(path)
+        (!name.is_empty() && !leads_away(&path) && path.exists()).then_some(path)
     };
     if let Some(path) = find(word) {
         return Some(Target::File { path, line: None });
@@ -386,6 +386,13 @@ mod tests {
         };
         assert_eq!(found(&whole, Path::new("C:\\")), target(Some(42)));
         assert!(found("at .\\^a.ts", here).is_some());
+        for name in [
+            r"~/\\localhost\C$\Windows",
+            r"~\\\localhost\C$\Windows",
+            "~///localhost/C$/Windows",
+        ] {
+            assert_eq!(found(&format!("^{name}"), here), None, "{name}");
+        }
         // The same file by way of a server: nobody is asked for it.
         let away = whole.replacen(':', "$", 1);
         assert_eq!(found(&format!("\\\\localhost\\{away}"), here), None);

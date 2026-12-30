@@ -1,8 +1,7 @@
 #include "glass_window.h"
 
+#include "desktop_glass.h"
 #include "one_window.h"
-
-#include <KWindowEffects>
 
 #include <QGuiApplication>
 #include <QQuickWindow>
@@ -104,8 +103,17 @@ void Glass::setHangs(bool hangs)
         return;
     m_hangs = hangs;
     if (hangs && window())
-        KWindowEffects::slideWindow(window(), KWindowEffects::TopEdge);
+        DesktopGlass::hang(window());
     Q_EMIT hangsChanged();
+}
+
+void Glass::setNight(bool night)
+{
+    if (night == m_night)
+        return;
+    m_night = night;
+    polish();
+    Q_EMIT nightChanged();
 }
 
 void Glass::raise(const QString &token)
@@ -134,22 +142,23 @@ void Glass::itemChange(ItemChange change, const ItemChangeData &data)
     if (change == ItemSceneChange && data.window)
         connect(data.window, &QWindow::visibilityChanged, this, &QQuickItem::polish);
     if (change == ItemSceneChange && data.window && m_hangs)
-        KWindowEffects::slideWindow(data.window, KWindowEffects::TopEdge);
+        DesktopGlass::hang(data.window);
     QQuickItem::itemChange(change, data);
 }
 
 void Glass::updatePolish()
 {
-    const bool blurred = KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind);
+    const bool blurred = DesktopGlass::blurs();
     if (blurred != m_blurred) {
         m_blurred = blurred;
         Q_EMIT blurredChanged();
     }
     QRegion now = region();
-    if (now == m_region || !window())
+    if (!window() || (now == m_region && m_night == m_wasNight))
         return;
     m_region = std::move(now);
-    KWindowEffects::enableBlurBehind(window(), !m_region.isEmpty(), m_region);
+    m_wasNight = m_night;
+    DesktopGlass::blur(window(), m_region, m_night);
 }
 
 void Glass::hoverMoveEvent(QHoverEvent *event)

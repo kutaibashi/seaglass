@@ -8,6 +8,8 @@
 
 namespace {
 
+constexpr int OfWindows = 100'000;
+
 struct Reasons
 {
     Q_DECLARE_TR_FUNCTIONS(Reasons)
@@ -25,7 +27,9 @@ QString reason(int number)
     case EPERM:
         return Reasons::tr("permission is missing");
     case ENOSPC:
+#ifdef EDQUOT
     case EDQUOT:
+#endif
         return Reasons::tr("the disk is full");
     case EROFS:
         return Reasons::tr("the disk can only be read");
@@ -46,7 +50,8 @@ QString reason(int number)
     case 0:
         return Reasons::tr("the reason is unknown");
     default:
-        return Reasons::tr("error %1 of the system").arg(number);
+        // The core marks what only Windows knows by a large number.
+        return Reasons::tr("error %1 of the system").arg(number > OfWindows ? number - OfWindows : number);
     }
 }
 

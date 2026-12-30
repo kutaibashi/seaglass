@@ -488,6 +488,7 @@ Window {
         Glass {
             id: glass
 
+            night: Look.night
             anchors.fill: parent
             panels: [body]
         }

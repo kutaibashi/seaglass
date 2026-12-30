@@ -46,7 +46,7 @@ quint32 number(int id)
 /// A folder that says nothing about a session.
 bool isPlain(const QString &folder, const QString &projectFolder)
 {
-    return folder == projectFolder || folder == QDir::homePath() || folder == QLatin1String("/");
+    return folder == projectFolder || folder == QDir::homePath() || QDir(folder).isRoot();
 }
 
 /// Names, each once, with how often it is there.
@@ -310,7 +310,7 @@ QString Workspace::folderNameOf(int session) const
 
 void Workspace::makeFolder(const QString &name)
 {
-    if (const QString folder = toQt(m_desk->make_folder(toRust(name.toUtf8()))); !folder.isEmpty())
+    if (const QString folder = pathOf(m_desk->make_folder(toRust(name.toUtf8()))); !folder.isEmpty())
         addProject(QUrl::fromLocalFile(folder));
 }
 
@@ -520,7 +520,7 @@ void Workspace::look()
             row.project = project.id;
             row.projectName = project.title;
             row.colour = project.colour;
-            row.folder = toQt(session.folder);
+            row.folder = pathOf(session.folder);
             row.name = toQt(session.name);
             row.claude = session.claude;
             row.assistant = toQt(session.assistant);
@@ -564,7 +564,7 @@ void Workspace::look()
         row.id = static_cast<int>(project.id);
         row.project = row.id;
         row.title = toQt(project.name);
-        row.folder = toQt(project.folder);
+        row.folder = pathOf(project.folder);
         row.keeps = project.keeps;
         row.colour = project.colour;
         row.account = toQt(project.account);
@@ -575,7 +575,7 @@ void Workspace::look()
     if (others) {
         Row row;
         row.kind = RowsModel::Kind::Other;
-        const auto isAtHome = [](const auto &session) { return session.project != 0 || toQt(session.folder) == QDir::homePath(); };
+        const auto isAtHome = [](const auto &session) { return session.project != 0 || pathOf(session.folder) == QDir::homePath(); };
         row.title = std::ranges::all_of(view.sessions, isAtHome) ? tr("Home") : tr("Other");
         rows.push_back(row);
         row.title.clear();
@@ -984,7 +984,7 @@ QString Workspace::workFolder(int session) const
     if (pane == panes.end())
         return {};
     const core::ConversationData talk = m_desk->conversation(number(session));
-    return pane->claude && !talk.folder.empty() ? toQt(talk.folder) : pane->folder;
+    return pane->claude && !talk.folder.empty() ? pathOf(talk.folder) : pane->folder;
 }
 
 QStringList Workspace::accounts()

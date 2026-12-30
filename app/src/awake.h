@@ -27,12 +27,13 @@ Q_SIGNALS:
 
 private:
     void look();
+    // How this system is asked, in the folder of the system.
     void ask();
     void letGo();
 
     Workspace *m_workspace = nullptr;
     bool m_wanted = false;
-    /// The desktop has not answered yet.
+    /// The desktop has not answered yet. Only Linux answers later.
     bool m_asking = false;
     std::optional<uint> m_cookie;
 };

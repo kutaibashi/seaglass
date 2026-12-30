@@ -6,12 +6,12 @@
 #include <QQuickWindow>
 
 #include <algorithm>
-#include <cstdio>
 
 #include "arguments.h"
 #include "inside.h"
 #include "interface.h"
 #include "one_window.h"
+#include "starting.h"
 #include "workspace.h"
 
 namespace {
@@ -22,8 +22,7 @@ int tell(int &argc, char *argv[], const QStringList &arguments, Start::What what
     QCoreApplication app(argc, argv);
     prepareWords(app, QLocale::system());
     // Again, now that the words are there.
-    const QByteArray words = readArguments(arguments, QDir::currentPath()).words.toLocal8Bit() + '\n';
-    std::fputs(words.constData(), what == Start::Tell ? stdout : stderr);
+    Starting::say(readArguments(arguments, QDir::currentPath()).words, what != Start::Tell);
     return what == Start::Tell ? 0 : 2;
 }
 
@@ -40,7 +39,7 @@ int askInside(int &argc, char *argv[], const Start &start)
     const bool says = start.what == Start::Say;
     const Inside::Wish wish = says ? Inside::Wish::Say : start.what == Start::Show ? Inside::Wish::Show : Inside::Wish::Open;
     QString why;
-    switch (Inside::ask(QDBusConnection::sessionBus(), wish, says ? start.words : start.folder, start.line)) {
+    switch (Inside::ask(wish, says ? start.words : start.folder, start.line)) {
     case Inside::Answer::Done:
         return 0;
     case Inside::Answer::Off:
@@ -59,7 +58,7 @@ int askInside(int &argc, char *argv[], const Start &start)
         why = Main::tr("Seaglass has no window that answers.");
         break;
     }
-    std::fputs((why.toLocal8Bit() + '\n').constData(), stderr);
+    Starting::say(why, true);
     return 1;
 }
 
@@ -67,8 +66,8 @@ int askInside(int &argc, char *argv[], const Start &start)
 QString keeper()
 {
     const QDir here(QCoreApplication::applicationDirPath());
-    for (const char *place : {"seaglass-keeper", "../libexec/seaglass-keeper"}) {
-        const QFileInfo program(here.filePath(QLatin1StringView(place)));
+    for (const QString &place : Starting::keepers()) {
+        const QFileInfo program(here.filePath(place));
         if (program.isExecutable())
             return program.canonicalFilePath();
     }
@@ -81,9 +80,7 @@ int main(int argc, char *argv[])
 {
     // Qt takes the token out of the surroundings while it starts.
     const QString token = qEnvironmentVariable("XDG_ACTIVATION_TOKEN");
-    QStringList arguments;
-    for (int i = 1; i < argc; ++i)
-        arguments += QString::fromLocal8Bit(argv[i]);
+    const QStringList arguments = Starting::arguments(argc, argv);
     // All of them are ours. What Qt would take can be set in the surroundings.
     argc = std::min(argc, 1);
     const Start start = readArguments(arguments, QDir::currentPath());
@@ -99,7 +96,7 @@ int main(int argc, char *argv[])
     if (!start.folder.isEmpty())
         QDir::setCurrent(start.folder);
     const QString here = QDir::currentPath();
-    OneWindow one(QDBusConnection::sessionBus());
+    OneWindow one;
     const auto handOver = [&] {
         if (!start.command.isEmpty())
             return one.handOver(here, start.command, start.title, token);
@@ -108,7 +105,8 @@ int main(int argc, char *argv[])
     if (!one.claim() && handOver())
         return 0;
 
-    Inside inside(QDBusConnection::sessionBus());
+    Inside inside;
+    Starting::prepare(app);
     prepareInterface(app, QLocale::system());
     Workspace::folderNamed = !start.folder.isEmpty();
     Workspace::firstCommand = start.command;

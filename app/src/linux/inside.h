@@ -32,11 +32,11 @@ public:
         Nobody,
     };
 
-    explicit Inside(QDBusConnection bus, QObject *parent = nullptr);
+    explicit Inside(QDBusConnection bus = QDBusConnection::sessionBus(), QObject *parent = nullptr);
     void setWorkspace(Workspace *workspace) { m_workspace = workspace; }
 
     /// Asks the window of this person. `line` is a command for a new session.
-    static Answer ask(const QDBusConnection &bus, Wish wish, const QString &text, const QString &line);
+    static Answer ask(Wish wish, const QString &text, const QString &line);
 
 public Q_SLOTS:
     Q_SCRIPTABLE int Ask(int wish, const QString &text, const QString &line);

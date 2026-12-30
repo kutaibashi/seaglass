@@ -21,6 +21,13 @@ Opening edit(const QString &path, int line, const QString &editor)
     const QString program = QStandardPaths::findExecutable(words.takeFirst());
     if (program.isEmpty())
         return {};
+#ifdef Q_OS_WIN
+    // The shell that runs such a file takes these for its own signs, also in the
+    // name of a file.
+    const bool isScript = program.endsWith(QStringLiteral(".cmd"), Qt::CaseInsensitive) || program.endsWith(QStringLiteral(".bat"), Qt::CaseInsensitive);
+    if (isScript && std::ranges::any_of(path, [](QChar letter) { return QStringView(u"\"%&|<>^!").contains(letter); }))
+        return {};
+#endif
     const QString file = QStringLiteral("{file}");
     const QString number = QStringLiteral("{line}");
     if (!editor.contains(file))
@@ -44,7 +51,13 @@ Opening openingOf(const QUrl &address, int line, const QString &editor)
     const QFileInfo file(address.toLocalFile());
     if (file.isDir())
         return {{}, {}, address};
-    const QMimeType type = QMimeDatabase().mimeTypeForFile(file);
+#ifdef Q_OS_WIN
+    // It opens a file by its name alone, whatever is in it.
+    constexpr auto How = QMimeDatabase::MatchExtension;
+#else
+    constexpr auto How = QMimeDatabase::MatchDefault;
+#endif
+    const QMimeType type = QMimeDatabase().mimeTypeForFile(file, How);
     const auto is = [&](const char *name) { return type.inherits(QLatin1StringView(name)); };
     if (is("text/plain")) {
         const Opening edited = edit(file.absoluteFilePath(), line, editor);

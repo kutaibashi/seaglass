@@ -1347,7 +1347,7 @@ void TerminalView::mousePressEvent(QMouseEvent *event)
     const QStyleHints *hints = QGuiApplication::styleHints();
     const QPointF moved = event->position() - m_click.at;
     const bool again = event->button() == m_click.button
-        && event->timestamp() - m_click.time < static_cast<ulong>(hints->mouseDoubleClickInterval())
+        && event->timestamp() - m_click.time < static_cast<quint64>(hints->mouseDoubleClickInterval())
         && moved.manhattanLength() < hints->mouseDoubleClickDistance();
     if (event->button() == Qt::LeftButton && event->modifiers() == Qt::ControlModifier) {
         const core::MouseEvent at =

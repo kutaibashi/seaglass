@@ -43,6 +43,11 @@ private:
         bool over = false;
     };
 
+    // How this system is asked, in the folder of the system.
+    void listen();
+    void show(int session, const QString &head, const QString &body, bool stays);
+    static void close(uint id);
+
     void tell(int session, int kind, int code, const QString &text);
     void takeBack(int session);
     void takeBackGone();
