@@ -138,7 +138,7 @@ pub fn read(line: &str) -> Line {
 }
 
 fn join_at(rest: &str) -> Option<(Join, usize)> {
-    const SIGNS: [(&str, Join); 15] = [
+    const SIGNS: [(&str, Join); 16] = [
         ("&>>", Join::Onto),
         ("2>&1", Join::Then),
         ("&&", Join::And),
@@ -147,6 +147,7 @@ fn join_at(rest: &str) -> Option<(Join, usize)> {
         ("2>>", Join::Errors),
         ("2>", Join::Errors),
         (">>", Join::Onto),
+        (">|", Join::Into),
         (">", Join::Into),
         ("<", Join::From),
         ("|", Join::Pipe),

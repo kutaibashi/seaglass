@@ -22,7 +22,7 @@ use term::{
     end_lasting, find_lasting, is_below,
 };
 
-use crate::amount::amount;
+use crate::amount::{LONGEST, amount, paths};
 use crate::chores::chores;
 use crate::errand::line_of;
 use crate::ffi::{
@@ -1609,6 +1609,7 @@ impl Desk {
         use explain::danger::{DangerKind, danger, say};
         let shell = self.live.get(&id)?.session.shell();
         let folder = shell.folder.unwrap_or_else(|| self.home.clone());
+        let end = Instant::now() + LONGEST;
         let around = explain::around::Around {
             folder: &folder,
             home: &self.home,
@@ -1616,6 +1617,10 @@ impl Desk {
             length: &|path| {
                 let about = path.metadata().ok()?;
                 about.is_file().then_some(about.len())
+            },
+            stands_for: &|path| {
+                let found = (Instant::now() < end).then(|| paths(path, true)).flatten();
+                found.unwrap_or_default()
             },
         };
         let warning = danger(line, &around)?;
@@ -4787,6 +4792,47 @@ mod tests {
         ] {
             assert_eq!(warned(&room, id, line).2, "", "{line}");
         }
+    }
+
+    #[test]
+    fn copying_over_a_file_is_noticed_on_the_disk() {
+        let (room, id) = among_files();
+        let title = |line: &str| {
+            let (grave, safer, title) = warned(&room, id, line);
+            assert_eq!((grave, safer), (false, None), "{line}");
+            title
+        };
+        for (line, expected) in [
+            (
+                "cp old/a.txt other.txt",
+                "This replaces the file other.txt.",
+            ),
+            (
+                "mv *.txt old && cp keep/b.txt old/a.txt",
+                "This replaces the file old/a.txt.",
+            ),
+            ("cp -r keep/. keep2 && cp -r keep/* old", ""),
+            (
+                "cp keep/b.txt keep/c.txt",
+                "This replaces the file keep/c.txt.",
+            ),
+            ("cp other.txt new.txt", ""),
+            ("cp other.txt old/", ""),
+        ] {
+            assert_eq!(title(line), expected, "{line}");
+        }
+        let folder = room.home().join("موقعي");
+        std::fs::create_dir_all(folder.join("copy/keep")).expect("a folder");
+        std::fs::write(folder.join("copy/keep/b.txt"), "b").expect("a file");
+        assert_eq!(
+            title("cp -r keep copy"),
+            "This replaces the file copy/keep/b.txt."
+        );
+        assert_eq!(title("mv keep copy"), "");
+        assert_eq!(
+            title("bash -c 'cd old && cp ../notes.txt a.txt'"),
+            "This replaces the file a.txt."
+        );
     }
 
     #[test]

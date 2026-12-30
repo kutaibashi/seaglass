@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use explain::danger::{Amount, Named};
 
 /// Nobody waits longer for a number.
-const LONGEST: Duration = Duration::from_millis(150);
+pub(crate) const LONGEST: Duration = Duration::from_millis(150);
 const MOST: usize = 20_000;
 
 /// How many files and folders these stand for, with all that is inside. None when
@@ -31,7 +31,7 @@ pub(crate) fn amount(files: &[Named]) -> Option<Amount> {
 }
 
 /// The files a path stands for. Patterns are only known in its last part.
-fn paths(path: &Path, pattern: bool) -> Option<Vec<PathBuf>> {
+pub(crate) fn paths(path: &Path, pattern: bool) -> Option<Vec<PathBuf>> {
     if !pattern {
         // What isn't there will not be deleted.
         let there = path.symlink_metadata().is_ok();

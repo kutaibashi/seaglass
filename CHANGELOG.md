@@ -6,6 +6,9 @@ What is new in each version, for people who use Seaglass.
 
 The question before commands that can't be undone looks closer:
 
+- `cp` and `mv` ask before they replace a file that is there.
+- The same commands are known in other spellings, such as `bash -c 'rm …'`, `… | xargs rm`, `{ rm …; }`, `>|`,
+  `git -C folder reset --hard` or `git push origin +main`.
 - Every danger in a line is named, the gravest first, and the files of all its deletions are counted together. Moving to the
   bin is offered only when nothing else in the line can be lost.
 - It follows `cd`, so the number is that of the folder in which the command will run. Where the folder can't be known, it gives

@@ -17,6 +17,9 @@ pub struct Around<'a> {
     pub is_folder: &'a dyn Fn(&Path) -> bool,
     /// How long the file at a place is. None if there is none.
     pub length: &'a dyn Fn(&Path) -> Option<u64>,
+    /// The files and folders for which a path with a pattern in its last part
+    /// stands. None of them if they can't be known.
+    pub stands_for: &'a dyn Fn(&Path) -> Vec<PathBuf>,
 }
 
 /// Where a word leads from a folder, with its patterns still in it.
@@ -112,14 +115,18 @@ pub(crate) struct Way<'a> {
     scope: Scope,
     /// What was known outside of the brackets that are open.
     outside: Vec<Scope>,
+    /// How many conditions and loops are open. What stands in them may not run.
+    perhaps: usize,
 }
 
 impl<'a> Way<'a> {
-    pub(crate) fn new(around: &'a Around<'a>) -> Self {
+    /// Begins in a folder, if it is known.
+    pub(crate) fn new(folder: Option<PathBuf>, around: &'a Around<'a>) -> Self {
         Self {
             around,
-            scope: Scope::at(Some(around.folder.to_owned())),
+            scope: Scope::at(folder),
             outside: Vec::new(),
+            perhaps: 0,
         }
     }
 
@@ -148,6 +155,15 @@ impl<'a> Way<'a> {
 
     /// Goes on behind a command. `words` are its words without `sudo` and the like.
     pub(crate) fn leave(&mut self, step: &Step, words: &[Word]) {
+        let first = step.words.first().map_or("", |word| word.text.as_str());
+        self.perhaps += usize::from(matches!(
+            first,
+            "if" | "while" | "until" | "for" | "case" | "select"
+        ));
+        let perhaps = self.perhaps > 0;
+        if matches!(first, "fi" | "done" | "esac") {
+            self.perhaps = self.perhaps.saturating_sub(1);
+        }
         let scope = &mut self.scope;
         let joined = step.leads.unwrap_or(Join::Then);
         // In a pipe, each command has a shell of its own.
@@ -156,7 +172,7 @@ impl<'a> Way<'a> {
             scope.sure = false;
         } else if !scope.is_skipped() {
             let target = target(words, scope.now.as_deref(), self.around)
-                .filter(|_| scope.joined != Join::Or);
+                .filter(|_| scope.joined != Join::Or && !perhaps);
             scope.moved |= !scope.sure;
             scope.sure &= target.is_some();
             scope.before = std::mem::replace(&mut scope.now, target);
@@ -225,8 +241,9 @@ mod tests {
             home: Path::new("/home/me"),
             is_folder: &|path| !path.ends_with("missing"),
             length: &|_| None,
+            stands_for: &|_| Vec::new(),
         };
-        let mut way = Way::new(&around);
+        let mut way = Way::new(Some(around.folder.to_owned()), &around);
         (read(line).steps.iter())
             .map(|step| {
                 let here = way.enter(step);
@@ -298,6 +315,7 @@ mod tests {
             "test -d a || cd a && ls",
             "test -d a && cd a || ls",
             "for x in *; do cd $x; ls",
+            "for x in *; do ls; cd a; done; ls",
             "if cd a; then ls",
         ] {
             assert_eq!(last(line), "?", "{line}");

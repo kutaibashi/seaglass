@@ -993,6 +993,7 @@ Commands that can't be undone wait for a second word, and the bin is offered ins
     core bridge desk::the_folder_a_line_goes_to_counts
     core bridge desk::the_home_folder_is_known_by_all_its_names
     core bridge desk::cutting_a_file_is_told_from_making_it_longer
+    core bridge desk::copying_over_a_file_is_noticed_on_the_disk
     window beginners deletingWaitsForASecondWord
     window beginners theBinIsPutInItsPlace
     window beginners theAnswersFitIntoANarrowWindow

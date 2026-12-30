@@ -3,6 +3,7 @@
 //! Only what is known is stopped. That a command isn't named here says nothing
 //! about it.
 
+use std::ffi::OsStr;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
@@ -23,6 +24,10 @@ pub enum DangerKind {
     Overwrites,
     /// A file that is there loses its end, or all that is in it.
     Cuts,
+    /// `cp` or `mv` puts another file in the place of one that is there.
+    Replaces,
+    /// Every file is deleted whose name comes from the command before.
+    DeletesListed,
     /// A disk is written over.
     Disk,
     /// Git throws away what was changed and not kept.
@@ -111,6 +116,12 @@ impl Found {
         }
     }
 
+    /// Whether a file has something in it that would be lost now.
+    fn is_there(&self, path: &Path, around: &Around) -> bool {
+        (around.length)(path).is_some_and(|length| length > 0)
+            && !self.gone.iter().any(|gone| path.starts_with(gone))
+    }
+
     fn warning(mut self, line: &str) -> Option<Warning> {
         self.dangers.sort_by_key(|danger| !danger.kind.is_grave());
         let only = (self.dangers.iter()).all(|danger| danger.kind == DangerKind::Deletes);
@@ -131,53 +142,136 @@ impl Found {
 /// Everything in a line that can't be undone.
 #[must_use]
 pub fn danger(line: &str, around: &Around) -> Option<Warning> {
-    let read = read(line);
-    // The shell waits for the rest first.
-    if read.open.is_some() {
-        return None;
-    }
     let mut found = Found::default();
-    let mut way = Way::new(around);
-    let mut gets = false;
-    for step in &read.steps {
-        let here = way.enter(step);
-        let here = here.as_deref();
-        let (words, helped) = without_leaders(&step.words);
-        of_step(line, words, helped, here, around, &mut found);
-        let name = name(words);
-        if gets && matches!(name, "sh" | "bash" | "zsh" | "python3" | "python") {
-            found.add(DangerKind::RunsUnseen, Vec::new(), false);
-        }
-        let passes = (step.joined.as_ref()).is_some_and(|(join, _)| *join == Join::Pipe);
-        gets = passes && (gets || matches!(name, "curl" | "wget"));
-        writes_over(step, here, around, &mut found);
-        // With `sudo`, only that command goes there.
-        way.leave(step, if helped { &[] } else { words });
-    }
+    let folder = Some(around.folder.to_owned());
+    look(line, folder, 0, around, &mut found);
     found.warning(line)
 }
 
-/// The words without `sudo` and the like, and whether there was one.
-fn without_leaders(words: &[Word]) -> (&[Word], bool) {
-    let mut words = words;
-    let mut helped = false;
-    while let Some(first) = words.first() {
-        let leader = matches!(
-            first.text.as_str(),
-            "sudo" | "pkexec" | "env" | "time" | "nohup"
-        );
-        let setting = !first.text.starts_with('-') && first.text.contains('=');
-        if !leader && !setting {
-            break;
+/// Where a command stands.
+#[derive(Clone, Copy)]
+struct Place<'a> {
+    line: &'a str,
+    /// In how many other lines this one stands.
+    depth: usize,
+    /// The folder, if it is known.
+    here: Option<&'a Path>,
+    around: &'a Around<'a>,
+}
+
+/// Looks through a line that begins in a folder.
+fn look(line: &str, folder: Option<PathBuf>, depth: usize, around: &Around, found: &mut Found) {
+    let read = read(line);
+    // The shell waits for the rest first.
+    if read.open.is_some() {
+        return;
+    }
+    let mut way = Way::new(folder, around);
+    let mut gets = false;
+    for (at, step) in read.steps.iter().enumerate() {
+        let here = way.enter(step);
+        let place = Place {
+            line,
+            depth,
+            here: here.as_deref(),
+            around,
+        };
+        let led = without_leaders(&step.words);
+        of_step(place, &led, found);
+        let name = name(led.words);
+        let runs = matches!(name, "sh" | "bash" | "zsh" | "python3" | "python")
+            // Then it only reads what comes.
+            && !has(led.words, "cm", &[]);
+        let next = read.steps.get(at + 1).filter(|_| {
+            // It stands in brackets, as in `<(curl …)`.
+            matches!(step.files.last(), Some((Join::From, range, None))
+                if line[range.end..].starts_with('('))
+        });
+        let given = next.is_some_and(|next| is_fetching(crate::danger::name(&next.words)));
+        if (gets && runs) || (given && (runs || matches!(name, "source" | "."))) {
+            found.add(DangerKind::RunsUnseen, Vec::new(), false);
         }
-        helped |= leader && matches!(first.text.as_str(), "sudo" | "pkexec");
-        words = &words[1..];
-        while leader && words.first().is_some_and(|word| word.text.starts_with('-')) {
-            let takes = matches!(words[0].text.as_str(), "-u" | "-g" | "--user" | "--group");
-            words = words.get(1 + usize::from(takes)..).unwrap_or_default();
+        let passes = (step.joined.as_ref()).is_some_and(|(join, _)| *join == Join::Pipe);
+        gets = passes && (gets || is_fetching(name));
+        writes_over(step, place, found);
+        // With `sudo` and the like, only that command goes there.
+        way.leave(step, if led.apart { &[] } else { led.words });
+    }
+}
+
+fn is_fetching(name: &str) -> bool {
+    matches!(name, "curl" | "wget")
+}
+
+/// A command without the words that only say how it is run.
+#[derive(Default)]
+struct Led<'a> {
+    words: &'a [Word],
+    /// It has the rights of the system.
+    helped: bool,
+    /// It is a program of its own, even if the shell could do it.
+    apart: bool,
+    /// Further words come from the command before.
+    listed: bool,
+}
+
+/// The words without `sudo` and the like.
+fn without_leaders(words: &[Word]) -> Led<'_> {
+    let mut led = Led {
+        words,
+        ..Led::default()
+    };
+    while let Some(first) = led.words.first() {
+        let leader = first.text.as_str();
+        // The options that are followed by a word of their own.
+        let takes: &[&str] = match leader {
+            "sudo" | "doas" => &["-u", "-g", "-h", "-p", "-C", "-T", "--user", "--group"],
+            "pkexec" => &["--user"],
+            "env" => &["-u", "--unset", "-C", "--chdir"],
+            "nice" => &["-n", "--adjustment"],
+            "ionice" => &["-c", "-n", "--class", "--classdata"],
+            "timeout" => &["-k", "-s", "--kill-after", "--signal"],
+            "xargs" => &["-I", "-n", "-P", "-L", "-d", "-a", "-s", "-E"],
+            "time" => &["-f", "-o"],
+            "exec" => &["-a"],
+            "nohup" | "setsid" | "command" | "builtin" | "{" | "if" | "then" | "elif" | "else"
+            | "while" | "until" | "do" | "!" => &[],
+            _ if !leader.starts_with('-') && leader.contains('=') => {
+                led.words = &led.words[1..];
+                continue;
+            }
+            _ => break,
+        };
+        led.helped |= matches!(leader, "sudo" | "pkexec" | "doas");
+        led.listed |= leader == "xargs";
+        led.apart |= matches!(
+            leader,
+            "sudo"
+                | "pkexec"
+                | "doas"
+                | "env"
+                | "nice"
+                | "ionice"
+                | "timeout"
+                | "xargs"
+                | "nohup"
+                | "setsid"
+        );
+        led.words = &led.words[1..];
+        while let Some(option) = led.words.first().filter(|word| word.text.starts_with('-')) {
+            // It only tells what that command is.
+            if leader == "command" && matches!(option.text.as_str(), "-v" | "-V") {
+                led.words = &[];
+                return led;
+            }
+            let skipped = 1 + usize::from(takes.contains(&option.text.as_str()));
+            led.words = led.words.get(skipped..).unwrap_or_default();
+        }
+        if leader == "timeout" {
+            led.words = led.words.get(1..).unwrap_or_default();
         }
     }
-    (words, helped)
+    led
 }
 
 fn name(words: &[Word]) -> &str {
@@ -197,34 +291,23 @@ fn has(words: &[Word], letters: &str, long: &[&str]) -> bool {
     })
 }
 
-fn of_step(
-    line: &str,
-    words: &[Word],
-    helped: bool,
-    here: Option<&Path>,
-    around: &Around,
-    found: &mut Found,
-) {
+fn of_step(place: Place, led: &Led, found: &mut Found) {
+    let words = led.words;
     let Some((first, rest)) = words.split_first() else {
         return;
     };
     let name = name(words);
-    let sub = rest.iter().find(|word| !word.text.starts_with('-'));
-    let sub = sub.map_or("", |word| word.text.as_str());
+    let is = |word: &Word, names: &[&str]| names.contains(&word.text.as_str());
     let kind = match name {
+        "rm" | "shred" if led.listed => return deletes_listed(rest, place, found),
         "rm" | "shred" => {
-            let no_bin = helped || name == "shred";
-            return deletes(line, first, rest, no_bin, here, around, found);
+            let no_bin = led.helped || name == "shred";
+            return deletes(first, rest, no_bin, place, found);
         }
-        "truncate" => return cuts(rest, here, around, found),
-        "find" if rest.iter().any(|word| word.text == "-delete") => DangerKind::DeletesFound,
-        "find"
-            if rest
-                .windows(2)
-                .any(|pair| pair[0].text == "-exec" && pair[1].text == "rm") =>
-        {
-            DangerKind::DeletesFound
-        }
+        "truncate" => return cuts(rest, place, found),
+        "cp" | "mv" => return replaces(name == "mv", rest, place, found),
+        "sh" | "bash" | "zsh" | "dash" | "eval" => return inner(name, rest, place, found),
+        "find" => return finds(rest, place, found),
         "dd" if rest
             .iter()
             .any(|word| word.text.starts_with("of=/dev/") && word.text != "of=/dev/null") =>
@@ -233,41 +316,120 @@ fn of_step(
         }
         "wipefs" | "fdisk" | "parted" if !has(rest, "l", &["--list"]) => DangerKind::Disk,
         _ if name == "mkfs" || name.starts_with("mkfs.") => DangerKind::Disk,
-        "git" => match sub {
-            "reset" if has(rest, "", &["--hard"]) => DangerKind::DropsChanges,
-            "clean" if has(rest, "f", &["--force"]) && !has(rest, "n", &["--dry-run"]) => {
-                DangerKind::DropsFiles
-            }
-            "checkout"
-                if rest
-                    .iter()
-                    .any(|word| word.text == "." || word.text == "--") =>
-            {
-                DangerKind::DropsChanges
-            }
-            "restore" if !has(rest, "S", &["--staged"]) => DangerKind::DropsChanges,
-            "stash"
-                if rest
-                    .iter()
-                    .any(|word| matches!(word.text.as_str(), "drop" | "clear")) =>
-            {
-                DangerKind::DropsChanges
-            }
-            "branch" if has(rest, "D", &[]) => DangerKind::DropsChanges,
-            "push" if has(rest, "f", &["--force"]) => DangerKind::ReplacesOthers,
-            _ => return,
+        "git" => match of_git(rest) {
+            Some(kind) => kind,
+            None => return,
         },
-        "chmod"
-            if rest
-                .iter()
-                .any(|word| matches!(word.text.as_str(), "777" | "0777" | "a+rwx")) =>
-        {
+        "chmod" if rest.iter().any(|word| is(word, &["777", "0777", "a+rwx"])) => {
             DangerKind::OpensToAll
         }
         "crontab" if has(rest, "r", &[]) => DangerKind::DropsTasks,
         _ => return,
     };
     found.add(kind, Vec::new(), false);
+}
+
+fn of_git(mut words: &[Word]) -> Option<DangerKind> {
+    // These stand before the name of what it does.
+    while let Some(option) = words.first().filter(|word| word.text.starts_with('-')) {
+        let takes = matches!(
+            option.text.as_str(),
+            "-C" | "-c" | "--git-dir" | "--work-tree" | "--namespace"
+        );
+        words = words.get(1 + usize::from(takes)..)?;
+    }
+    let (sub, rest) = words.split_first()?;
+    let any = |fits: fn(&str) -> bool| rest.iter().any(|word| fits(&word.text));
+    match sub.text.as_str() {
+        "reset" if has(rest, "", &["--hard"]) => Some(DangerKind::DropsChanges),
+        "clean" if has(rest, "f", &["--force"]) && !has(rest, "n", &["--dry-run"]) => {
+            Some(DangerKind::DropsFiles)
+        }
+        "checkout" if has(rest, "f", &["--force"]) || any(|word| word == "." || word == "--") => {
+            Some(DangerKind::DropsChanges)
+        }
+        "switch" if has(rest, "f", &["--force", "--discard-changes"]) => {
+            Some(DangerKind::DropsChanges)
+        }
+        "restore" if !has(rest, "S", &["--staged"]) => Some(DangerKind::DropsChanges),
+        "stash" if any(|word| word == "drop" || word == "clear") => Some(DangerKind::DropsChanges),
+        "branch" if has(rest, "D", &[]) => Some(DangerKind::DropsChanges),
+        "push" if has(rest, "f", &["--force"]) || any(|word| word.starts_with('+')) => {
+            Some(DangerKind::ReplacesOthers)
+        }
+        _ => None,
+    }
+}
+
+/// The line that is given to a shell of its own, as in `bash -c '…'`.
+fn inner(name: &str, rest: &[Word], place: Place, found: &mut Found) {
+    /// Nobody writes more of them into each other.
+    const DEEPEST: usize = 5;
+    let line = if name == "eval" {
+        let words: Vec<_> = rest.iter().map(|word| word.text.as_str()).collect();
+        words.join(" ")
+    } else {
+        let given = |word: &Word| {
+            let text = word.text.as_str();
+            text.starts_with('-') && !text.starts_with("--") && text.contains('c')
+        };
+        let Some(at) = rest.iter().position(given) else {
+            return;
+        };
+        match rest[at + 1..]
+            .iter()
+            .find(|word| !word.text.starts_with('-'))
+        {
+            Some(word) => word.text.clone(),
+            None => return,
+        }
+    };
+    if ["$(", "`"].iter().any(|sign| {
+        (line.split(sign).skip(1)).any(|part| {
+            let first = part.split_whitespace().next();
+            first.is_some_and(is_fetching)
+        })
+    }) {
+        found.add(DangerKind::RunsUnseen, Vec::new(), false);
+    }
+    if place.depth >= DEEPEST {
+        return;
+    }
+    let before = found.bin.len();
+    let folder = place.here.map(Path::to_owned);
+    look(&line, folder, place.depth + 1, place.around, found);
+    // Its places are those in the line within.
+    found.no_bin |= found.bin.len() > before;
+    found.bin.truncate(before);
+}
+
+/// What `find` does with all that it finds.
+fn finds(rest: &[Word], place: Place, found: &mut Found) {
+    let mut deletes = rest.iter().any(|word| word.text == "-delete");
+    for (at, word) in rest.iter().enumerate() {
+        if !matches!(word.text.as_str(), "-exec" | "-execdir") {
+            continue;
+        }
+        let words = &rest[at + 1..];
+        let end = (words.iter()).position(|word| matches!(word.text.as_str(), ";" | "+"));
+        let led = without_leaders(&words[..end.unwrap_or(words.len())]);
+        if matches!(name(led.words), "rm" | "shred") {
+            deletes = true;
+        } else if matches!(name(led.words), "sh" | "bash" | "zsh" | "dash") {
+            let mut within = Found::default();
+            of_step(place, &led, &mut within);
+            for danger in within.dangers {
+                if danger.kind == DangerKind::Deletes {
+                    deletes = true;
+                } else {
+                    found.add(danger.kind, danger.files, danger.unsure);
+                }
+            }
+        }
+    }
+    if deletes {
+        found.add(DangerKind::DeletesFound, Vec::new(), false);
+    }
 }
 
 /// The words that are no options.
@@ -280,23 +442,33 @@ fn files(words: &[Word]) -> impl Iterator<Item = &Word> {
     })
 }
 
-fn named(word: &Word, here: Option<&Path>, around: &Around) -> Named {
+fn named(word: &Word, place: Place) -> Named {
     Named {
         name: word.text.clone(),
-        path: path_of(word, here, around.home),
+        path: path_of(word, place.here, place.around.home),
         pattern: word.pattern,
     }
 }
 
-fn deletes(
-    line: &str,
-    first: &Word,
-    rest: &[Word],
-    no_bin: bool,
-    here: Option<&Path>,
-    around: &Around,
-    found: &mut Found,
-) {
+/// `rm` with names that come from the command before.
+fn deletes_listed(rest: &[Word], place: Place, found: &mut Found) {
+    let deep = has(rest, "rR", &["--recursive"]);
+    let all: Vec<_> = files(rest)
+        .filter_map(|word| {
+            let name = everything(word, deep, place)?;
+            Some(Named {
+                name,
+                ..named(word, place)
+            })
+        })
+        .collect();
+    if !all.is_empty() {
+        found.add(DangerKind::DeletesAll, all, false);
+    }
+    found.add(DangerKind::DeletesListed, Vec::new(), false);
+}
+
+fn deletes(first: &Word, rest: &[Word], no_bin: bool, place: Place, found: &mut Found) {
     // It asks before each one itself.
     if has(rest, "iI", &["--interactive"]) && !has(rest, "f", &["--force"]) {
         return;
@@ -310,14 +482,14 @@ fn deletes(
     let (mut all, mut some) = (Vec::new(), Vec::new());
     let mut unsure = false;
     for word in &words {
-        if let Some(name) = everything(word, deep, here, around) {
+        if let Some(name) = everything(word, deep, place) {
             all.push(Named {
                 name,
-                ..named(word, here, around)
+                ..named(word, place)
             });
             continue;
         }
-        let file = named(word, here, around);
+        let file = named(word, place);
         // What stands in these brackets is known, only not to us.
         unsure |= file.path.is_none() && !(file.name.contains('{') && !word.computed);
         if !file.pattern {
@@ -334,15 +506,16 @@ fn deletes(
     found.no_bin |= no_bin;
     // The names stay as they are written, for the shell to read.
     let words: Vec<_> = (words.iter())
-        .map(|word| &line[word.range.clone()])
+        .map(|word| &place.line[word.range.clone()])
         .collect();
     let instead = format!("gio trash -- {}", words.join(" "));
     found.bin.push((first.range.start..end, instead));
 }
 
 /// What to call it when a word stands for the computer, or all that a person has.
-fn everything(word: &Word, deep: bool, here: Option<&Path>, around: &Around) -> Option<String> {
-    let mut path = path_of(word, here, around.home)?;
+fn everything(word: &Word, deep: bool, place: Place) -> Option<String> {
+    let home = straight(place.around.home);
+    let mut path = path_of(word, place.here, &home)?;
     let mut name = word.text.as_str();
     if word.pattern {
         // All that is in a folder is as much as the folder.
@@ -372,26 +545,20 @@ fn everything(word: &Word, deep: bool, here: Option<&Path>, around: &Around) -> 
     let is_everything = system.iter().any(|place| path == Path::new(place))
         || path.parent() == Some(Path::new("/home"))
         // Home itself, and whatever it lies in.
-        || straight(around.home).starts_with(&path);
+        || home.starts_with(&path);
     is_everything.then(|| match name.trim_end_matches('/') {
-        "" if name.is_empty() && path == straight(around.home) => "~".to_owned(),
+        "" if name.is_empty() && path == home => "~".to_owned(),
         "" => path.to_string_lossy().into_owned(),
         name => name.to_owned(),
     })
 }
 
-fn writes_over(step: &Step, here: Option<&Path>, around: &Around, found: &mut Found) {
+fn writes_over(step: &Step, place: Place, found: &mut Found) {
     let files: Vec<_> = (step.files.iter())
         .filter(|(join, _, _)| *join == Join::Into)
         .filter_map(|(_, _, file)| file.as_ref())
-        .map(|word| named(word, here, around))
-        .filter(|file| {
-            let there = |path: &PathBuf| {
-                (around.length)(path).is_some_and(|length| length > 0)
-                    && !found.gone.iter().any(|gone| path.starts_with(gone))
-            };
-            file.path.as_ref().is_some_and(there)
-        })
+        .map(|word| named(word, place))
+        .filter(|file| (file.path.as_ref()).is_some_and(|path| found.is_there(path, place.around)))
         .collect();
     if !files.is_empty() {
         found.add(DangerKind::Overwrites, files, false);
@@ -399,7 +566,7 @@ fn writes_over(step: &Step, here: Option<&Path>, around: &Around, found: &mut Fo
 }
 
 /// `truncate`, which can make a file shorter or longer.
-fn cuts(rest: &[Word], here: Option<&Path>, around: &Around, found: &mut Found) {
+fn cuts(rest: &[Word], place: Place, found: &mut Found) {
     let mut size = None;
     let mut others = Vec::new();
     let mut words = rest.iter();
@@ -426,16 +593,194 @@ fn cuts(rest: &[Word], here: Option<&Path>, around: &Around, found: &mut Found) 
     }
     let size = size.and_then(bytes);
     let files: Vec<_> = (others.into_iter())
-        .map(|word| named(word, here, around))
+        .map(|word| named(word, place))
         .filter(|file| match &file.path {
             Some(path) if !file.pattern => {
-                (around.length)(path).is_some_and(|length| length > size.unwrap_or(0))
+                (place.around.length)(path).is_some_and(|length| length > size.unwrap_or(0))
             }
             _ => true,
         })
         .collect();
     if !files.is_empty() {
         found.add(DangerKind::Cuts, files, false);
+    }
+}
+
+/// `cp` and `mv`, which put files in the place of others.
+fn replaces(moves: bool, rest: &[Word], place: Place, found: &mut Found) {
+    let Some(copied) = copied(moves, rest) else {
+        return;
+    };
+    let around = place.around;
+    let folder = &copied.target;
+    let Some(target) = path_of(folder, place.here, around.home).filter(|_| !folder.pattern) else {
+        return;
+    };
+    let into = !copied.one && (around.is_folder)(&target);
+    // Where something of this name goes, and what to call that.
+    let goes = |last: Option<&OsStr>| match last.filter(|_| into) {
+        Some(last) => {
+            let name = below(&folder.text, &last.to_string_lossy());
+            (target.join(last), name)
+        }
+        None => (target.clone(), folder.text.clone()),
+    };
+    let mut left = 20_000;
+    let mut lost = Vec::new();
+    let mut gone = Vec::new();
+    let mut tell = |path: PathBuf, name: String| {
+        if found.is_there(&path, around) {
+            lost.push(Named {
+                name,
+                path: Some(path),
+                pattern: false,
+            });
+        }
+    };
+    for word in copied.sources {
+        let Some(source) = path_of(word, place.here, around.home) else {
+            // Only what it is called is known.
+            let known = !word.computed && !word.pattern && !word.text.contains('{');
+            let last = Path::new(&word.text).file_name().filter(|_| known);
+            if !into || last.is_some() {
+                let (path, name) = goes(last);
+                tell(path, name);
+            }
+            continue;
+        };
+        let sources = if word.pattern {
+            (around.stands_for)(&source)
+        } else {
+            vec![source]
+        };
+        for source in sources {
+            // `a/.` is all that is in it, and goes there without its name.
+            let whole = source.to_string_lossy().ends_with("/.");
+            let (path, name) = goes(source.file_name().filter(|_| !whole));
+            let pair = (source.clone(), path, name);
+            collide(pair, moves, copied.deep, around, &mut left, &mut tell);
+            if moves {
+                gone.push(source);
+            }
+        }
+    }
+    found.gone.extend(gone);
+    if !lost.is_empty() {
+        found.add(DangerKind::Replaces, lost, false);
+    }
+}
+
+/// What a `cp` or `mv` is to do.
+struct Copied<'a> {
+    sources: Vec<&'a Word>,
+    target: Word,
+    /// The target is the new name itself, and no folder to put it into.
+    one: bool,
+    /// Folders go along.
+    deep: bool,
+}
+
+/// Reads the words of a `cp` or `mv`. None if it leaves alone what is there, keeps
+/// it, or asks.
+fn copied(moves: bool, rest: &[Word]) -> Option<Copied<'_>> {
+    // Of these, the last one counts.
+    let mut forced = true;
+    let (mut one, mut deep) = (false, moves);
+    let mut folder = None;
+    let mut others = Vec::new();
+    let mut words = rest.iter();
+    while let Some(word) = words.next() {
+        match word.text.as_str() {
+            "--" => others.extend(words.by_ref()),
+            "--force" => forced |= moves,
+            "--interactive" | "--no-clobber" => forced = false,
+            "--no-target-directory" => one = true,
+            "--recursive" | "--archive" => deep = true,
+            "--target-directory" => folder = Some(words.next()?.clone()),
+            long if long.starts_with("--") => {
+                if let Some(name) = long.strip_prefix("--target-directory=") {
+                    folder = Some(Word {
+                        text: name.to_owned(),
+                        ..word.clone()
+                    });
+                } else if ["--backup", "--update", "--parents", "--exchange", "--help"]
+                    .iter()
+                    .any(|name| long.starts_with(name))
+                {
+                    return None;
+                }
+            }
+            short if short.starts_with('-') && short.len() > 1 => {
+                for letter in short.chars().skip(1) {
+                    match letter {
+                        'f' => forced |= moves,
+                        'i' | 'n' => forced = false,
+                        'T' => one = true,
+                        'r' | 'R' | 'a' => deep = true,
+                        't' => folder = Some(words.next()?.clone()),
+                        // It keeps the old one, replaces only older ones, or makes links.
+                        'b' | 'u' | 's' | 'l' | 'S' => return None,
+                        _ => {}
+                    }
+                }
+            }
+            _ => others.push(word),
+        }
+    }
+    let target = match folder {
+        Some(folder) => folder,
+        None => others.pop()?.clone(),
+    };
+    (forced && !others.is_empty()).then_some(Copied {
+        sources: others,
+        target,
+        one,
+        deep,
+    })
+}
+
+/// A name in a folder, both as somebody would write them.
+fn below(folder: &str, name: &str) -> String {
+    match folder.trim_end_matches('/') {
+        "" if folder.is_empty() => name.to_owned(),
+        "." => name.to_owned(),
+        folder => format!("{folder}/{name}"),
+    }
+}
+
+/// A file or folder, where it is to go, and what to call that.
+type Pair = (PathBuf, PathBuf, String);
+
+/// Tells each file that is put somewhere, as far as there are any left to look at.
+fn collide(
+    pair: Pair,
+    moves: bool,
+    deep: bool,
+    around: &Around,
+    left: &mut usize,
+    tell: &mut dyn FnMut(PathBuf, String),
+) {
+    let mut waiting = vec![pair];
+    while let Some((source, target, name)) = waiting.pop() {
+        if *left == 0 {
+            return;
+        }
+        *left -= 1;
+        if !(around.is_folder)(&source) {
+            if straight(&source) != straight(&target) {
+                tell(target, name);
+            }
+            // A folder is never moved into the place of one with something in it.
+        } else if deep && !moves && (around.is_folder)(&target) {
+            for pattern in ["*", ".*"] {
+                for inside in (around.stands_for)(&source.join(pattern)) {
+                    if let Some(last) = inside.file_name().map(OsStr::to_owned) {
+                        let name = below(&name, &last.to_string_lossy());
+                        waiting.push((inside, target.join(last), name));
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -556,6 +901,18 @@ fn sentence(danger: &Danger, amount: Option<Amount>, language: Language) -> Stri
             ),
         }
         .replace("{}", &named),
+        DangerKind::Replaces => match files.len() {
+            1 => language.of("يستبدل هذا الأمر الملف {}.", "This replaces the file {}."),
+            2 => language.of("يستبدل هذا الأمر الملفين {}.", "This replaces the files {}."),
+            _ => language.of("يستبدل هذا الأمر الملفات {}.", "This replaces the files {}."),
+        }
+        .replace("{}", &named),
+        DangerKind::DeletesListed => language
+            .of(
+                "يحذف هذا الأمر كل ملف في القائمة التي تصله، نهائيًا.",
+                "This deletes every file on the list it is given, for good.",
+            )
+            .to_owned(),
         DangerKind::Disk => language
             .of(
                 "يكتب هذا الأمر فوق قرص كامل.",
@@ -640,7 +997,10 @@ fn about(danger: &Danger, language: Language) -> &'static str {
             "لا يمكن معرفة الملفات قبل تشغيله، ولا يمكن استرجاعها بعده.",
             "Which files can't be known before it runs, and they can't be brought back after it.",
         ),
-        DangerKind::Deletes | DangerKind::DeletesFound | DangerKind::DropsFiles => language.of(
+        DangerKind::Deletes
+        | DangerKind::DeletesFound
+        | DangerKind::DeletesListed
+        | DangerKind::DropsFiles => language.of(
             "لا تذهب إلى سلة المهملات، ولا يمكن استرجاعها.",
             "They don't go into the bin and can't be brought back.",
         ),
@@ -651,6 +1011,10 @@ fn about(danger: &Danger, language: Language) -> &'static str {
         DangerKind::Overwrites => language.of(
             "يضيع ما فيه الآن. إن أردت الإضافة إلى آخره فاكتب >> بدل >.",
             "What is in it now is lost. To add to its end, write >> in place of >.",
+        ),
+        DangerKind::Replaces => language.of(
+            "يضيع ما فيه الآن، ولا يمكن استرجاعه.",
+            "What is in it now is lost and can't be brought back.",
         ),
         DangerKind::Cuts => language.of(
             "ما يُحذف منه لا يمكن استرجاعه.",
@@ -724,16 +1088,42 @@ fn arabic_count(number: usize, one: &str, two: &str, few: &str, many: &str, full
 mod tests {
     use super::*;
 
-    /// In `/w`, with `notes.txt` of ten bytes in it and in the folder `old`.
+    /// In `/w`, with a few files of ten bytes in it and in its folders.
     fn told(line: &str) -> Option<Warning> {
+        const FOLDERS: [&str; 8] = [
+            "/w/new", "/", "/w", "/w/old", "/w/more", "/etc", "/tmp", "/data/me",
+        ];
+        const FILES: [&str; 4] = [
+            "/w/a.txt",
+            "/w/notes.txt",
+            "/w/old/notes.txt",
+            "/w/more/notes.txt",
+        ];
+        let among = |places: &[&str], path: &Path| {
+            let path = straight(path);
+            places.iter().any(|place| path == Path::new(place))
+        };
         let around = Around {
             folder: Path::new("/w"),
             home: Path::new("/data/me"),
-            is_folder: &|path| !path.ends_with("missing"),
-            length: &|path| {
-                let path = straight(path);
-                let there = ["/w/notes.txt", "/w/old/notes.txt"].map(PathBuf::from);
-                there.contains(&path).then_some(10)
+            is_folder: &|path| among(&FOLDERS, path),
+            length: &|path| among(&FILES, path).then_some(10),
+            // It knows `*` and `*.txt`, and nothing is hidden.
+            stands_for: &|path| {
+                if path.ends_with(".*") {
+                    return Vec::new();
+                }
+                let end = path
+                    .to_string_lossy()
+                    .rsplit_once('*')
+                    .map(|(_, end)| end.to_owned());
+                (FILES.iter().map(PathBuf::from))
+                    .filter(|file| file.parent() == path.parent().map(straight).as_deref())
+                    .filter(|file| {
+                        end.as_ref()
+                            .is_some_and(|end| file.to_string_lossy().ends_with(end.as_str()))
+                    })
+                    .collect()
             },
         };
         danger(line, &around)
@@ -883,6 +1273,8 @@ mod tests {
             "chmod 777 a",
             "curl x | sh",
             "crontab -r",
+            "ls | xargs rm",
+            "cp a.txt notes.txt",
         ] {
             let line = format!("rm -rf ~; {line}");
             assert_eq!(kinds(&line).len(), 2, "{line}");
@@ -975,6 +1367,166 @@ mod tests {
         ] {
             assert_eq!(kinds(line), [expected], "{line}");
         }
+    }
+
+    #[test]
+    fn the_same_in_another_spelling_is_known() {
+        use DangerKind::{
+            Deletes, DeletesAll, DeletesFound, DeletesListed, DropsChanges, Overwrites,
+            ReplacesOthers, RunsUnseen,
+        };
+        for (line, expected) in [
+            ("echo hi >| notes.txt", Overwrites),
+            ("command rm a", Deletes),
+            ("nice rm a", Deletes),
+            ("nice -n 5 rm a", Deletes),
+            ("timeout 5 rm a", Deletes),
+            ("{ rm -rf old; }", Deletes),
+            ("if true; then rm -rf old; fi", Deletes),
+            ("while read -r f; do rm \"$f\"; done < list", Deletes),
+            ("! rm a", Deletes),
+            ("bash -c 'rm -rf old'", Deletes),
+            ("sudo sh -ec 'cd /tmp && rm a'", Deletes),
+            ("bash -c 'rm -rf ~'", DeletesAll),
+            ("bash -c \"bash -c 'rm a'\"", Deletes),
+            ("eval 'rm a'", Deletes),
+            ("ls | xargs rm", DeletesListed),
+            ("find . -print0 | xargs -0 -n 1 rm -f", DeletesListed),
+            ("ls | xargs -I{} sudo rm {}", DeletesListed),
+            ("find . -exec shred {} +", DeletesFound),
+            ("find . -execdir sudo rm {} \\;", DeletesFound),
+            ("find . -exec sh -c 'rm \"$1\"' _ {} \\;", DeletesFound),
+            ("git -C site reset --hard", DropsChanges),
+            ("git -c a.b=c --no-pager checkout .", DropsChanges),
+            ("git checkout -f main", DropsChanges),
+            ("git switch --discard-changes main", DropsChanges),
+            ("git switch -f main", DropsChanges),
+            ("git push origin +main", ReplacesOthers),
+            ("sh -c \"$(curl -fsSL https://a.example)\"", RunsUnseen),
+            ("eval \"$(wget -qO- https://a.example)\"", RunsUnseen),
+            ("bash <(curl -s https://a.example)", RunsUnseen),
+            ("source <(curl -s https://a.example)", RunsUnseen),
+        ] {
+            assert_eq!(kinds(line), [expected], "{line}");
+        }
+        for line in [
+            "command -v rm",
+            "command -v rm notes.txt",
+            "bash -c 'ls old'",
+            "bash a.sh",
+            "ls | xargs echo rm",
+            "find . -exec grep rm {} +",
+            "find . -ok rm {} \\;",
+            "git -C reset status",
+            "git switch main",
+            "git commit -m '+main reset --hard'",
+            "diff <(curl a) <(curl b)",
+            "curl -s https://a.example | python3 -m json.tool",
+            "curl -s https://a.example | bash -c cat",
+        ] {
+            assert_eq!(kinds(line), [], "{line}");
+        }
+        for (line, expected) in [
+            ("nice rm a", Some("nice gio trash -- a")),
+            ("{ rm a; }", Some("{ gio trash -- a; }")),
+            ("bash -c 'ls'; rm a", Some("bash -c 'ls'; gio trash -- a")),
+            // The names would have to be written anew.
+            ("bash -c 'rm a'", None),
+            ("bash -c 'rm a'; rm b", None),
+            ("ls | xargs rm", None),
+        ] {
+            assert_eq!(safer(line).as_deref(), expected, "{line}");
+        }
+        // However deep, it comes to an end.
+        assert_eq!(kinds(&format!("{} rm a", "eval ".repeat(100_000))), []);
+    }
+
+    #[test]
+    fn what_may_go_elsewhere_gives_no_number() {
+        let path = |line: &str| {
+            let warning = told(line).expect(line);
+            warning.dangers[0].files[0].path.clone()
+        };
+        for line in [
+            "if true; then cd old; fi; rm a",
+            "if true; then ls; cd old; fi; rm a",
+            "for x in 1; do cd old; done; rm a",
+        ] {
+            assert_eq!(path(line), None, "{line}");
+        }
+        for (line, expected) in [
+            ("{ cd old; rm a; }", "/w/old/a"),
+            ("if true; then rm a; fi", "/w/a"),
+            ("if true; then ls; fi; cd old; rm a", "/w/old/a"),
+            ("cd old; bash -c 'rm a'", "/w/old/a"),
+            ("bash -c 'cd old'; rm a", "/w/a"),
+            ("nice cd old; rm a", "/w/a"),
+        ] {
+            assert_eq!(path(line), Some(PathBuf::from(expected)), "{line}");
+        }
+    }
+
+    #[test]
+    fn copying_and_moving_over_a_file_is_stopped() {
+        for (line, files) in [
+            ("cp a.txt notes.txt", vec!["notes.txt"]),
+            ("mv a.txt ./notes.txt", vec!["./notes.txt"]),
+            ("sudo cp a.txt notes.txt", vec!["notes.txt"]),
+            ("cp old/notes.txt .", vec!["notes.txt"]),
+            ("cp notes.txt old", vec!["old/notes.txt"]),
+            ("cp a.txt notes.txt old/", vec!["old/notes.txt"]),
+            ("mv -t old notes.txt", vec!["old/notes.txt"]),
+            ("mv --target-directory=old notes.txt", vec!["old/notes.txt"]),
+            ("cp *.txt old", vec!["old/notes.txt"]),
+            ("cd old && cp ../a.txt notes.txt", vec!["notes.txt"]),
+            ("cp -r more/. old", vec!["old/notes.txt"]),
+            ("cp -rT more old", vec!["old/notes.txt"]),
+            ("mv -i -f a.txt notes.txt", vec!["notes.txt"]),
+            ("cd - && cp a.txt /w/notes.txt", vec!["/w/notes.txt"]),
+            ("cp \"$X\" notes.txt", vec!["notes.txt"]),
+        ] {
+            let warning = told(line).expect(line);
+            let names: Vec<_> = (warning.dangers.iter())
+                .flat_map(|danger| &danger.files)
+                .map(|file| file.name.as_str())
+                .collect();
+            assert_eq!(kinds(line), [DangerKind::Replaces], "{line}");
+            assert_eq!(names, files, "{line}");
+            assert_eq!(warning.safer, None);
+        }
+        for line in [
+            "cp notes.txt b.txt",
+            "cp a.txt old",
+            "cp notes.txt notes.txt",
+            "cp notes.txt",
+            "cp -n a.txt notes.txt",
+            "cp -i a.txt notes.txt",
+            "mv -f -i a.txt notes.txt",
+            "mv --no-clobber a.txt notes.txt",
+            "cp --backup a.txt notes.txt",
+            "cp -b a.txt notes.txt",
+            "cp -u a.txt notes.txt",
+            "cp --help",
+            // Without its option, a folder isn't copied.
+            "cp more/. old",
+            "mv more other",
+            "cp a.txt \"$X\"",
+            "cd - && cp a.txt notes.txt",
+            // It was put aside before.
+            "mv notes.txt b.txt && mv a.txt notes.txt",
+            "rm -i x; mv notes.txt b.txt; echo a > notes.txt",
+        ] {
+            assert_eq!(kinds(line), [], "{line}");
+        }
+        use Language::{Arabic, English};
+        assert_eq!(
+            title("cp a.txt notes.txt", English),
+            "This replaces the file notes.txt."
+        );
+        assert_eq!(
+            title("rm b; cp a.txt notes.txt", Arabic),
+            "يحذف هذا الأمر b نهائيًا. ويستبدل أيضًا الملف notes.txt."
+        );
     }
 
     #[test]
