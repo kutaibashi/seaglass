@@ -100,8 +100,8 @@ target_compile_definitions(terminal PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_CAST_TO_
 target_link_libraries(terminal PUBLIC Qt6::Quick Qt6::DBus Qt6::Network KF6::WindowSystem core)
 
 # The words of the window in other languages.
-find_program(LRELEASE lrelease HINTS /usr/lib/qt6/bin REQUIRED)
-find_program(LUPDATE lupdate HINTS /usr/lib/qt6/bin REQUIRED)
+find_program(LRELEASE lrelease HINTS /usr/lib/qt6/bin /usr/lib64/qt6/bin REQUIRED)
+find_program(LUPDATE lupdate HINTS /usr/lib/qt6/bin /usr/lib64/qt6/bin REQUIRED)
 set(arabic_words "${CMAKE_CURRENT_BINARY_DIR}/terminal_ar.qm")
 add_custom_command(OUTPUT "${arabic_words}"
   COMMAND "${LRELEASE}" -silent "${CMAKE_CURRENT_SOURCE_DIR}/i18n/terminal_ar.ts" -qm "${arabic_words}"
