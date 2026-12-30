@@ -250,22 +250,24 @@ fn it_comes_back_in_the_size_it_had() {
     let session = room.start(&[
         "/bin/sh",
         "-c",
-        "trap 'stty size' WINCH; while :; do sleep 0.05; done",
+        "trap 'stty size' WINCH; echo ready; while :; do sleep 0.05; done",
     ]);
     let size = |cols, rows| Command::Resize {
         cols,
         rows,
         cell_px: (9, 18),
     };
+    // Before it listens, a new size would pass unheard.
+    wait_for(&session, |screen| line(screen, 0) == "ready");
     session.send(size(50, 10));
-    wait_for(&session, |screen| line(screen, 0) == "10 50");
+    wait_for(&session, |screen| line(screen, 1) == "10 50");
     assert!(session.leave(LIMIT));
     drop(session);
     let session = room.resume();
-    let screen = wait_for(&session, |screen| line(screen, 0) == "10 50");
+    let screen = wait_for(&session, |screen| line(screen, 1) == "10 50");
     assert_eq!(screen.lines.len(), 10);
     session.send(size(60, 12));
-    wait_for(&session, |screen| line(screen, 1) == "12 60");
+    wait_for(&session, |screen| line(screen, 2) == "12 60");
 }
 
 #[test]
