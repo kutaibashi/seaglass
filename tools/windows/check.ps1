@@ -24,6 +24,11 @@ $run = Start-Process "$place\seaglass-check.exe" -ArgumentList "`"$pictures`" -o
 # Otherwise it forgets how it ended.
 $null = $run.Handle
 $ended = $run.WaitForExit(480000)
+# Its sessions go on, as they should, and hold on to the file with the results.
+Get-Process seaglass-keeper -ErrorAction Ignore | Where-Object { $_.Path -like "$place\*" } | ForEach-Object {
+    $_.Kill($true)
+    $null = $_.WaitForExit(10000)
+}
 Get-Content -Encoding utf8 "$pictures\result.txt", "$pictures\errors.txt"
 if (-not $ended) {
     $run.Kill()
