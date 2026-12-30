@@ -84,10 +84,28 @@ printf 'السلام عليكم، هذه Seaglass على Fedora.\n'
 exec sleep 60
 SHELL
 chmod +x build/rpm-shell
+# Sway draws without a graphics card. Fedora's KWin does too, but it crashes when
+# it is asked for a picture there.
+cat > build/rpm-inside.sh <<'INSIDE'
+#!/bin/sh
+SHELL=$PWD/build/rpm-shell /usr/bin/seaglass &
+app=$!
+sleep 8
+grim build/fedora.png
+kill "$app"
+swaymsg exit
+INSIDE
+chmod +x build/rpm-inside.sh
+printf 'output * resolution 3840x2160 scale 2\ndefault_border none\nexec build/rpm-inside.sh\n' > build/rpm-sway
+rm -f build/fedora.png
 runtime=$(mktemp -d)
-chown "$user" "$runtime"
-as_user XDG_RUNTIME_DIR="$runtime" LANG=C.UTF-8 sh tools/hidden-screen.sh -x /usr/bin/seaglass -s 8 \
-    build/fedora.png "$PWD/build/rpm-shell" > "$said" 2>&1
+chown "$user" "$runtime" build
+# With settings, it doesn't ask what a first start asks. Nothing goes on afterwards.
+as_user mkdir -p "/home/$user/.config/seaglass"
+printf 'beginning = "known"\nkeep_running = false\n' | as_user tee "/home/$user/.config/seaglass/settings.toml" > /dev/null
+as_user XDG_RUNTIME_DIR="$runtime" LANG=C.UTF-8 QT_QPA_PLATFORM=wayland \
+    WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
+    timeout 60 dbus-run-session sway -c build/rpm-sway > "$said" 2>&1
 python3 -I -c "
 from PIL import Image
 image = Image.open('build/fedora.png').convert('RGB').resize((960, 540))
