@@ -1,0 +1,70 @@
+name: Fedora
+
+on:
+  push:
+    branches: [main, fedora]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  LANG: C.UTF-8
+
+jobs:
+  package:
+    name: Fedora ${{ matrix.fedora }}
+    strategy:
+      fail-fast: false
+      matrix:
+        fedora: [44, 45]
+    runs-on: ubuntu-26.04
+    container:
+      image: registry.fedoraproject.org/fedora:${{ matrix.fedora }}
+      # KWin wants to be quick, and the hidden screen needs KWin.
+      options: --cap-add SYS_NICE
+    timeout-minutes: 60
+    defaults:
+      run:
+        # Nobody uses a terminal as root, and some tests notice it.
+        shell: runuser -u builder -- env HOME=/home/builder PATH=/home/builder/.cargo/bin:/usr/bin:/usr/sbin bash -e {0}
+    steps:
+      - name: What it is built with
+        shell: bash -e {0}
+        run: |
+          dnf install -y --setopt=install_weak_deps=False git gcc-c++ cmake ninja-build rpm-build rustup \
+            qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qttools-devel qt6-qtwayland kf6-kwindowsystem-devel \
+            layer-shell-qt ibm-plex-mono-fonts ibm-plex-sans-fonts ibm-plex-sans-arabic-fonts \
+            google-noto-naskh-arabic-fonts desktop-file-utils appstream dbus-daemon file tar xz diffutils findutils \
+            procps-ng less man-db vim-enhanced util-linux python3 python3-pillow \
+            kwin libkscreen spectacle plasma-breeze-common mesa-dri-drivers
+          useradd builder
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - shell: bash -e {0}
+        run: chown -R builder .
+      - run: rustup-init -y --profile minimal --default-toolchain none
+      - run: rustup toolchain install
+      - run: curl -LsSf https://get.nexte.st/latest/linux | tar -xzf - -C ~/.cargo/bin
+      - run: tools/get-zig.sh
+      - run: cmake -B build -G Ninja
+      - run: cmake --build build
+      - run: cargo nextest run --workspace --locked --no-fail-fast
+      - run: ctest --test-dir build -j 2 --output-on-failure --repeat until-pass:2
+      - run: cmake --build build --target package
+      - shell: bash -e {0}
+        run: tools/check-rpm.sh builder
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fedora-${{ matrix.fedora }}
+          path: |
+            build/*.rpm
+            build/fedora.png
+          if-no-files-found: ignore

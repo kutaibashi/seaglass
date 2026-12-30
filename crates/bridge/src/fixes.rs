@@ -86,6 +86,7 @@ fn package(printed: &str) -> Option<Fix> {
         // Behind it can be a version.
         let line = line.split('#').next().unwrap_or_default();
         plain_line(line, &["sudo", "apt", "install"], 1)
+            .or_else(|| plain_line(line, &["sudo", "dnf", "install"], 1))
             .or_else(|| plain_line(line, &["sudo", "snap", "install"], 1))
     })?;
     let kind = FixKind::Package;

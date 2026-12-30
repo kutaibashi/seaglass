@@ -1,7 +1,10 @@
 # The package that installs the terminal:
 #
-#   cmake --build build --target package     build/seaglass_VERSION_amd64.deb
-#   sh tools/check-package.sh                says whether it is good
+#   cmake --build build --target package
+#
+# On Ubuntu that is build/seaglass_VERSION_amd64.deb, and tools/check-package.sh
+# says whether it is good. On Fedora it is build/seaglass-VERSION-1.fcNN.x86_64.rpm,
+# and tools/check-rpm.sh does.
 
 # The licences of everything inside. Asked for anew each time, as the core is.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
@@ -14,7 +17,14 @@ add_custom_target(notices ALL
 add_dependencies(notices core-build)
 install(FILES "${notices}" DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/seaglass")
 
-set(CPACK_GENERATOR DEB)
+# Each system makes its own kind.
+find_program(DPKG dpkg-deb)
+find_program(RPMBUILD rpmbuild)
+if(RPMBUILD AND NOT DPKG)
+  set(CPACK_GENERATOR RPM)
+else()
+  set(CPACK_GENERATOR DEB)
+endif()
 set(CPACK_DEBIAN_PACKAGE_HOMEPAGE "https://github.com/kutaibashi/seaglass")
 set(CPACK_PACKAGING_INSTALL_PREFIX /usr)
 set(CPACK_STRIP_FILES ON)
@@ -45,4 +55,29 @@ set(CPACK_DEBIAN_PACKAGE_CONFLICTS arabic-terminal)
 set(CPACK_DEBIAN_PACKAGE_REPLACES arabic-terminal)
 # Without the second, the window that drops down is a window like others.
 set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "fonts-noto-core, qml6-module-org-kde-layershell")
+
+# Fedora. The libraries are found by themselves here, too.
+set(CPACK_RPM_FILE_NAME RPM-DEFAULT)
+set(CPACK_RPM_PACKAGE_RELEASE 1)
+set(CPACK_RPM_PACKAGE_RELEASE_DIST ON)
+set(CPACK_RPM_PACKAGE_URL "${CPACK_DEBIAN_PACKAGE_HOMEPAGE}")
+set(CPACK_RPM_PACKAGE_LICENSE "LicenseRef-Apache-2.0-with-Commons-Clause")
+set(CPACK_RPM_PACKAGE_GROUP "Applications/System")
+string(JOIN ", " CPACK_RPM_PACKAGE_REQUIRES
+  bash
+  hicolor-icon-theme
+  ibm-plex-mono-fonts
+  ibm-plex-sans-fonts
+  ibm-plex-sans-arabic-fonts
+  qt6-qtdeclarative
+  qt6-qtwayland)
+set(CPACK_RPM_SPEC_MORE_DEFINE "Recommends: google-noto-naskh-arabic-fonts, layer-shell-qt")
+# These folders belong to the system.
+set(CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION
+  /usr/libexec /usr/share/applications /usr/share/metainfo /usr/share/doc /usr/share/icons /usr/share/icons/hicolor
+  /usr/share/icons/hicolor/scalable /usr/share/icons/hicolor/scalable/apps)
+foreach(size 16 22 24 32 48 64 72 96 128 192 256 512)
+  list(APPEND CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION
+    "/usr/share/icons/hicolor/${size}x${size}" "/usr/share/icons/hicolor/${size}x${size}/apps")
+endforeach()
 include(CPack)

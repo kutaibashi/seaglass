@@ -1656,7 +1656,8 @@ impl Desk {
         if !self.settings.has(Extra::Tasks) {
             return Vec::new();
         }
-        chores(wanted, in_words(arabic))
+        let dnf = is_installed("dnf") && !is_installed("apt");
+        chores(wanted, in_words(arabic), dnf)
     }
 
     /// Takes the answer to the first question.

@@ -10,7 +10,7 @@ struct Rule {
 }
 
 /// The first one that fits counts, so what says more comes first.
-const RULES: [Rule; 27] = [
+const RULES: [Rule; 28] = [
     Rule {
         signs: &["externally-managed-environment"],
         arabic: "يحمي النظام مكتبات Python الخاصة به. أنشئ مكانًا لمشروعك أولًا: python3 -m venv .venv",
@@ -54,6 +54,11 @@ const RULES: [Rule; 27] = [
         signs: &["unable to locate package", "has no installation candidate"],
         arabic: "لا يوجد برنامج بهذا الاسم في القائمة. تحقق من الاسم، أو حدّث القائمة بالأمر sudo apt update.",
         english: "No program of this name is in the list. Check the name, or renew the list with sudo apt update.",
+    },
+    Rule {
+        signs: &["no match for argument"],
+        arabic: "لا يوجد برنامج بهذا الاسم. ابحث عنه بالأمر dnf search.",
+        english: "No program has this name. Look for it with dnf search.",
     },
     Rule {
         signs: &["is not in the sudoers file"],

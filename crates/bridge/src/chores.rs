@@ -1,7 +1,7 @@
 //! Finds the task somebody means, however they put it.
 
 use explain::Language;
-use explain::tasks::tasks;
+use explain::tasks::{for_dnf, tasks};
 use find::fold;
 
 use crate::ffi::TaskData;
@@ -54,8 +54,8 @@ const EMPTY: [&str; 40] = [
 const CALLED: u32 = 3;
 const ABOUT: u32 = 2;
 
-/// The tasks that fit, the best first.
-pub(crate) fn chores(wanted: &str, language: Language) -> Vec<TaskData> {
+/// The tasks that fit, the best first. `dnf` says that programs come from there.
+pub(crate) fn chores(wanted: &str, language: Language, dnf: bool) -> Vec<TaskData> {
     let known: Vec<_> = tasks()
         .iter()
         .map(|task| {
@@ -98,7 +98,11 @@ pub(crate) fn chores(wanted: &str, language: Language) -> Vec<TaskData> {
     (found.into_iter())
         .map(|(_, task)| TaskData {
             title: task.title(language).to_owned(),
-            line: task.line(language),
+            line: if dnf {
+                for_dnf(&task.line(language))
+            } else {
+                task.line(language)
+            },
         })
         .collect()
 }
@@ -139,7 +143,7 @@ mod tests {
     use super::*;
 
     fn first(wanted: &str) -> String {
-        let found = chores(wanted, Language::English);
+        let found = chores(wanted, Language::English, false);
         found
             .first()
             .map_or_else(String::new, |task| task.line.clone())
@@ -172,10 +176,20 @@ mod tests {
     }
 
     #[test]
+    fn fedora_gets_its_own_commands() {
+        let found = chores("install a program", Language::English, true);
+        assert_eq!(found[0].line, "sudo dnf install '{{program}}'");
+    }
+
+    #[test]
     fn what_nobody_offers_is_not_found() {
-        assert_eq!(chores("quantum banana", Language::Arabic), []);
+        assert_eq!(chores("quantum banana", Language::Arabic, false), []);
         // Without words, all of them are there.
-        assert_eq!(chores("", Language::Arabic).len(), tasks().len());
-        assert!(chores("", Language::Arabic)[0].title.starts_with("أعرض"));
+        assert_eq!(chores("", Language::Arabic, false).len(), tasks().len());
+        assert!(
+            chores("", Language::Arabic, false)[0]
+                .title
+                .starts_with("أعرض")
+        );
     }
 }

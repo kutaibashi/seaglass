@@ -147,6 +147,14 @@ apt purge | يزيل برنامجًا مع إعداداته | removes a program 
 apt autoremove | يزيل ما لم يعد مطلوبًا | removes what nothing needs any more
 apt search | يبحث عن برنامج | looks for a program
 apt list | يعرض البرامج | lists programs
+dnf | يدير برامج النظام | manages the programs of the system
+dnf upgrade | يحدّث البرامج المثبتة | updates the programs you have
+dnf update | يحدّث البرامج المثبتة | updates the programs you have
+dnf install | يثبّت برنامجًا | installs a program
+dnf remove | يزيل برنامجًا | removes a program
+dnf autoremove | يزيل ما لم يعد مطلوبًا | removes what nothing needs any more
+dnf search | يبحث عن برنامج | looks for a program
+dnf list | يعرض البرامج | lists programs
 apt-get | يدير برامج النظام | manages the programs of the system
 apt-get update | يحدّث قائمة البرامج المتاحة، ولا يغيّر برامجك | renews the list of programs, and changes none of yours
 apt-get install | يثبّت برنامجًا | installs a program

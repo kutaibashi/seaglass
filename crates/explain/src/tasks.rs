@@ -47,6 +47,19 @@ static TASKS: LazyLock<Vec<Task>> = LazyLock::new(|| {
         .collect()
 });
 
+/// The same command where programs come from `dnf`, as in Fedora. There, one
+/// command renews the list of programs and updates them.
+#[must_use]
+pub fn for_dnf(line: &str) -> String {
+    if line == "sudo apt update && sudo apt upgrade" {
+        return "sudo dnf upgrade".to_owned();
+    }
+    let words = line
+        .split(' ')
+        .map(|word| if word == "apt" { "dnf" } else { word });
+    words.collect::<Vec<_>>().join(" ")
+}
+
 /// All of them, the commonest first.
 #[must_use]
 pub fn tasks() -> &'static [Task] {
@@ -57,6 +70,21 @@ pub fn tasks() -> &'static [Task] {
 mod tests {
     use super::*;
     use crate::meaning::{PartKind, explain};
+
+    #[test]
+    fn fedora_has_a_command_for_every_task() {
+        assert_eq!(
+            for_dnf("sudo apt install '{{program}}'"),
+            "sudo dnf install '{{program}}'"
+        );
+        for task in tasks() {
+            let line = for_dnf(&task.line(Language::English));
+            assert!(!line.split_whitespace().any(|word| word == "apt"), "{line}");
+            for part in explain(&line, Language::Arabic) {
+                assert_ne!(part.kind, PartKind::Unknown, "{}: {line}", part.text);
+            }
+        }
+    }
 
     #[test]
     fn every_task_is_whole_and_its_command_is_known() {
