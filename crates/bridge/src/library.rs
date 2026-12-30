@@ -3,7 +3,6 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::ops::Range;
-use std::os::fd::BorrowedFd;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread::JoinHandle;
@@ -366,7 +365,7 @@ impl Library {
     }
 
     /// Readable when there are guesses to take.
-    pub(crate) fn guess_wake(&self) -> BorrowedFd<'_> {
+    pub(crate) fn guess_wake(&self) -> i32 {
         self.guessed.wake()
     }
 
@@ -385,7 +384,7 @@ impl Library {
     }
 
     /// Readable when there is an answer to take.
-    pub(crate) fn wake(&self) -> BorrowedFd<'_> {
+    pub(crate) fn wake(&self) -> i32 {
         self.found.wake()
     }
 

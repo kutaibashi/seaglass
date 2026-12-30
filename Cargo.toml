@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/arabic", "crates/assistants", "crates/bridge", "crates/changes", "crates/claude", "crates/explain", "crates/find", "crates/grid", "crates/projects", "crates/settings", "crates/term"]
+members = ["crates/arabic", "crates/assistants", "crates/bridge", "crates/changes", "crates/claude", "crates/explain", "crates/find", "crates/grid", "crates/private", "crates/processes", "crates/projects", "crates/settings", "crates/term"]
 
 [workspace.package]
 version = "0.2.2"
@@ -16,21 +16,26 @@ claude = { path = "crates/claude" }
 explain = { path = "crates/explain" }
 find = { path = "crates/find" }
 grid = { path = "crates/grid" }
+private = { path = "crates/private" }
+processes = { path = "crates/processes" }
 projects = { path = "crates/projects" }
 settings = { path = "crates/settings" }
 term = { path = "crates/term" }
 base64 = "0.23"
 cxx = "=1.0.206"
 cxx-build = "=1.0.206"
+getrandom = "0.4"
 ghostty-vt = { version = "=0.9.0", features = ["png"] }
 pulldown-cmark = { version = "0.13.6", default-features = false }
 memchr = "2"
 percent-encoding = "2"
 pty-process = "=0.5.4"
+portable-pty = "=0.9.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 regex = "1.13"
 rustix = { version = "=1.1.7", features = ["system", "event", "net", "process", "termios"] }
+sysinfo = { version = "=0.40.5", default-features = false, features = ["system"] }
 tempfile = "3"
 thiserror = "2"
 toml = { version = "1", default-features = false, features = ["std", "serde", "parse"] }

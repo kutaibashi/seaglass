@@ -22,6 +22,10 @@ pub const PLACEHOLDER: char = '\u{10EEEE}';
 pub fn keep_pictures(terminal: &mut Terminal) -> Result<(), Error> {
     set_png_decoder(Some(Box::new(RustPngDecoder::new())))?;
     terminal.set_kitty_image_storage_limit(ROOM)?;
+    // Windows keeps a screen of its own beside ours, and that one takes no lines
+    // back when it grows.
+    #[cfg(windows)]
+    terminal.set_resize_pull_scrollback(false)?;
     Ok(())
 }
 

@@ -1,5 +1,8 @@
 //! Keeping a session's output, and showing it again above a new one.
 
+// These start the programs of Linux. For Windows, see `windows.rs`.
+#![cfg(unix)]
+
 mod common;
 
 use std::ffi::OsString;

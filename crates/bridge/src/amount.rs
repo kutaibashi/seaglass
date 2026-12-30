@@ -86,7 +86,8 @@ fn count(path: &Path, end: Instant, amount: &mut Amount) {
     }
 }
 
-#[cfg(test)]
+// They make a link, which not everybody may do on Windows.
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 

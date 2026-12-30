@@ -7,3 +7,7 @@
 .directory
 /tools/zig-download/
 /private/
+/tools/zig-windows/
+/tools/conpty/
+/tools/plex/
+/tools/download-*/

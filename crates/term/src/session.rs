@@ -2,10 +2,7 @@
 
 use std::cell::RefCell;
 use std::ffi::OsString;
-use std::fs::File;
-use std::io::{BufReader, PipeReader, PipeWriter, Read, Write};
-use std::os::fd::{AsFd, BorrowedFd};
-use std::os::unix::net::UnixStream;
+use std::io::BufReader;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -22,11 +19,12 @@ use ghostty_vt::terminal::{
 use ghostty_vt::{Event, Terminal, TerminalOptions, snapshot};
 
 use grid::{Report, Screen, Typed};
-use rustix::termios::{LocalModes, tcgetattr};
 
+use crate::bell::Bell;
 use crate::caret::keys_to;
 use crate::commands::{everything, go_to_command, last_output, take_last_output};
 use crate::copied::{Copied, Origin, is_hidden_control};
+use crate::door::Stream;
 use crate::glance::{Glance, branch_of, last_line};
 use crate::inbox::{Inbox, Next};
 use crate::keep::{Keep, Keeper};
@@ -39,8 +37,8 @@ use crate::mouse::{At, Mouse, MouseButton, MouseEvent, MouseKind, point, selecte
 use crate::outline::{Section, outline};
 use crate::paste::{PasteCheck, Reason, check, paste};
 use crate::pty::{
-    Device, Listener, assistant_below, folder_in_front, groups_behind, is_below, name_in_front,
-    name_of, process_in_front, run,
+    Device, Front, Listener, assistant_below, folder_in_front, hides_typing, name_in_front,
+    process_in_front, run,
 };
 use crate::ran::Commands;
 use crate::screen::ScreenReader;
@@ -355,7 +353,7 @@ struct News {
     title: String,
     /// Everything that happened before is on the screen.
     back: bool,
-    /// A byte is waiting in the wake pipe.
+    /// The bell has rung.
     awake: bool,
 }
 
@@ -364,21 +362,17 @@ struct Shared {
     news: Mutex<News>,
     /// The session's thread is through with its work.
     gone: (Mutex<bool>, Condvar),
-    bell: PipeWriter,
-    /// Kept beside `bell`: ringing a pipe nobody can read would end the whole
-    /// program, because a C++ main leaves the system's SIGPIPE rule in place.
-    wake: PipeReader,
+    bell: Bell,
 }
 
 impl Shared {
     fn new() -> Result<Arc<Self>, SessionError> {
-        let (wake, bell) = std::io::pipe().map_err(SessionError::Device)?;
+        let bell = Bell::new().map_err(SessionError::Device)?;
         Ok(Arc::new(Self {
             inbox: Inbox::new(),
             news: Mutex::default(),
             gone: (Mutex::new(false), Condvar::new()),
             bell,
-            wake,
         }))
     }
 
@@ -394,7 +388,7 @@ impl Shared {
 
     fn ring(&self, news: &mut News) {
         if !news.awake {
-            news.awake = (&self.bell).write_all(&[1]).is_ok();
+            news.awake = self.bell.ring();
         }
     }
 
@@ -439,7 +433,7 @@ impl Listener for Shared {
 /// A program running in a terminal of its own. Dropping it ends the program.
 pub struct Session {
     shared: Arc<Shared>,
-    pty: Arc<File>,
+    front: Front,
     leader: u32,
     lasts: bool,
     given_text: AtomicBool,
@@ -503,12 +497,12 @@ impl Session {
         options: SessionOptions,
         shared: Arc<Shared>,
         device: Device,
-        keeper: Option<BufReader<UnixStream>>,
+        keeper: Option<BufReader<Stream>>,
     ) -> Result<Self, SessionError> {
         shared.news().back = keeper.is_none();
         let session = Self {
             shared: Arc::clone(&shared),
-            pty: device.pty(),
+            front: device.front(),
             leader: device.leader(),
             lasts: device.lasts(),
             given_text: AtomicBool::new(false),
@@ -572,10 +566,10 @@ impl Session {
         self.given_text.load(Ordering::Relaxed)
     }
 
-    /// Readable when there is news of any kind, until [`Session::hush`].
+    /// Rings when there is news of any kind, until [`Session::hush`].
     #[must_use]
-    pub fn wake(&self) -> BorrowedFd<'_> {
-        self.shared.wake.as_fd()
+    pub fn wake(&self) -> &Bell {
+        &self.shared.bell
     }
 
     /// Lets [`Session::wake`] rest until the next news. Look at the news after
@@ -583,8 +577,8 @@ impl Session {
     pub fn hush(&self) {
         let mut news = self.shared.news();
         if news.awake {
-            // One byte is there, so this never waits.
-            news.awake = (&self.shared.wake).read_exact(&mut [0]).is_err();
+            // It has rung, so this never waits.
+            news.awake = !self.shared.bell.hush();
         }
     }
 
@@ -748,7 +742,10 @@ impl Session {
     /// script in front has started it.
     #[must_use]
     pub fn foreground(&self) -> Option<Program> {
-        self.program(process_in_front(&self.pty)?)
+        // Where the system doesn't know who has the keyboard, the shell does.
+        let waits = cfg!(windows) && self.shared.news().shell.at_prompt;
+        let shell = || waits.then_some(self.leader);
+        self.program(shell().or_else(|| process_in_front(&self.front))?)
     }
 
     /// How long the command has been running that runs now.
@@ -761,17 +758,14 @@ impl Session {
     /// The program reads a line that it doesn't show, as for a password.
     #[must_use]
     pub fn hides_typing(&self) -> bool {
-        tcgetattr(&*self.pty).is_ok_and(|modes| {
-            let modes = modes.local_modes;
-            modes.contains(LocalModes::ICANON) && !modes.contains(LocalModes::ECHO)
-        })
+        hides_typing(&self.front)
     }
 
     /// Everything that closing the session would stop, but for the program it
     /// was started with. One for each group that works together.
     #[must_use]
     pub fn programs(&self) -> Vec<Program> {
-        groups_behind(self.leader)
+        processes::in_terminal_of(self.leader)
             .into_iter()
             .filter_map(|process| self.program(process))
             .collect()
@@ -780,11 +774,11 @@ impl Session {
     /// Whether a process runs in here.
     #[must_use]
     pub fn holds(&self, process: u32) -> bool {
-        self.leader > 1 && (process == self.leader || is_below(process, self.leader))
+        self.leader > 1 && (process == self.leader || processes::is_below(process, self.leader))
     }
 
     fn program(&self, process: u32) -> Option<Program> {
-        let name = name_of(process)?;
+        let name = processes::name(process)?;
         let found = Assistant::of_process(process).map(|assistant| (assistant, process));
         let found = found.or_else(|| {
             // What the shell started is not the shell.
@@ -1029,7 +1023,7 @@ impl<'a> Engine<'a> {
 
     /// Goes through everything that happened before, as if it were now, but
     /// without a word to the program or the person. Then the rest is live.
-    fn catch_up(&mut self, mut keeper: BufReader<UnixStream>) -> Result<(), ghostty_vt::Error> {
+    fn catch_up(&mut self, mut keeper: BufReader<Stream>) -> Result<(), ghostty_vt::Error> {
         let mut past = Past {
             at: SystemTime::now(),
             known: true,
@@ -1418,13 +1412,41 @@ impl<'a> Engine<'a> {
     /// Whether a shell would run what is typed now.
     fn at_prompt(&self) -> bool {
         // Shells without our marks are known by name. Behind `ssh` waits one, too.
-        let shells = ["bash", "dash", "fish", "ksh", "sh", "ssh", "zsh"];
+        let shells = [
+            "bash",
+            "cmd",
+            "dash",
+            "fish",
+            "ksh",
+            "powershell",
+            "pwsh",
+            "sh",
+            "ssh",
+            "wsl",
+            "zsh",
+        ];
         self.shared.news().shell.at_prompt
-            || name_in_front(&self.device.pty()).is_some_and(|name| shells.contains(&&*name))
+            || name_in_front(&self.device.front()).is_some_and(|name| shells.contains(&&*name))
+    }
+
+    /// The folder of the program in front.
+    fn folder(&self) -> Option<PathBuf> {
+        let of_program = || folder_in_front(&self.device.front());
+        if cfg!(unix) {
+            return of_program();
+        }
+        // PowerShell goes to another folder without telling the system.
+        let news = self.shared.news();
+        let (told, waits) = (news.shell.folder.clone(), news.shell.at_prompt);
+        drop(news);
+        if waits && told.is_some() {
+            return told;
+        }
+        of_program().or(told)
     }
 
     fn glance(&self) -> Result<Glance, ghostty_vt::Error> {
-        let folder = folder_in_front(&self.device.pty());
+        let folder = self.folder();
         // The prompt itself says nothing.
         let frames = self.frames.borrow();
         let prompt = frames.prompt.as_ref().filter(|_| self.at_prompt());
@@ -1474,7 +1496,7 @@ impl<'a> Engine<'a> {
             let address = String::from_utf8_lossy(&address[..length]);
             return Ok(link_behind(&address, &text, byte, &host_name()));
         }
-        let folder = folder_in_front(&self.device.pty()).unwrap_or_default();
+        let folder = self.folder().unwrap_or_default();
         Ok(link_in(&text, byte, &folder).map(|target| Link {
             target,
             text_differs: false,
@@ -1829,8 +1851,13 @@ fn one_line(title: &str) -> String {
 }
 
 pub(crate) fn host_name() -> String {
-    let system = rustix::system::uname();
-    system.nodename().to_string_lossy().into_owned()
+    #[cfg(unix)]
+    return rustix::system::uname()
+        .nodename()
+        .to_string_lossy()
+        .into_owned();
+    #[cfg(windows)]
+    return std::env::var("COMPUTERNAME").unwrap_or_default();
 }
 
 /// The text around a cell, with its wrapped rows joined, and the cell's byte in it.

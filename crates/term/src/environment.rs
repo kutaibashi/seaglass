@@ -1,6 +1,6 @@
 //! What a program started here learns about its surroundings.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 
 /// Names other terminals leave behind. Programs change their behaviour when they
 /// see them; Claude Code even reverses Arabic itself for some of them.
@@ -42,12 +42,16 @@ pub fn child_environment(
         ("TERM_PROGRAM", "seaglass"),
         ("TERM_PROGRAM_VERSION", env!("CARGO_PKG_VERSION")),
     ];
-    let parent: Vec<_> = parent.collect();
-    let value = |wanted: &str| Some(&parent.iter().find(|(name, _)| name == wanted)?.1);
+    // Windows keeps the folder of each disk among them, under names like `=C:`.
+    let parent: Vec<_> = parent
+        .filter(|(name, _)| !name.as_encoded_bytes().starts_with(b"="))
+        .collect();
+    let value = |wanted: &str| Some(&parent.iter().find(|(name, _)| is(name, wanted))?.1);
     // Claude Code and others install themselves there. Some systems only look
     // there after the next login, and then a new program is "not found".
     let path = value("PATH").and_then(|path| {
-        let own = std::path::Path::new(value("HOME")?).join(".local/bin");
+        let own = std::path::Path::new(value(if cfg!(windows) { "USERPROFILE" } else { "HOME" })?)
+            .join(".local/bin");
         let folders: Vec<_> = std::env::split_paths(path).collect();
         let missing = own.is_absolute() && !folders.contains(&own);
         missing.then(|| std::env::join_paths(folders.into_iter().chain([own])).ok())?
@@ -55,11 +59,16 @@ pub fn child_environment(
     parent
         .into_iter()
         .map(|(name, value)| match &path {
-            Some(path) if name == "PATH" => (name, path.clone()),
+            Some(path) if is(&name, "PATH") => (name, path.clone()),
             _ => (name, value),
         })
         .filter(|(name, _)| {
             let name = name.to_string_lossy();
+            let name = if cfg!(windows) {
+                name.to_uppercase().into()
+            } else {
+                name
+            };
             !FOREIGN.contains(&&*name)
                 && !FOREIGN_BEGINNINGS
                     .iter()
@@ -70,10 +79,33 @@ pub fn child_environment(
         .collect()
 }
 
+/// Whether a variable has this name. Windows doesn't tell large letters from small ones.
+fn is(name: &OsStr, wanted: &str) -> bool {
+    if cfg!(windows) {
+        name.eq_ignore_ascii_case(wanted)
+    } else {
+        name == wanted
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    #[cfg(windows)]
+    #[test]
+    fn programs_of_the_person_are_found_on_windows_too() {
+        let ours = environment(&[
+            ("UserProfile", r"C:\h"),
+            ("Path", r"C:\Windows"),
+            ("=C:", r"C:\"),
+        ]);
+        let path = r"C:\Windows;C:\h\.local\bin";
+        assert!(ours.contains(&("Path".into(), path.into())));
+        assert!(!ours.iter().any(|(name, _)| name == "=C:"));
+    }
+
+    #[cfg(unix)]
     #[test]
     fn programs_of_the_person_are_found_right_after_they_are_installed() {
         let path = |given: &[(&str, &str)]| {

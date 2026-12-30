@@ -1,9 +1,7 @@
 //! Brings along what a person has from the time when the program had another
 //! name: settings, saved sessions, and those that still run.
 
-use std::fs::{read_link, remove_file, rename};
-use std::io;
-use std::os::unix::fs::{DirBuilderExt, symlink};
+use std::fs::rename;
 use std::path::{Path, PathBuf};
 
 /// What its folders are called.
@@ -76,7 +74,9 @@ fn sockets_in(folder: &Path, data: &Path) -> PathBuf {
 
 /// Moves the sockets of the sessions that run. Their shells look for a file in
 /// the old folder, so that leads to the new one for as long as they may live.
-fn bring_running(runtime: &Path, old_data: &Path, data: &Path) -> io::Result<()> {
+#[cfg(unix)]
+fn bring_running(runtime: &Path, old_data: &Path, data: &Path) -> std::io::Result<()> {
+    use std::fs::{read_link, remove_file};
     let old_runtime = runtime.join(BEFORE);
     let leads_here = read_link(old_data).is_ok_and(|to| to == data);
     if !old_runtime.exists() {
@@ -89,15 +89,18 @@ fn bring_running(runtime: &Path, old_data: &Path, data: &Path) -> io::Result<()>
     }
     let (from, to) = (sockets_in(&old_runtime, old_data), sockets(runtime, data));
     if from.is_dir() && !to.exists() {
-        std::fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(runtime.join(NAME))?;
+        private::folder(&runtime.join(NAME))?;
         rename(from, to)?;
     }
     if !leads_here && !old_data.exists() && data.exists() {
-        symlink(data, old_data)?;
+        std::os::unix::fs::symlink(data, old_data)?;
     }
+    Ok(())
+}
+
+/// It never had another name there.
+#[cfg(windows)]
+fn bring_running(_runtime: &Path, _old_data: &Path, _data: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
@@ -111,7 +114,7 @@ fn beside(file: &Path, folder: &Path) -> PathBuf {
 }
 
 /// Puts everything where the program had it under its old name.
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) fn as_before(data: &Path, settings_file: &Path, runtime: &Path) {
     let old_data = data.with_file_name(BEFORE);
     let settings = settings_file.parent().expect("a folder");
@@ -124,7 +127,7 @@ pub(crate) fn as_before(data: &Path, settings_file: &Path, runtime: &Path) {
     rename(settings, settings.with_file_name(BEFORE)).expect("moved");
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use std::fs::{create_dir_all, read_to_string, write};
     use std::os::unix::net::{UnixListener, UnixStream};

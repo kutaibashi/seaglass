@@ -3,9 +3,11 @@
 //! A [`Session`] is one program with its own terminal. Its engine lives on its
 //! own thread; the window sends [`Command`]s and takes [`grid::Screen`]s.
 
+mod bell;
 mod caret;
 mod commands;
 mod copied;
+mod door;
 mod environment;
 mod glance;
 mod history;
@@ -31,6 +33,7 @@ pub mod signals;
 pub mod status;
 mod wire;
 
+pub use bell::Bell;
 pub use copied::{Copied, Origin, has_hidden_controls, safe_copy};
 pub use environment::child_environment;
 pub use glance::Glance;
@@ -43,11 +46,11 @@ pub use messages::{Message, Progress};
 pub use mouse::{At, MouseButton, MouseEvent, MouseKind};
 pub use outline::Section;
 pub use paste::{PasteCheck, Reason, check, paste};
-pub use pty::is_below;
+pub use processes::is_below;
 pub use screen::ScreenReader;
 pub use search::Matches;
 pub use session::{
     Asked, Colours, Command, Ending, Found, Hint, Question, Session, SessionError, SessionOptions,
     Shown, USUAL_LINES,
 };
-pub use shell::{Program, Run, Shell, shell_program};
+pub use shell::{Program, Run, Shell, shell_program, usual_shell};

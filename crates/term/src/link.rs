@@ -1,20 +1,13 @@
 //! The window's way to the keeper of a session.
 
-use std::fs::File;
-use std::io::{BufReader, ErrorKind, IoSliceMut};
-use std::mem::MaybeUninit;
-use std::os::fd::OwnedFd;
-use std::os::unix::net::UnixStream;
+use std::io::{BufReader, ErrorKind};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::time::{Duration, SystemTime};
 
-use rustix::cmsg_space;
-use rustix::net::{RecvAncillaryBuffer, RecvAncillaryMessage, RecvFlags, recvmsg};
-use rustix::process::{Signal, kill_process};
-
+use crate::door::{self, Stream};
 use crate::environment::child_environment;
-use crate::pty::{Listener, run};
+use crate::pty::{Handed, Listener, run};
 use crate::session::{SessionError, SessionOptions};
 use crate::wire::{Frame, Hello, Wrong};
 
@@ -26,7 +19,8 @@ const PATIENCE: Duration = Duration::from_secs(3);
 pub struct Lasting {
     /// The program that keeps it, `seaglass-keeper`.
     pub program: PathBuf,
-    /// Where windows find it. The folder is made for this person alone.
+    /// Where windows find it. The folder is made for this person alone. On
+    /// Windows this is a file that leads to it.
     pub socket: PathBuf,
 }
 
@@ -43,9 +37,9 @@ pub struct Found {
 /// A keeper that has said who it is, and tells everything next.
 #[derive(Debug)]
 pub(crate) struct Link {
-    pub(crate) stream: UnixStream,
-    pub(crate) from: BufReader<UnixStream>,
-    pub(crate) pty: File,
+    pub(crate) stream: Stream,
+    pub(crate) from: BufReader<Stream>,
+    pub(crate) pty: Handed,
     pub(crate) hello: Hello,
 }
 
@@ -55,7 +49,7 @@ pub(crate) struct Link {
 ///
 /// When there is one that can't be understood, or that doesn't answer.
 pub fn find_lasting(socket: &Path) -> Result<Option<Found>, SessionError> {
-    let Some(stream) = connect(socket)? else {
+    let Some(stream) = door::knock(socket).map_err(SessionError::Device)? else {
         return Ok(None);
     };
     let link = greet(stream)?;
@@ -66,23 +60,10 @@ pub fn find_lasting(socket: &Path) -> Result<Option<Found>, SessionError> {
     }))
 }
 
-fn connect(socket: &Path) -> Result<Option<UnixStream>, SessionError> {
-    match UnixStream::connect(socket) {
-        Ok(stream) => Ok(Some(stream)),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-        Err(error) if error.kind() == ErrorKind::ConnectionRefused => {
-            // Its keeper was killed. Only the name is left.
-            let _gone = std::fs::remove_file(socket).is_err();
-            Ok(None)
-        }
-        Err(error) => Err(SessionError::Device(error)),
-    }
-}
-
 /// Ends the session at a socket, in whatever version it runs, and waits until
 /// it has. Where there is none, nothing happens.
 pub fn end_lasting(socket: &Path) {
-    let Ok(Some(mut stream)) = connect(socket) else {
+    let Ok(Some(mut stream)) = door::knock(socket) else {
         return;
     };
     let _gone = Frame::End.write(&mut stream).is_err();
@@ -91,8 +72,8 @@ pub fn end_lasting(socket: &Path) {
     let end = std::io::copy(&mut stream, &mut std::io::sink());
     let stays =
         end.is_err_and(|error| matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut));
-    if stays && let Ok(keeper) = rustix::net::sockopt::socket_peercred(&stream) {
-        let _gone = kill_process(keeper.pid, Signal::TERM).is_err();
+    if stays {
+        door::force(socket, &stream);
     }
 }
 
@@ -104,17 +85,12 @@ pub(crate) fn start(options: &SessionOptions, lasting: &Lasting) -> Result<Link,
     if !options.folder.is_dir() {
         return Err(SessionError::Folder(options.folder.clone()));
     }
-    // In a unit of its own, nothing that ends the window's reaches it. Where
-    // there is no systemd, it is only a process of its own.
-    for unit in [true, false] {
-        let (mut ours, theirs) = UnixStream::pair().map_err(SessionError::Device)?;
-        let mut command = command(options, lasting, unit);
-        command.stdin(OwnedFd::from(theirs));
-        let child = command.spawn();
-        // The keeper's end must be nobody else's.
-        drop(command);
-        let mut child = match child {
-            Ok(child) => child,
+    // On Linux: in a unit of its own, nothing that ends the window's reaches it.
+    // Where there is no systemd, it is only a process of its own.
+    let ways: &[bool] = if cfg!(unix) { &[true, false] } else { &[false] };
+    for unit in ways.iter().copied() {
+        let (mut child, mut ours) = match spawn(command(options, lasting, unit)) {
+            Ok(started) => started,
             Err(_) if unit => continue,
             Err(error) => return Err(SessionError::Device(error)),
         };
@@ -136,6 +112,26 @@ pub(crate) fn start(options: &SessionOptions, lasting: &Lasting) -> Result<Link,
         }
     }
     Err(SessionError::Device(ErrorKind::BrokenPipe.into()))
+}
+
+#[cfg(unix)]
+fn spawn(mut command: Command) -> std::io::Result<(Child, Stream)> {
+    let (ours, theirs) = Stream::pair()?;
+    // The keeper's end is nobody else's when this is over.
+    let child = command.stdin(std::os::fd::OwnedFd::from(theirs)).spawn()?;
+    Ok((child, ours))
+}
+
+#[cfg(windows)]
+fn spawn(mut command: Command) -> std::io::Result<(Child, Stream)> {
+    use std::os::windows::process::CommandExt;
+    const NO_WINDOW: u32 = 0x0800_0000;
+    const OWN_GROUP: u32 = 0x0000_0200;
+    // Out of what ends everything the window has started.
+    const OUT_OF_JOB: u32 = 0x0100_0000;
+    let alone = door::start(command.creation_flags(NO_WINDOW | OWN_GROUP | OUT_OF_JOB));
+    // Not everybody may leave.
+    alone.or_else(|_| door::start(command.creation_flags(NO_WINDOW | OWN_GROUP)))
 }
 
 fn command(options: &SessionOptions, lasting: &Lasting, unit: bool) -> Command {
@@ -161,9 +157,10 @@ fn command(options: &SessionOptions, lasting: &Lasting, unit: bool) -> Command {
         .current_dir(&options.folder)
         .env_clear()
         .envs(child_environment(std::env::vars_os()))
-        .env("PWD", &options.folder)
         .stdout(Stdio::null())
         .stderr(Stdio::null());
+    #[cfg(unix)]
+    command.env("PWD", &options.folder);
     for (name, value) in &options.variables {
         match value {
             Some(value) => command.env(name, value),
@@ -185,7 +182,7 @@ fn named(error: SessionError, options: &SessionOptions) -> SessionError {
 }
 
 /// Asks a keeper to tell everything. `None` when it is gone.
-fn greet(mut stream: UnixStream) -> Result<Option<Link>, SessionError> {
+fn greet(mut stream: Stream) -> Result<Option<Link>, SessionError> {
     let device = SessionError::Device;
     if Frame::Attach.write(&mut stream).is_err() {
         return Ok(None);
@@ -227,13 +224,20 @@ fn greet(mut stream: UnixStream) -> Result<Option<Link>, SessionError> {
 }
 
 enum Pty {
-    Here(File),
+    Here(Handed),
     /// Nothing was started.
     Missing,
 }
 
 /// Takes the first byte, and the terminal device with it. `None` at the end.
-fn first(stream: &UnixStream) -> std::io::Result<Option<Pty>> {
+#[cfg(unix)]
+fn first(stream: &Stream) -> std::io::Result<Option<Pty>> {
+    use std::io::IoSliceMut;
+    use std::mem::MaybeUninit;
+
+    use rustix::cmsg_space;
+    use rustix::net::{RecvAncillaryBuffer, RecvAncillaryMessage, RecvFlags, recvmsg};
+
     let mut space = [MaybeUninit::uninit(); cmsg_space!(ScmRights(1))];
     let mut with = RecvAncillaryBuffer::new(&mut space);
     let mut byte = [0];
@@ -255,8 +259,21 @@ fn first(stream: &UnixStream) -> std::io::Result<Option<Pty>> {
     Ok(Some(pty.map_or(Pty::Missing, |pty| Pty::Here(pty.into()))))
 }
 
+/// Takes the first byte. A keeper there keeps the terminal itself.
+#[cfg(windows)]
+fn first(mut stream: &Stream) -> std::io::Result<Option<Pty>> {
+    let mut first = [0];
+    match std::io::Read::read(&mut stream, &mut first) {
+        Ok(0) => Ok(None),
+        Ok(_) if first == [door::STARTED] => Ok(Some(Pty::Here(Handed))),
+        Ok(_) => Ok(Some(Pty::Missing)),
+        Err(error) if error.kind() == ErrorKind::ConnectionReset => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
 /// Passes on what the program does from now on, until there is no more.
-pub(crate) fn listen(mut from: BufReader<UnixStream>, listener: &impl Listener) {
+pub(crate) fn listen(mut from: BufReader<Stream>, listener: &impl Listener) {
     loop {
         match Frame::read(&mut from) {
             Ok(Some(Frame::Output(bytes))) => {

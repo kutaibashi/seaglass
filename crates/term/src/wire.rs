@@ -6,9 +6,7 @@
 //! That much stays the same in every version, and so do the two questions
 //! [`Frame::Attach`] and [`Frame::End`].
 
-use std::ffi::OsString;
 use std::io::{Error, ErrorKind, Read, Result, Write};
-use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -53,6 +51,8 @@ pub(crate) enum Frame {
     Attach,
     /// To end the program.
     End,
+    /// To type this. Only on Windows: elsewhere the window has the terminal.
+    Input(Vec<u8>),
     /// To remember where the output is kept.
     Kept(Option<PathBuf>),
 
@@ -118,6 +118,7 @@ impl Frame {
                 10
             }
             Self::Output(output) => return write(to, OUTPUT, output),
+            Self::Input(input) => return write(to, 16, input),
             Self::Seen => 12,
             Self::Live => 13,
             Self::Silent => 14,
@@ -174,6 +175,7 @@ impl Frame {
             13 => Self::Live,
             14 => Self::Silent,
             15 => Self::Ended(i32::from_le_bytes(rest.take()?)),
+            16 => Self::Input(bytes),
             _ => return Err(broken()),
         };
         Ok(Some(frame))
@@ -230,7 +232,18 @@ fn text(bytes: Vec<u8>) -> Result<String> {
 }
 
 fn path(path: Option<&PathBuf>) -> &[u8] {
-    path.map_or(&[], |path| path.as_os_str().as_bytes())
+    path.map_or(&[], |path| path.as_os_str().as_encoded_bytes())
+}
+
+fn path_of(bytes: &[u8]) -> PathBuf {
+    #[cfg(unix)]
+    return std::ffi::OsString::from(
+        <std::ffi::OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(bytes),
+    )
+    .into();
+    // Names that are no text don't come from us there.
+    #[cfg(windows)]
+    return String::from_utf8_lossy(bytes).into_owned().into();
 }
 
 fn millis(time: SystemTime) -> u64 {
@@ -263,7 +276,7 @@ impl Rest<'_> {
 
     fn path(&mut self) -> Option<PathBuf> {
         let path = std::mem::take(&mut self.0);
-        (!path.is_empty()).then(|| OsString::from_vec(path.to_vec()).into())
+        (!path.is_empty()).then(|| path_of(path))
     }
 }
 
@@ -304,6 +317,7 @@ mod tests {
             Frame::Live,
             Frame::Silent,
             Frame::Ended(-1),
+            Frame::Input("نعم\r".into()),
         ];
         let mut bytes = Vec::new();
         for frame in &frames {

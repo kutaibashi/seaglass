@@ -6,6 +6,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+private.workspace = true
 claude.workspace = true
 grid.workspace = true
 serde.workspace = true

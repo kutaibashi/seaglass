@@ -1,6 +1,5 @@
 //! Asks the real `git` about small projects.
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -196,6 +195,16 @@ fn nothing_that_the_project_names_is_run() {
     }
 }
 
+/// On Windows, Git and its shell want these lines the other way round.
+fn for_git(path: &Path) -> String {
+    let path = path.to_str().expect("text");
+    if cfg!(windows) {
+        path.replace('\\', "/")
+    } else {
+        path.to_owned()
+    }
+}
+
 fn nothing_is_run(name: &str) {
     let project = Project::new();
     project.write("a.txt", "one\n");
@@ -208,11 +217,16 @@ fn nothing_is_run(name: &str) {
     let program = project.path(".git/evil");
     std::fs::write(
         &program,
-        format!("#!/bin/sh\necho >> '{}'\ncat\n", ran.display()),
+        format!("#!/bin/sh\necho >> '{}'\ncat\n", for_git(&ran)),
     )
     .expect("ok");
-    std::fs::set_permissions(&program, PermissionsExt::from_mode(0o700)).expect("ok");
-    let program = program.to_str().expect("text");
+    #[cfg(unix)]
+    std::fs::set_permissions(
+        &program,
+        std::os::unix::fs::PermissionsExt::from_mode(0o700),
+    )
+    .expect("ok");
+    let program = &for_git(&program);
     let of = |kind: &str, what: &str| format!("{kind}.{name}.{what}");
     for setting in [
         "core.fsmonitor".into(),

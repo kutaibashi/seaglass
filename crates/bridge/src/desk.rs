@@ -4,7 +4,6 @@
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io::{self, Write};
-use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -1797,7 +1796,7 @@ impl Desk {
 
     pub(crate) fn found_fd(&self) -> i32 {
         let wake = self.library.as_ref().map(Library::wake);
-        wake.map_or(-1, |wake| wake.as_raw_fd())
+        wake.unwrap_or(-1)
     }
 
     pub(crate) fn run_line(&self, session: u32, line: &str) -> bool {
@@ -1832,7 +1831,7 @@ impl Desk {
 
     pub(crate) fn guess_fd(&self) -> i32 {
         let library = self.library.as_ref();
-        library.map_or(-1, |library| library.guess_wake().as_raw_fd())
+        library.map_or(-1, Library::guess_wake)
     }
 
     pub(crate) fn take_guesses(&mut self) -> GuessesData {
@@ -2590,7 +2589,8 @@ fn told(waiting: impl Iterator<Item = (SessionId, Instant)>) -> WaitingData {
     }
 }
 
-#[cfg(test)]
+// They run in Bash.
+#[cfg(all(test, unix))]
 mod tests {
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
 

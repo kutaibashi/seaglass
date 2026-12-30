@@ -1,21 +1,19 @@
 //! How a thread hands its newest answer to the window. An older one that nobody
 //! took is forgotten.
 
-use std::io::{PipeReader, PipeWriter, Read, Write};
-use std::os::fd::{AsFd, BorrowedFd};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-/// What both sides hold. Were the pipe only the window's, an answer that comes
-/// after it would end the program, whose main part leaves that rule in place.
+use term::Bell;
+
+/// What both sides hold.
 struct Shared<T> {
     slot: Mutex<Option<T>>,
-    wake: PipeReader,
+    bell: Bell,
 }
 
 /// Where a thread leaves it.
 pub(crate) struct Sender<T> {
     shared: Arc<Shared<T>>,
-    bell: PipeWriter,
 }
 
 /// Where the window finds it.
@@ -24,12 +22,12 @@ pub(crate) struct Receiver<T> {
 }
 
 pub(crate) fn post<T>() -> std::io::Result<(Sender<T>, Receiver<T>)> {
-    let (wake, bell) = std::io::pipe()?;
-    let slot = Mutex::default();
-    let shared = Arc::new(Shared { slot, wake });
+    let shared = Arc::new(Shared {
+        slot: Mutex::default(),
+        bell: Bell::new()?,
+    });
     let sender = Sender {
         shared: Arc::clone(&shared),
-        bell,
     };
     Ok((sender, Receiver { shared }))
 }
@@ -38,21 +36,21 @@ impl<T> Sender<T> {
     pub(crate) fn send(&self, answer: T) {
         if lock(&self.shared.slot).replace(answer).is_none() {
             // Nobody would hear of it then.
-            let _broke = (&self.bell).write_all(&[1]).is_err();
+            let _broke = !self.shared.bell.ring();
         }
     }
 }
 
 impl<T> Receiver<T> {
-    /// Readable when there is an answer to take.
-    pub(crate) fn wake(&self) -> BorrowedFd<'_> {
-        self.shared.wake.as_fd()
+    /// Rings when there is an answer to take. The window waits by this number.
+    pub(crate) fn wake(&self) -> i32 {
+        self.shared.bell.number()
     }
 
     pub(crate) fn take(&mut self) -> Option<T> {
         let answer = lock(&self.shared.slot).take()?;
-        // One byte waits for each answer nobody has taken.
-        let _broke = (&self.shared.wake).read(&mut [0]).is_err();
+        // It has rung once for an answer nobody has taken.
+        let _broke = !self.shared.bell.hush();
         Some(answer)
     }
 }
@@ -74,6 +72,6 @@ mod tests {
         assert_eq!(receiver.take(), None);
         drop(receiver);
         // A broken pipe ends a program whose main part is C++.
-        assert!((&sender.bell).write_all(&[1]).is_ok());
+        assert!(sender.shared.bell.ring());
     }
 }

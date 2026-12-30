@@ -2,27 +2,20 @@
 //! knows what was printed, so that windows can come and go.
 
 use std::ffi::OsString;
-use std::io::IoSlice;
-use std::mem::MaybeUninit;
-use std::os::fd::{AsFd, BorrowedFd};
-use std::os::unix::fs::DirBuilderExt;
-use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::SystemTime;
 
-use rustix::cmsg_space;
-use rustix::net::{SendAncillaryBuffer, SendAncillaryMessage, SendFlags, sendmsg};
-
+use crate::door::{Door, Stream};
 use crate::history::History;
-use crate::pty::{Device, Listener, run};
+use crate::pty::{Device, Front, Listener, run};
 use crate::session::{SessionError, SessionOptions};
 use crate::wire::{FIRST, Frame, Hello, OUTPUT, Wrong, write};
 
 /// Keeps one session until it is ended. The first words are its socket, the
-/// columns and rows, how many lines to keep, and then the program to run. The window that wants it is
-/// at the standard input.
+/// columns and rows, how many lines to keep, and then the program to run. On Linux the
+/// window that wants it is at the standard input, on Windows the way to it.
 pub fn keep_session(words: impl Iterator<Item = OsString>) -> ExitCode {
     match keep(words) {
         Some(()) => ExitCode::SUCCESS,
@@ -36,11 +29,7 @@ fn keep(mut words: impl Iterator<Item = OsString>) -> Option<()> {
     let (cols, rows) = (number()?, number()?);
     let lines = words.next()?.to_str()?.parse().ok()?;
     let program = words.collect();
-    let window = std::io::stdin().as_fd().try_clone_to_owned().ok()?;
-    let mut window = UnixStream::from(window);
-    // The signals of another terminal are not for this one. It fails only when
-    // that is so already.
-    let _already = rustix::process::setsid().is_err();
+    let mut window = window_at_start()?;
     let folder = std::env::current_dir().ok()?;
 
     let mut above = Vec::new();
@@ -67,7 +56,7 @@ fn keep(mut words: impl Iterator<Item = OsString>) -> Option<()> {
         Arc::clone(&shelf),
     );
     let ready = device.and_then(|device| {
-        let doors = open(&socket).map_err(SessionError::Device)?;
+        let doors = Door::open(&socket).map_err(SessionError::Device)?;
         Ok((device, doors))
     });
     let (device, doors) = match ready {
@@ -85,7 +74,8 @@ fn keep(mut words: impl Iterator<Item = OsString>) -> Option<()> {
         }
     };
     // It must not hold a disk that someone wants to take away.
-    let _stays = std::env::set_current_dir("/").is_err();
+    let root = std::env::var_os("SystemRoot").filter(|_| cfg!(windows));
+    let _stays = std::env::set_current_dir(root.unwrap_or_else(|| "/".into())).is_err();
 
     let mut history = History::new(cols, rows, lines, device.secret.clone());
     for frame in &above {
@@ -116,8 +106,8 @@ fn keep(mut words: impl Iterator<Item = OsString>) -> Option<()> {
     let number = keeper.welcome(&window)?;
     let first = Arc::clone(&keeper);
     run("window", move || first.serve(window, number)).ok()?;
-    for window in doors.incoming() {
-        let Ok(window) = window else {
+    loop {
+        let Ok(window) = doors.next() else {
             // Too many files are open, perhaps.
             std::thread::sleep(std::time::Duration::from_millis(100));
             continue;
@@ -126,27 +116,28 @@ fn keep(mut words: impl Iterator<Item = OsString>) -> Option<()> {
         // Without a thread, this window has to try again.
         let _failed = run("window", move || keeper.receive(window)).is_err();
     }
-    Some(())
 }
 
-/// Opens the socket, for this person alone.
-fn open(socket: &Path) -> std::io::Result<UnixListener> {
-    if let Some(folder) = socket.parent() {
-        std::fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(folder)?;
-    }
-    // Whoever starts a session has looked whether another one is there.
-    let _none = std::fs::remove_file(socket).is_err();
-    UnixListener::bind(socket)
+#[cfg(unix)]
+fn window_at_start() -> Option<Stream> {
+    use std::os::fd::AsFd;
+    // The signals of another terminal are not for this one. It fails only when
+    // that is so already.
+    let _already = rustix::process::setsid().is_err();
+    let window = std::io::stdin().as_fd().try_clone_to_owned().ok()?;
+    Some(window.into())
+}
+
+#[cfg(windows)]
+fn window_at_start() -> Option<Stream> {
+    crate::door::window().ok()
 }
 
 /// What the program did, and who watches.
 struct Desk {
     history: History,
     hello: Hello,
-    window: Option<UnixStream>,
+    window: Option<Stream>,
     /// How many windows have come so far.
     windows: u64,
     silent: bool,
@@ -219,12 +210,12 @@ struct Session {
     socket: PathBuf,
     /// The window that came last. It is let go before the desk is asked for,
     /// which may wait for it.
-    newest: Mutex<Option<UnixStream>>,
+    newest: Mutex<Option<Stream>>,
 }
 
 impl Session {
     /// A window came through the socket.
-    fn receive(&self, mut window: UnixStream) {
+    fn receive(&self, mut window: Stream) {
         match Frame::read(&mut window) {
             Ok(Some(Frame::Attach)) => {
                 if let Some(number) = self.welcome(&window) {
@@ -238,7 +229,7 @@ impl Session {
 
     /// Tells a window everything, and from now on what happens. Returns the
     /// window's number.
-    fn welcome(&self, window: &UnixStream) -> Option<u64> {
+    fn welcome(&self, window: &Stream) -> Option<u64> {
         let mut newest = self.newest.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(before) = newest.replace(window.try_clone().ok()?) {
             let _gone = before.shutdown(std::net::Shutdown::Both).is_err();
@@ -246,8 +237,7 @@ impl Session {
         let mut desk = self.shelf.desk();
         drop(newest);
         desk.left();
-        let pty = self.device.pty();
-        send_first(window, Some(pty.as_fd())).ok()?;
+        send_first(window, Some(&self.device.front())).ok()?;
         let mut to = std::io::BufWriter::with_capacity(64 * 1024, window);
         Frame::Hello(desk.hello.clone()).write(&mut to).ok()?;
         desk.history.tell(&mut to).ok()?;
@@ -264,7 +254,7 @@ impl Session {
     }
 
     /// Does what a window asks until it is gone.
-    fn serve(&self, mut window: UnixStream, number: u64) {
+    fn serve(&self, mut window: Stream, number: u64) {
         while let Ok(Some(frame)) = Frame::read(&mut window) {
             match frame {
                 Frame::Size(cols, rows, cell_px) => {
@@ -273,6 +263,7 @@ impl Session {
                     desk.history.add(&frame);
                 }
                 Frame::Kept(file) => self.shelf.desk().hello.kept = file,
+                Frame::Input(bytes) => self.device.type_in(bytes),
                 Frame::End => self.end(),
                 _ => {}
             }
@@ -292,10 +283,19 @@ impl Session {
     }
 }
 
-fn send_first(window: &UnixStream, pty: Option<BorrowedFd<'_>>) -> std::io::Result<()> {
+/// Sends the first byte, and the terminal with it.
+#[cfg(unix)]
+fn send_first(window: &Stream, pty: Option<&Front>) -> std::io::Result<()> {
+    use std::io::IoSlice;
+    use std::mem::MaybeUninit;
+    use std::os::fd::AsFd;
+
+    use rustix::cmsg_space;
+    use rustix::net::{SendAncillaryBuffer, SendAncillaryMessage, SendFlags, sendmsg};
+
     let mut space = [MaybeUninit::uninit(); cmsg_space!(ScmRights(1))];
     let mut with = SendAncillaryBuffer::new(&mut space);
-    let devices: Vec<_> = pty.into_iter().collect();
+    let devices: Vec<_> = pty.map(|pty| pty.as_fd()).into_iter().collect();
     if !devices.is_empty() {
         with.push(SendAncillaryMessage::ScmRights(&devices));
     }
@@ -307,4 +307,11 @@ fn send_first(window: &UnixStream, pty: Option<BorrowedFd<'_>>) -> std::io::Resu
         SendFlags::NOSIGNAL,
     )?;
     Ok(())
+}
+
+/// Sends the first byte. The terminal stays here.
+#[cfg(windows)]
+fn send_first(mut window: &Stream, pty: Option<&Front>) -> std::io::Result<()> {
+    let first = pty.map_or(FIRST, |_| crate::door::STARTED);
+    std::io::Write::write_all(&mut window, &[first])
 }

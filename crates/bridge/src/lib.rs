@@ -4,7 +4,6 @@
 //! file descriptor readable. Everything that crosses is a copy of plain data.
 
 use std::ffi::OsString;
-use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -1595,15 +1594,14 @@ fn letter_at(place: u32) -> String {
 
 /// The person's own shell, and what to start it with.
 fn usual_shell() -> Vec<OsString> {
-    let shell = std::env::var_os("SHELL").unwrap_or_else(|| OsString::from("/bin/bash"));
-    term::shell_program(shell, &folder_for_scripts())
+    term::shell_program(term::usual_shell(), &folder_for_scripts())
 }
 
 fn open_desk(data: &str, settings_file: &str, keeper: &str) -> Box<Desk> {
-    let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("/"), PathBuf::from);
+    let home = std::env::home_dir().unwrap_or_else(|| PathBuf::from("/"));
     let (data, settings_file) = (Path::new(data), Path::new(settings_file));
     // Without that folder, nothing could be found again.
-    let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
+    let runtime = folder_while_running();
     let runtime = runtime.filter(|runtime| runtime.is_absolute() && !keeper.is_empty());
     let places = moving::bring(data, settings_file, runtime.as_deref());
     let keeping = runtime.map(|runtime| Keeping::new(keeper.into(), &runtime, &places.data));
@@ -1683,12 +1681,22 @@ impl Desk {
 
 /// A folder of ours that only this person can read.
 fn folder_for_scripts() -> PathBuf {
-    let running = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
-    let cache = || {
-        let home = std::env::var_os("HOME").map(PathBuf::from);
-        home.unwrap_or_default().join(".cache")
+    let cache = || std::env::home_dir().unwrap_or_default().join(".cache");
+    folder_while_running()
+        .unwrap_or_else(cache)
+        .join("seaglass")
+}
+
+/// Where the person's programs keep what means something only while they run. Linux
+/// empties it when they log out. Windows has no such place, so there it is one of
+/// their folders that don't follow them to other computers.
+fn folder_while_running() -> Option<PathBuf> {
+    let name = if cfg!(windows) {
+        "LOCALAPPDATA"
+    } else {
+        "XDG_RUNTIME_DIR"
     };
-    running.unwrap_or_else(cache).join("seaglass")
+    std::env::var_os(name).map(PathBuf::from)
 }
 
 fn has_hidden_controls(text: &str) -> bool {
@@ -1988,7 +1996,7 @@ impl Session {
     }
 
     fn wake_fd(&self) -> i32 {
-        self.session.wake().as_raw_fd()
+        self.session.wake().number()
     }
 
     fn take_frame(&mut self) -> ffi::Frame {

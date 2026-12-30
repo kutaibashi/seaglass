@@ -1,5 +1,8 @@
 //! Sessions that go on while no window shows them.
 
+// These start the programs of Linux. For Windows, see `windows.rs`.
+#![cfg(unix)]
+
 mod common;
 
 use std::io::{Read, Write};

@@ -1,7 +1,6 @@
 //! Keeps the output of a session in a file, for the next time it is opened.
 
 use std::io::Write;
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -183,17 +182,13 @@ fn text(terminal: &Terminal, first: u32, prompt: Option<&TrackedGridRef>) -> Res
 /// Writes a file only its owner can read, so that it is never there by half.
 fn write(file: &Path, text: &str) -> std::io::Result<()> {
     if let Some(folder) = file.parent() {
-        std::fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(folder)?;
+        private::folder(folder)?;
     }
     let draft = file.with_extension("draft");
-    std::fs::OpenOptions::new()
+    private::file()
         .write(true)
         .create(true)
         .truncate(true)
-        .mode(0o600)
         .open(&draft)?
         .write_all(text.as_bytes())?;
     std::fs::rename(&draft, file)

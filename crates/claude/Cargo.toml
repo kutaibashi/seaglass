@@ -6,6 +6,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+processes.workspace = true
 assistants.workspace = true
 memchr.workspace = true
 serde.workspace = true

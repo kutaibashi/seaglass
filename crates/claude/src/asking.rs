@@ -3,9 +3,8 @@
 
 use std::ffi::{OsStr, OsString};
 use std::io::Read;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::{Duration, Instant};
 
@@ -38,11 +37,26 @@ pub fn find_program(home: &Path, path: &OsStr) -> Option<PathBuf> {
     let folders = std::env::split_paths(path).chain(usual);
     folders
         .filter(|folder| folder.is_absolute())
-        .map(|folder| folder.join("claude"))
-        .find(|program| {
-            std::fs::metadata(program)
-                .is_ok_and(|facts| facts.is_file() && facts.permissions().mode() & 0o111 != 0)
-        })
+        .flat_map(|folder| NAMES.iter().map(move |name| folder.join(name)))
+        .find(|program| can_run(program))
+}
+
+/// What the file of the program may be called.
+const NAMES: &[&str] = if cfg!(windows) {
+    &["claude.exe", "claude.cmd"]
+} else {
+    &["claude"]
+};
+
+fn can_run(program: &Path) -> bool {
+    #[cfg(unix)]
+    let allowed = |facts: &std::fs::Metadata| {
+        std::os::unix::fs::PermissionsExt::mode(&facts.permissions()) & 0o111 != 0
+    };
+    // There the name says it.
+    #[cfg(windows)]
+    let allowed = |_: &std::fs::Metadata| true;
+    std::fs::metadata(program).is_ok_and(|facts| facts.is_file() && allowed(&facts))
 }
 
 impl Asker {
@@ -56,7 +70,7 @@ impl Asker {
         goes_on: impl Fn() -> bool,
     ) -> Option<String> {
         std::fs::create_dir_all(&self.folder).ok()?;
-        let mut command = Command::new(&self.program);
+        let mut command = processes::quiet(&self.program);
         command
             .arg("-p")
             .args(question)
@@ -67,7 +81,10 @@ impl Asker {
             .env_clear()
             .envs(self.variables.iter().cloned())
             .env_remove("CLAUDE_CONFIG_DIR")
-            .env("HOME", &self.home)
+            .env(
+                if cfg!(windows) { "USERPROFILE" } else { "HOME" },
+                &self.home,
+            )
             .env("PWD", &self.folder)
             // A question is no moment to install a new version.
             .env("DISABLE_AUTOUPDATER", "1")
@@ -111,9 +128,11 @@ fn answer(child: &mut Child, goes_on: impl Fn() -> bool) -> Option<String> {
     None
 }
 
-#[cfg(test)]
+// They stand in for it with scripts.
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    use std::os::unix::fs::PermissionsExt;
 
     struct Desk {
         folder: tempfile::TempDir,

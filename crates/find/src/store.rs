@@ -3,10 +3,9 @@
 use std::borrow::Cow;
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap};
-use std::fs::{DirBuilder, File, OpenOptions};
+use std::fs::File;
 use std::io::{self, BufWriter, Read, Write};
 use std::ops::Range;
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
 use arabic::letters::is_mark;
@@ -584,16 +583,12 @@ impl Store {
 /// Opens a file only its owner can read, to read all of it and add to it.
 fn open(file: &Path) -> io::Result<File> {
     if let Some(folder) = file.parent() {
-        DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(folder)?;
+        private::folder(folder)?;
     }
-    OpenOptions::new()
+    private::file()
         .read(true)
         .append(true)
         .create(true)
-        .mode(0o600)
         .open(file)
 }
 
@@ -690,11 +685,21 @@ fn cut(line: &str, place: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::os::unix::fs::PermissionsExt;
 
     use tempfile::TempDir;
 
     use super::*;
+
+    /// Nobody else may open it. On Windows the folder it is in says so.
+    fn is_private(path: &Path) -> bool {
+        #[cfg(unix)]
+        return std::os::unix::fs::PermissionsExt::mode(
+            &std::fs::metadata(path).expect("there").permissions(),
+        ) & 0o077
+            == 0;
+        #[cfg(windows)]
+        return path.exists();
+    }
 
     fn source(name: &str) -> Source {
         Source {
@@ -803,11 +808,7 @@ mod tests {
             assert_eq!(lines(store, "cargo"), ["cargo test"]);
             assert!(store.has_history());
         }
-        let mode = std::fs::metadata(&file)
-            .expect("there")
-            .permissions()
-            .mode();
-        assert_eq!(mode & 0o777, 0o600);
+        assert!(is_private(&file));
     }
 
     #[test]
@@ -916,8 +917,11 @@ mod tests {
         assert_eq!(lines(&Store::open(&file), ""), ["ls"]);
     }
 
+    // On Windows a folder can't be marked so.
+    #[cfg(unix)]
     #[test]
     fn it_forgets_also_when_nothing_new_can_be_written() {
+        use std::os::unix::fs::PermissionsExt;
         let (_folder, file) = empty();
         let mut store = Store::open(&file);
         store.ran(ran("password", 1));
@@ -950,11 +954,7 @@ mod tests {
         store.ran(ran("ls", 2000));
         let size = std::fs::metadata(&file).expect("there").len();
         assert!(size < 2_000_000, "{size}");
-        let mode = std::fs::metadata(&file)
-            .expect("there")
-            .permissions()
-            .mode();
-        assert_eq!(mode & 0o777, 0o600);
+        assert!(is_private(&file));
         drop(store);
         let store = Store::open(&file);
         assert_eq!(store.commands(None, 5).len(), 2);

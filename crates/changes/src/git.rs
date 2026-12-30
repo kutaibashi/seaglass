@@ -1,9 +1,8 @@
 //! Runs `git`, so that it changes nothing and runs nothing of the project.
 
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsString;
 use std::fs::File;
 use std::io::{ErrorKind, Read};
-use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -34,15 +33,24 @@ pub(crate) struct Git {
     settings: Vec<(OsString, &'static str)>,
 }
 
+/// A name as Git tells it, which is in bytes on Linux and always a text on Windows.
+fn named(name: &[u8]) -> OsString {
+    #[cfg(unix)]
+    let name = std::os::unix::ffi::OsStringExt::from_vec(name.to_vec());
+    #[cfg(windows)]
+    let name = String::from_utf8_lossy(name).into_owned().into();
+    name
+}
+
 /// A question to Git about a folder.
 fn ask(folder: &Path) -> Command {
-    let mut git = Command::new("git");
+    let mut git = processes::quiet("git");
     git.arg("-C").arg(folder);
     git.args(["--no-optional-locks", "--literal-pathspecs"]);
     git.args(["-c", "core.fsmonitor=false", "-c", "core.quotePath=false"]);
     // The terminal may have been started from a hook of another project.
     for (name, _) in std::env::vars_os() {
-        if name.as_bytes().starts_with(b"GIT_") {
+        if name.as_encoded_bytes().starts_with(b"GIT_") {
             git.env_remove(name);
         }
     }
@@ -78,7 +86,7 @@ impl Git {
             root.pop();
         }
         let mut git = Self {
-            root: PathBuf::from(OsString::from_vec(root)),
+            root: named(&root).into(),
             settings: Vec::new(),
         };
         git.settings = git.without_filters()?;
@@ -124,7 +132,7 @@ impl Git {
             for (what, value) in [("clean", ""), ("process", ""), ("required", "false")] {
                 let mut setting = name[..=end].to_vec();
                 setting.extend_from_slice(what.as_bytes());
-                settings.push((OsString::from_vec(setting), value));
+                settings.push((named(&setting), value));
             }
         }
         Ok(settings)
@@ -189,7 +197,7 @@ impl Git {
             .collect();
         names.sort_unstable();
         let is_new = |name: &&[u8]| {
-            let about = self.root.join(OsStr::from_bytes(name)).symlink_metadata();
+            let about = self.root.join(named(name)).symlink_metadata();
             let changed = about.and_then(|about| about.modified());
             since.is_none_or(|since| changed.is_ok_and(|changed| changed >= since))
         };
@@ -217,7 +225,7 @@ impl Git {
             parts: Vec::new(),
             cut: false,
         };
-        let path = self.root.join(OsStr::from_bytes(name));
+        let path = self.root.join(named(name));
         // Where a link leads is not looked at, and nothing waits for a pipe.
         let is_file = path.symlink_metadata().is_ok_and(|about| about.is_file());
         let mut bytes = Vec::new();

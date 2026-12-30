@@ -1,5 +1,8 @@
 //! Real Bash with our script, in a home of its own.
 
+// These start the programs of Linux. For Windows, see `windows.rs`.
+#![cfg(unix)]
+
 mod common;
 
 use std::ffi::OsString;

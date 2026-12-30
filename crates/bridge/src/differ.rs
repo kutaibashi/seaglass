@@ -1,7 +1,6 @@
 //! Looks what changed in the files of a project, on a thread of its own.
 
 use std::ops::Range;
-use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -208,7 +207,7 @@ impl Differ {
     }
 
     pub(crate) fn wake_fd(&self) -> i32 {
-        self.answers.wake().as_raw_fd()
+        self.answers.wake()
     }
 
     pub(crate) fn take(&mut self) -> ChangesData {

@@ -1,7 +1,5 @@
 //! Which AI program a process is, and with which profile it runs.
 
-use std::ffi::OsString;
-use std::os::unix::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
 
 /// An AI program that people talk to in a terminal.
@@ -36,6 +34,14 @@ const COMMANDS: [(&str, Assistant); 8] = [
     ("opencode", Assistant::OpenCode),
     ("cursor-agent", Assistant::Cursor),
     ("qwen", Assistant::Qwen),
+];
+
+/// The folders that `npm` puts some of them into.
+const PACKAGES: [(&str, Assistant); 4] = [
+    ("claude-code", Assistant::Claude),
+    ("codex", Assistant::Codex),
+    ("gemini-cli", Assistant::Gemini),
+    ("qwen-code", Assistant::Qwen),
 ];
 
 /// What a process is called while it runs a script.
@@ -89,13 +95,11 @@ impl Assistant {
     /// The one that a process is.
     #[must_use]
     pub fn of_process(process: u32) -> Option<Self> {
-        let name = std::fs::read(format!("/proc/{process}/comm")).ok()?;
-        let name = String::from_utf8_lossy(&name);
-        let name = name.trim_end();
-        Self::of_command(name).or_else(|| {
+        let name = processes::name(process)?;
+        Self::of_command(&name).or_else(|| {
             RUNNERS
-                .contains(&name)
-                .then(|| of_script(&arguments(process)?))?
+                .contains(&&*name)
+                .then(|| of_script(&processes::arguments(process)?))?
         })
     }
 
@@ -106,7 +110,9 @@ impl Assistant {
         let of_variable = |name| Some(self.named(&folder_in(process, name)?));
         match self {
             Self::Claude => of_variable("CLAUDE_CONFIG_DIR"),
-            Self::Codex => chosen(&arguments(process)?).or_else(|| of_variable("CODEX_HOME")),
+            Self::Codex => {
+                chosen(&processes::arguments(process)?).or_else(|| of_variable("CODEX_HOME"))
+            }
             _ => None,
         }
     }
@@ -159,38 +165,19 @@ pub fn told_by(title: &str) -> Told {
 /// before it has its variables.
 #[must_use]
 pub fn folder_in(process: u32, variable: &str) -> Option<PathBuf> {
-    let variables = std::fs::read(format!("/proc/{process}/environ")).ok()?;
-    (!variables.is_empty()).then(|| value(&variables, variable).unwrap_or_default())
-}
-
-/// The words a process was started with. `None` while they can't be told, as with
-/// its variables.
-fn arguments(process: u32) -> Option<Vec<String>> {
-    let words = std::fs::read(format!("/proc/{process}/cmdline")).ok()?;
-    let told = !words.is_empty();
-    let words = words.split(|byte| *byte == 0);
-    told.then(|| {
-        words
-            .map(|word| String::from_utf8_lossy(word).into_owned())
-            .collect()
-    })
+    let folder = processes::variable(process, variable)?;
+    Some(folder.unwrap_or_default().into())
 }
 
 /// What the script is that a program such as `node` runs.
 fn of_script(words: &[String]) -> Option<Assistant> {
     let script = words.iter().skip(1).find(|word| !word.starts_with('-'))?;
-    let name = Path::new(script).file_stem()?.to_str()?;
-    Assistant::of_command(name)
-}
-
-/// Looks for one variable and at no other.
-fn value(variables: &[u8], name: &str) -> Option<PathBuf> {
-    let value = variables.split(|byte| *byte == 0).find_map(|variable| {
-        variable
-            .strip_prefix(name.as_bytes())?
-            .strip_prefix(b"=".as_slice())
-    })?;
-    (!value.is_empty()).then(|| OsString::from_vec(value.to_vec()).into())
+    let script = Path::new(script);
+    let name = script.file_stem()?.to_str()?;
+    // Windows shows the file itself, where Linux shows the name of a link to it.
+    let of_package = |part: &std::ffi::OsStr| PACKAGES.iter().find(|(name, _)| part == *name);
+    let package = || script.iter().find_map(of_package);
+    Assistant::of_command(name).or_else(|| package().map(|(_, assistant)| *assistant))
 }
 
 /// The profile named in the words Codex was started with.
@@ -212,7 +199,8 @@ fn chosen(words: &[String]) -> Option<String> {
     None
 }
 
-#[cfg(test)]
+// Those that start programs do it with scripts.
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
@@ -319,6 +307,8 @@ mod tests {
             of("node --no-warnings /opt/x/qwen.js -p"),
             Some(Assistant::Qwen)
         );
+        let installed = "node /usr/lib/node_modules/@anthropic-ai/claude-code/cli.js";
+        assert_eq!(of(installed), Some(Assistant::Claude));
         assert_eq!(of("node server.js gemini"), None);
         assert_eq!(of("node"), None);
     }
@@ -370,16 +360,5 @@ mod tests {
         let fake = Fake::start("agy", &["-p", "hello"], &[]);
         assert_eq!(fake.assistant(), Some(Assistant::Antigravity));
         assert_eq!(Assistant::Antigravity.profile(fake.child.id()), None);
-    }
-
-    #[test]
-    fn only_the_one_variable_is_read() {
-        let variables = b"NOT_CODEX_HOME=/no\0CODEX_HOME=/home/me/.codex\0KEY=secret\0";
-        assert_eq!(
-            value(variables, "CODEX_HOME"),
-            Some("/home/me/.codex".into())
-        );
-        assert_eq!(value(b"CODEX_HOME=\0A=b", "CODEX_HOME"), None);
-        assert_eq!(value(b"A=b", "CODEX_HOME"), None);
     }
 }

@@ -9,13 +9,21 @@ publish.workspace = true
 assistants.workspace = true
 base64.workspace = true
 find.workspace = true
+getrandom.workspace = true
 ghostty-vt.workspace = true
 grid.workspace = true
 memchr.workspace = true
 percent-encoding.workspace = true
+private.workspace = true
+processes.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(unix)'.dependencies]
 pty-process.workspace = true
 rustix.workspace = true
-thiserror.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+portable-pty.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

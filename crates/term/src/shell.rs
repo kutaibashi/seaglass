@@ -1,8 +1,6 @@
 //! What the shell says about itself, through the marks of our script.
 
 use std::ffi::OsString;
-use std::os::unix::ffi::OsStringExt;
-use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -74,34 +72,66 @@ impl Program {
     }
 }
 
-const SCRIPT: &str = include_str!("../../../shell/integration.bash");
+const FOR_BASH: &str = include_str!("../../../shell/integration.bash");
+const FOR_POWERSHELL: &str = include_str!("../../../shell/integration.ps1");
+
+/// The person's own shell.
+#[must_use]
+pub fn usual_shell() -> OsString {
+    if cfg!(windows) {
+        // The newer one is there only if the person has installed it.
+        let folders = std::env::var_os("PATH").unwrap_or_default();
+        let newer = std::env::split_paths(&folders)
+            .map(|folder| folder.join("pwsh.exe"))
+            // That of the Store is no file, and yet it can be started.
+            .find(|program| program.is_absolute() && program.symlink_metadata().is_ok());
+        return newer.map_or_else(|| "powershell.exe".into(), PathBuf::into_os_string);
+    }
+    std::env::var_os("SHELL").unwrap_or_else(|| "/bin/bash".into())
+}
 
 /// How to start a shell so that it marks its prompts and commands. Our script
 /// for it is written into the folder `ours`.
 #[must_use]
 pub fn shell_program(shell: OsString, ours: &Path) -> Vec<OsString> {
-    let is_bash = Path::new(&shell)
-        .file_name()
-        .is_some_and(|name| name == "bash");
+    let name = Path::new(&shell).file_stem().unwrap_or_default();
     // Without the script, the shell still works as a plain one.
-    match is_bash.then(|| write_script(ours)) {
-        Some(Ok(script)) => vec![shell, "--rcfile".into(), script.into()],
+    match name.to_string_lossy().to_lowercase().as_str() {
+        "bash" => match write_script(ours, "integration.bash", FOR_BASH) {
+            Ok(script) => vec![shell, "--rcfile".into(), script.into()],
+            Err(_) => vec![shell],
+        },
+        "pwsh" | "powershell" => {
+            let mut program = vec![shell, "-NoLogo".into()];
+            if let Ok(script) = write_script(ours, "integration.ps1", FOR_POWERSHELL) {
+                program.extend(["-NoExit".into(), "-Command".into(), read_by(&script)]);
+            }
+            program
+        }
         _ => vec![shell],
     }
 }
 
-fn write_script(folder: &Path) -> std::io::Result<PathBuf> {
-    let script = folder.join("integration.bash");
-    if std::fs::read(&script).is_ok_and(|known| known == SCRIPT.as_bytes()) {
+/// What PowerShell does to read our script. Most computers don't let it carry out
+/// files, so it is given the words instead. There are no double quotes in this:
+/// they don't survive every way of starting it.
+fn read_by(script: &Path) -> OsString {
+    let place = script.to_string_lossy().replace('\'', "''");
+    format!(
+        "try {{ . ([ScriptBlock]::Create((Get-Content -Raw -Encoding UTF8 -LiteralPath '{place}'))) }} catch {{ }}"
+    )
+    .into()
+}
+
+fn write_script(folder: &Path, name: &str, words: &str) -> std::io::Result<PathBuf> {
+    let script = folder.join(name);
+    if std::fs::read(&script).is_ok_and(|known| known == words.as_bytes()) {
         return Ok(script);
     }
-    std::fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(folder)?;
-    // Another window may be starting Bash with it at this moment.
+    private::folder(folder)?;
+    // Another window may be starting a shell with it at this moment.
     let draft = folder.join(format!("integration.{}", std::process::id()));
-    std::fs::write(&draft, SCRIPT)?;
+    std::fs::write(&draft, words)?;
     std::fs::rename(&draft, &script)?;
     Ok(script)
 }
@@ -112,7 +142,27 @@ pub(crate) fn folder_in(address: &str, host: &str) -> Option<PathBuf> {
     let (named, path) = address.split_at(address.find('/')?);
     let here = named.is_empty() || named == "localhost" || named == host;
     let path: Vec<u8> = percent_encoding::percent_decode_str(path).collect();
-    here.then(|| OsString::from_vec(path).into())
+    here.then(|| place_of(&path))
+}
+
+#[cfg(unix)]
+fn place_of(path: &[u8]) -> PathBuf {
+    let path: &std::ffi::OsStr = std::os::unix::ffi::OsStrExt::from_bytes(path);
+    path.into()
+}
+
+/// Such as `/C:/Users`, or `//server/files`.
+#[cfg(windows)]
+fn place_of(path: &[u8]) -> PathBuf {
+    let path = String::from_utf8_lossy(path);
+    let of_disk = path.strip_prefix('/').filter(|path| {
+        let mut letters = path.chars();
+        letters
+            .next()
+            .is_some_and(|disk| disk.is_ascii_alphabetic())
+            && letters.next() == Some(':')
+    });
+    of_disk.unwrap_or(&path).replace('/', "\\").into()
 }
 
 /// Whether the output of a command is a list, such as file names, whose rows
@@ -134,10 +184,30 @@ fn step_lists(words: &[String]) -> bool {
             _ if is_setting(word) => {}
             "ls" | "find" | "tree" | "grep" | "rg" | "du" | "df" | "ps" => return true,
             "git" => return git_lists(words),
-            _ => return false,
+            _ => return is_powershell_list(program),
         }
     }
     false
+}
+
+/// The same in PowerShell, which doesn't tell large letters from small ones.
+fn is_powershell_list(program: &str) -> bool {
+    [
+        "dir",
+        "gci",
+        "gps",
+        "gsv",
+        "sls",
+        "get-childitem",
+        "get-command",
+        "get-help",
+        "get-process",
+        "get-service",
+        "select-string",
+        "tasklist",
+    ]
+    .iter()
+    .any(|name| program.eq_ignore_ascii_case(name))
 }
 
 fn git_lists<'a>(mut words: impl Iterator<Item = &'a str>) -> bool {
@@ -212,6 +282,8 @@ mod tests {
             "git -C /tmp --no-pager diff",
             "git status",
             "tree\n",
+            "Get-ChildItem -Force",
+            "dir",
         ] {
             assert!(is_listing(command), "{command}");
         }
@@ -230,6 +302,28 @@ mod tests {
         }
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn folders_of_disks_and_servers_are_known() {
+        let folder = |address| folder_in(address, "desk");
+        assert_eq!(folder("file:///C%3A%2Fa%20b"), Some(r"C:\a b".into()));
+        assert_eq!(folder("file:///%2Fdesk%2Fa"), Some(r"\\desk\a".into()));
+        assert_eq!(folder("file://server/a"), None);
+    }
+
+    #[test]
+    fn powershell_reads_our_words() {
+        let ours = tempfile::tempdir().expect("a folder");
+        let ours = ours.path().join("it's");
+        let program = shell_program("/opt/pwsh".into(), &ours);
+        let last = program.last().expect("a command").to_string_lossy();
+        assert_eq!(program[1..4], ["-NoLogo", "-NoExit", "-Command"]);
+        assert!(last.contains("it''s") && !last.contains('"'), "{last}");
+        assert!(ours.join("integration.ps1").is_file());
+        assert_eq!(shell_program("zsh".into(), &ours), ["zsh"]);
+    }
+
+    #[cfg(unix)]
     #[test]
     fn folders_of_other_computers_are_not_ours() {
         let folder = |address| folder_in(address, "desk");

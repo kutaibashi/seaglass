@@ -226,7 +226,7 @@ fn is_mail(word: &str) -> bool {
 fn file_in(word: &str, folder: &Path) -> Option<Target> {
     let find = |name: &str| {
         let path = match name.strip_prefix("~/") {
-            Some(rest) => PathBuf::from(std::env::var_os("HOME")?).join(rest),
+            Some(rest) => std::env::home_dir()?.join(rest),
             None => folder.join(name),
         };
         (!name.is_empty() && path.exists()).then_some(path)

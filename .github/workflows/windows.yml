@@ -1,0 +1,47 @@
+name: Windows
+
+on:
+  push:
+    branches: [windows]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  core:
+    name: The core on Windows
+    runs-on: windows-2025
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            tools/zig-windows
+            target
+          key: windows-core-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'tools/windows/get.ps1') }}
+      - run: rustup toolchain install
+      - run: |
+          tools\windows\get.ps1 zig conpty
+          "ZIG=$PWD\tools\zig-windows\zig.exe" >> $env:GITHUB_ENV
+          New-Item -ItemType Directory -Force target\debug\deps | Out-Null
+          Copy-Item tools\conpty\* target\debug
+          Copy-Item tools\conpty\* target\debug\deps
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest
+      - run: cargo nextest run --workspace --exclude bridge --locked --no-fail-fast

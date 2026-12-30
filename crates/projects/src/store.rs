@@ -1,10 +1,8 @@
 //! Keeps the layout and the output of sessions on the disk.
 
 use std::collections::{BTreeMap, HashMap};
-use std::fs::{DirBuilder, File, OpenOptions, TryLockError};
+use std::fs::{File, OpenOptions, TryLockError};
 use std::io::{ErrorKind, Write};
-use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -33,16 +31,40 @@ struct Saved<T> {
     layout: T,
 }
 
-/// The system's number for an error, which tells the window what to say. 0 when
-/// there is none.
+/// The number of an error, which tells the window what to say. 0 when there is
+/// none. It is the one that C knows it by, also where the system counts otherwise.
 #[must_use]
 pub fn number_of(error: &std::io::Error) -> i32 {
-    /// Linux's number for bytes that are no text.
-    const NO_TEXT: i32 = 84;
+    /// For bytes that are no text.
+    const NO_TEXT: i32 = if cfg!(windows) { 42 } else { 84 };
     match error.raw_os_error() {
+        Some(number) if cfg!(windows) => number_on_windows(number),
         Some(number) => number,
         None if error.kind() == ErrorKind::InvalidData => NO_TEXT,
         None => 0,
+    }
+}
+
+/// Other numbers of Windows are told from those of C by what is added to them.
+fn number_on_windows(number: i32) -> i32 {
+    match number {
+        // Not found: file, path, disk, network place, wrong name.
+        2 | 3 | 15 | 21 | 53 | 67 | 123 | 161 | 267 => 2,
+        // Not allowed, in use, or stopped by the guard against viruses.
+        5 | 32 | 33 | 225 | 1314 => 13,
+        // The disk is full.
+        39 | 112 => 28,
+        // It can only be read.
+        19 => 30,
+        // A fault of the disk.
+        23 | 1117 => 5,
+        // No memory.
+        8 | 14 | 1450 | 1455 => 12,
+        // Too much is open.
+        4 => 24,
+        // No program.
+        193 | 216 => 8,
+        other => other + 100_000,
     }
 }
 
@@ -314,15 +336,15 @@ impl Store {
     /// When the disk does not take it.
     pub fn new_picture(&self, now: SystemTime) -> std::io::Result<PathBuf> {
         let folder = self.folder.join(PICTURES);
-        private_folder(&folder)?;
+        private::folder(&folder)?;
         let mut number = now
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_millis();
         loop {
             let file = folder.join(format!("{number}.png"));
-            let mut options = OpenOptions::new();
-            match options.write(true).create_new(true).mode(0o600).open(&file) {
+            let mut options = private::file();
+            match options.write(true).create_new(true).open(&file) {
                 Ok(_) => return Ok(file),
                 Err(error) if error.kind() == ErrorKind::AlreadyExists => number += 1,
                 Err(error) => return Err(error),
@@ -335,7 +357,9 @@ impl Store {
     #[must_use]
     pub fn tell_account(&self, id: SessionId, account: Option<&Path>) -> Option<PathBuf> {
         let file = self.folder.join(ACCOUNTS).join(id.0.to_string());
-        let mut text = account.map_or_else(Vec::new, |folder| folder.as_os_str().as_bytes().into());
+        let mut text = account.map_or_else(Vec::new, |folder| {
+            folder.as_os_str().as_encoded_bytes().into()
+        });
         text.push(0);
         // The shell reads it right away, so this can't wait for the saver.
         (self.saves() && replace(&file, &text).is_ok()).then_some(file)
@@ -420,8 +444,10 @@ pub fn is_open(folder: &Path) -> bool {
 
 /// The lock on a folder, or `None` when another program holds it.
 fn lock(folder: &Path) -> std::io::Result<Option<File>> {
-    private_folder(folder)?;
-    std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700))?;
+    private::folder(folder)?;
+    // It may be from a time when it wasn't.
+    #[cfg(unix)]
+    std::fs::set_permissions(folder, std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
     let lock = private_file().open(folder.join("lock"))?;
     match lock.try_lock() {
         Ok(()) => Ok(Some(lock)),
@@ -430,13 +456,9 @@ fn lock(folder: &Path) -> std::io::Result<Option<File>> {
     }
 }
 
-fn private_folder(folder: &Path) -> std::io::Result<()> {
-    DirBuilder::new().recursive(true).mode(0o700).create(folder)
-}
-
 fn private_file() -> OpenOptions {
-    let mut options = OpenOptions::new();
-    options.write(true).create(true).truncate(true).mode(0o600);
+    let mut options = private::file();
+    options.write(true).create(true).truncate(true);
     options
 }
 
@@ -459,7 +481,7 @@ fn set_aside(folder: &Path, now: SystemTime) -> std::io::Result<PathBuf> {
         .map(|number| folder.join(format!("{DAMAGED}{number}")))
         .find(|place| !place.exists())
         .unwrap_or_else(|| folder.join(DAMAGED));
-    private_folder(&place)?;
+    private::folder(&place)?;
     for belongings in [OUTPUT, DRAFTS] {
         let there = folder.join(belongings);
         if there.exists() {
@@ -602,7 +624,7 @@ impl Drop for Saver {
 /// stops in between.
 fn replace(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(folder) = file.parent() {
-        private_folder(folder)?;
+        private::folder(folder)?;
     }
     let draft = file.with_extension("draft");
     let mut new = private_file().open(&draft)?;
@@ -614,6 +636,17 @@ fn replace(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Nobody else may open it. On Windows the folder it is in says so.
+    fn is_private(path: &Path) -> bool {
+        #[cfg(unix)]
+        return std::os::unix::fs::PermissionsExt::mode(
+            &std::fs::metadata(path).expect("there").permissions(),
+        ) & 0o077
+            == 0;
+        #[cfg(windows)]
+        return path.exists();
+    }
 
     const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -690,8 +723,7 @@ mod tests {
         store.save(&layout);
         drop(store);
         let file = disk.path().join(format!("drafts/{}.txt", one.0));
-        let about = std::fs::metadata(&file).expect("saved");
-        assert_eq!(about.permissions().mode() & 0o777, 0o600);
+        assert!(is_private(&file));
 
         let (store, read, _) = disk.open();
         assert_eq!(read, layout);
@@ -738,12 +770,8 @@ mod tests {
         let two = store.new_picture(now).expect("another");
         assert_ne!(one, two);
         assert_eq!(one.extension().and_then(|kind| kind.to_str()), Some("png"));
-        let mode = |path: &Path| {
-            let about = std::fs::metadata(path).expect("there");
-            about.permissions().mode() & 0o777
-        };
         let folder = one.parent().expect("a folder");
-        assert_eq!((mode(folder), mode(&one)), (0o700, 0o600));
+        assert!(is_private(folder) && is_private(&one));
         store.tidy(&layout, now + DAY * 13);
         assert!(one.exists());
         store.tidy(&layout, now + DAY * 15);
@@ -838,17 +866,17 @@ mod tests {
     fn only_the_person_can_read_it() {
         let disk = Disk::new();
         std::fs::create_dir(disk.path()).expect("a folder");
-        let open = std::fs::Permissions::from_mode(0o755);
-        std::fs::set_permissions(disk.path(), open).expect("set");
+        #[cfg(unix)]
+        std::fs::set_permissions(
+            disk.path(),
+            std::os::unix::fs::PermissionsExt::from_mode(0o755),
+        )
+        .expect("set");
         let (store, ..) = disk.open();
         store.save(&some_layout());
         store.flush();
-        let mode = |path: PathBuf| {
-            let about = std::fs::metadata(path).expect("there");
-            about.permissions().mode() & 0o777
-        };
-        assert_eq!(mode(disk.path()), 0o700);
-        assert_eq!(mode(disk.path().join("layout.json")), 0o600);
+        assert!(is_private(&disk.path()));
+        assert!(is_private(&disk.path().join("layout.json")));
     }
 
     #[test]

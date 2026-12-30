@@ -1,5 +1,8 @@
 //! Runs real programs in a session.
 
+// These start the programs of Linux. For Windows, see `windows.rs`.
+#![cfg(unix)]
+
 mod common;
 
 use std::path::Path;

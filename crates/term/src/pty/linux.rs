@@ -1,26 +1,30 @@
-//! The device a program believes is its terminal.
+//! The terminal devices of Linux.
 
-use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{Read, Write};
 use std::os::fd::AsFd;
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::ExitStatusExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::ExitStatus;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-use assistants::Assistant;
 use pty_process::blocking::{Command, open};
 use rustix::process::{Pid, Signal, kill_process, kill_process_group};
 use rustix::termios::{
-    InputModes, OptionalActions, Winsize, tcgetattr, tcgetpgrp, tcsetattr, tcsetwinsize,
+    InputModes, LocalModes, OptionalActions, Winsize, tcgetattr, tcgetpgrp, tcsetattr, tcsetwinsize,
 };
 
+use super::{Listener, run, secret};
 use crate::environment::child_environment;
 use crate::session::{SessionError, SessionOptions};
 use crate::wire::Frame;
+
+/// What tells who has the keyboard.
+pub(crate) type Front = Arc<File>;
+/// What the keeper of a program hands to a window.
+pub(crate) type Handed = File;
 
 /// A running program and its terminal.
 pub(crate) struct Device {
@@ -31,25 +35,6 @@ pub(crate) struct Device {
     keeper: Option<UnixStream>,
     /// Our script for the shell puts it into its marks. See [`crate::Scanner`].
     pub(crate) secret: String,
-}
-
-/// What the program does, told from the device's own threads.
-pub(crate) trait Listener: Send + Sync + 'static {
-    /// The program printed something. `false` stops the listening.
-    fn printed(&self, bytes: &[u8]) -> bool;
-    /// Everything the program printed has been told.
-    fn silent(&self);
-    /// The program ended, with the code a shell would show.
-    fn ended(&self, code: i32);
-    /// The keeper is gone, and nobody knows what became of the program.
-    fn lost(&self) {}
-}
-
-/// Sixteen letters nobody can guess.
-fn secret() -> std::io::Result<String> {
-    let mut bytes = [0; 8];
-    std::fs::File::open("/dev/urandom")?.read_exact(&mut bytes)?;
-    Ok(format!("{:016x}", u64::from_ne_bytes(bytes)))
 }
 
 impl Device {
@@ -190,7 +175,7 @@ impl Device {
         let _gone = tcsetwinsize(&*self.pty, size).is_err();
     }
 
-    pub(crate) fn pty(&self) -> Arc<File> {
+    pub(crate) fn front(&self) -> Front {
         Arc::clone(&self.pty)
     }
 
@@ -225,110 +210,17 @@ impl Device {
     }
 }
 
-/// The name of the program that reads the keyboard now.
-pub(crate) fn name_in_front(pty: &File) -> Option<String> {
-    name_of(process_in_front(pty)?)
-}
-
-/// The folder that program is in.
-pub(crate) fn folder_in_front(pty: &File) -> Option<PathBuf> {
-    std::fs::read_link(about(process_in_front(pty)?).join("cwd")).ok()
-}
-
 /// The first process of the group that has the keyboard.
-pub(crate) fn process_in_front(pty: &File) -> Option<u32> {
-    u32::try_from(tcgetpgrp(pty).ok()?.as_raw_nonzero().get()).ok()
+pub(crate) fn process_in_front(front: &Front) -> Option<u32> {
+    u32::try_from(tcgetpgrp(&**front).ok()?.as_raw_nonzero().get()).ok()
 }
 
-pub(crate) fn name_of(process: u32) -> Option<String> {
-    let name = std::fs::read(about(process).join("comm")).ok()?;
-    Some(String::from_utf8_lossy(&name).trim_end().to_owned())
-}
-
-/// An AI that another process started, a few steps down at most, with its process.
-pub(crate) fn assistant_below(process: u32, steps: u8) -> Option<(Assistant, u32)> {
-    let started = about(process).join(format!("task/{process}/children"));
-    let started = std::fs::read_to_string(started).ok()?;
-    let started: Vec<u32> = started
-        .split_ascii_whitespace()
-        .filter_map(|number| number.parse().ok())
-        .collect();
-    let known = |process: &u32| Some((Assistant::of_process(*process)?, *process));
-    started.iter().find_map(known).or_else(|| {
-        let steps = steps.checked_sub(1)?;
-        started
-            .iter()
-            .find_map(|process| assistant_below(*process, steps))
+/// The program reads a line that it doesn't show, as for a password.
+pub(crate) fn hides_typing(front: &Front) -> bool {
+    tcgetattr(&**front).is_ok_and(|modes| {
+        let modes = modes.local_modes;
+        modes.contains(LocalModes::ICANON) && !modes.contains(LocalModes::ECHO)
     })
-}
-
-/// The groups of programs in the terminal that `leader` leads, without its own
-/// group: for each, the first process that is still there.
-pub(crate) fn groups_behind(leader: u32) -> Vec<u32> {
-    let mut groups: BTreeMap<u32, u32> = BTreeMap::new();
-    for entry in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
-        let name = entry.file_name();
-        let Some(process) = name.to_str().and_then(|name| name.parse().ok()) else {
-            continue;
-        };
-        let Some(Relations {
-            group, terminal, ..
-        }) = relations(process)
-        else {
-            continue;
-        };
-        if terminal == leader && group != leader {
-            let first = groups.entry(group).or_insert(process);
-            *first = (*first).min(process);
-        }
-    }
-    groups.into_values().collect()
-}
-
-/// Whether one process was started by another, directly or through others.
-#[must_use]
-pub fn is_below(process: u32, above: u32) -> bool {
-    let mut process = process;
-    // Longer chains are nothing a terminal has.
-    for _ in 0..64 {
-        match relations(process) {
-            Some(relations) if relations.parent == above => return true,
-            Some(relations) if relations.parent > 1 => process = relations.parent,
-            _ => return false,
-        }
-    }
-    false
-}
-
-struct Relations {
-    parent: u32,
-    group: u32,
-    /// The process that leads the terminal.
-    terminal: u32,
-}
-
-fn relations(process: u32) -> Option<Relations> {
-    let stat = std::fs::read_to_string(about(process).join("stat")).ok()?;
-    // The name stands in brackets and may hold anything, also brackets.
-    let (_, rest) = stat.rsplit_once(')')?;
-    let mut numbers = rest.split_ascii_whitespace().skip(1).map(str::parse);
-    let mut next = || numbers.next()?.ok();
-    Some(Relations {
-        parent: next()?,
-        group: next()?,
-        terminal: next()?,
-    })
-}
-
-fn about(process: u32) -> PathBuf {
-    Path::new("/proc").join(process.to_string())
-}
-
-pub(crate) fn run(name: &str, work: impl FnOnce() + Send + 'static) -> std::io::Result<()> {
-    std::thread::Builder::new()
-        .name(name.to_owned())
-        .spawn(work)
-        .map(drop)
 }
 
 fn read(mut pty: &File, listener: &impl Listener) {

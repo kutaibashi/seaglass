@@ -4,7 +4,6 @@
 
 use std::fs::{File, Metadata};
 use std::io::Read;
-use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -160,7 +159,7 @@ impl Reader {
     }
 
     pub(crate) fn wake_fd(&self) -> i32 {
-        self.answers.wake().as_raw_fd()
+        self.answers.wake()
     }
 
     pub(crate) fn take(&mut self) -> ReadData {

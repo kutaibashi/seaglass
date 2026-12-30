@@ -17,6 +17,7 @@ cxx.workspace = true
 explain.workspace = true
 find.workspace = true
 grid.workspace = true
+private.workspace = true
 projects.workspace = true
 pulldown-cmark.workspace = true
 settings.workspace = true

@@ -1,5 +1,6 @@
 //! The Claude Code sessions that run now.
 
+use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -47,38 +48,43 @@ pub(crate) fn usual_account(home: &Path) -> PathBuf {
 }
 
 fn home() -> Option<PathBuf> {
-    std::env::var_os("HOME").map(PathBuf::from)
+    std::env::home_dir()
 }
 
 /// What a running Claude Code wrote down about its session.
 #[must_use]
 pub fn running(account: &Path, process: u32) -> Option<Running> {
     let mut text = String::new();
-    std::fs::File::open(account.join(format!("sessions/{process}.json")))
-        .ok()?
-        .take(LARGEST + 1)
-        .read_to_string(&mut text)
-        .ok()?;
+    let file = File::open(account.join(format!("sessions/{process}.json"))).ok()?;
+    let began = began(process, &file)?;
+    file.take(LARGEST + 1).read_to_string(&mut text).ok()?;
     if text.len() as u64 > LARGEST {
         return None;
     }
-    read(&text, &began(process)?)
+    read(&text, began.as_deref())
 }
 
 /// When a process began, as the system counts. Numbers of processes are used
 /// again, but not together with this.
-fn began(process: u32) -> Option<String> {
-    let stat = std::fs::read_to_string(format!("/proc/{process}/stat")).ok()?;
-    // The name stands in brackets and may hold anything, also brackets.
-    let (_, rest) = stat.rsplit_once(')')?;
-    rest.split_ascii_whitespace().nth(19).map(str::to_owned)
+#[cfg(unix)]
+fn began(process: u32, _file: &File) -> Option<Option<String>> {
+    processes::began(process).map(Some)
 }
 
-fn read(text: &str, began: &str) -> Option<Running> {
+/// The same. How Claude Code counts it on Windows is not known, so here a file
+/// that is older than the process is one of another. What is in it isn't asked.
+#[cfg(windows)]
+fn began(process: u32, file: &File) -> Option<Option<String>> {
+    let began = std::time::Duration::from_secs(processes::began(process)?);
+    let changed = file.metadata().ok()?.modified().ok()?;
+    (changed >= std::time::UNIX_EPOCH + began).then_some(None)
+}
+
+fn read(text: &str, began: Option<&str>) -> Option<Running> {
     let file: Value = serde_json::from_str(text).ok()?;
     let file = file.as_object()?;
     let word = |name: &str| file.get(name).and_then(Value::as_str);
-    if word("procStart").is_some_and(|start| start != began) {
+    if word("procStart").is_some_and(|start| began.is_some_and(|began| start != began)) {
         return None;
     }
     Some(Running {
@@ -121,30 +127,31 @@ mod tests {
 
     #[test]
     fn reads_a_session_file() {
-        let activity = |status| read(&file(status), "4711").and_then(|running| running.activity);
+        let activity =
+            |status| read(&file(status), Some("4711")).and_then(|running| running.activity);
         assert_eq!(activity("busy"), Some(Activity::Busy));
         assert_eq!(activity("waiting"), Some(Activity::Waiting));
         assert_eq!(activity("idle"), Some(Activity::Idle));
         assert_eq!(activity("shell"), Some(Activity::Shell));
         assert_eq!(activity("dreaming"), None);
-        let running = read(&file("busy"), "4711").expect("a session");
+        let running = read(&file("busy"), Some("4711")).expect("a session");
         assert_eq!(running.conversation.as_deref(), Some(ID));
         assert_eq!(running.folder, Some("/home/me/مشروع".into()));
     }
 
     #[test]
     fn a_leftover_file_of_another_process_is_not_ours() {
-        assert_eq!(read(&file("busy"), "4712"), None);
+        assert_eq!(read(&file("busy"), Some("4712")), None);
     }
 
     #[test]
     fn broken_or_unknown_files_are_nothing() {
         for text in ["", "{", "[]", "7", &file("busy")[..40]] {
-            assert_eq!(read(text, "4711"), None, "{text}");
+            assert_eq!(read(text, Some("4711")), None, "{text}");
         }
-        assert_eq!(read("{}", "4711"), Some(Running::default()));
+        assert_eq!(read("{}", Some("4711")), Some(Running::default()));
         assert_eq!(
-            read(r#"{"sessionId":7,"status":[],"cwd":"here"}"#, "4711"),
+            read(r#"{"sessionId":7,"status":[],"cwd":"here"}"#, Some("4711")),
             Some(Running::default())
         );
     }
@@ -154,7 +161,7 @@ mod tests {
         let long = "a".repeat(65);
         for id in ["", "a; rm -rf x", "../../x", "--help-me", "$(ls)ls", &long] {
             let text = format!(r#"{{"sessionId":"{id}"}}"#);
-            assert_eq!(read(&text, ""), Some(Running::default()), "{id}");
+            assert_eq!(read(&text, Some("")), Some(Running::default()), "{id}");
         }
     }
 
@@ -165,13 +172,13 @@ mod tests {
         std::fs::create_dir(&sessions).expect("a folder");
         let me = std::process::id();
         assert_eq!(running(account.path(), me), None);
-        let began = began(me).expect("this process began");
+        let began = processes::began(me).expect("this process began");
         let path = sessions.join(format!("{me}.json"));
-        std::fs::write(&path, file("idle").replace("4711", &began)).expect("written");
+        std::fs::write(&path, file("idle").replace("4711", &began.to_string())).expect("written");
         let found = running(account.path(), me).and_then(|running| running.activity);
         assert_eq!(found, Some(Activity::Idle));
         let huge = format!("{}{}", file("idle"), " ".repeat(300 * 1024));
-        std::fs::write(&path, huge.replace("4711", &began)).expect("written");
+        std::fs::write(&path, huge.replace("4711", &began.to_string())).expect("written");
         assert_eq!(running(account.path(), me), None);
     }
 }

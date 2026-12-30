@@ -18,7 +18,7 @@ fn a_program_file_does_not_break_the_screen() {
     let mut terminal = terminal(80, 24);
     let mut reader = ScreenReader::new(&mut terminal).expect("a reader");
     let mut screen = Screen::default();
-    let file = std::fs::read("/bin/ls").expect("the file is there");
+    let file = std::fs::read(std::env::current_exe().expect("this program")).expect("a file");
     for part in file.chunks(4096) {
         terminal.vt_write(part);
         screen = reader.read(&terminal, &screen).expect("readable");

@@ -1,5 +1,8 @@
 //! Search in the output of a session.
 
+// These start the programs of Linux. For Windows, see `windows.rs`.
+#![cfg(unix)]
+
 mod common;
 
 use std::time::Instant;
