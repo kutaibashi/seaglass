@@ -1030,6 +1030,17 @@ Ctrl+C copies what is selected and stops a program otherwise, if wanted
     core term::bash one_key_copies_or_stops
     window beginners ctrlCCopiesOrStops
 
+## Windows
+PowerShell is explained, watched and helped as Bash is
+    core explain power
+    core explain line::powershell_has_signs_of_its_own
+    core explain lessons::powershell_has_the_same_lessons_in_its_own_words
+    core explain errors::powershell_is_understood_in_every_language
+    core bridge errand::powershell_reads_every_word_back_unchanged
+No text makes the program ask another computer for a file
+    core term shell::folders_of_other_computers_are_not_ours
+    core term links::only_files_that_exist_are_links
+
 ## Speed
 A key is on the screen in under 8 ms, 95 times of 100
     speed key_95_ms 8
