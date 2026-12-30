@@ -68,7 +68,11 @@ jobs:
           copy build\trial\seaglass-trial.exe seaglass-trial\ || exit /b 1
           copy build\trial\arabic-sample.txt seaglass-trial\ || exit /b 1
           xcopy /i /q build\trial\fonts seaglass-trial\fonts || exit /b 1
-          C:\Qt\6.10.2\msvc2022_64\bin\windeployqt.exe --release --no-translations --compiler-runtime seaglass-trial\seaglass-trial.exe || exit /b 1
+          C:\Qt\6.10.2\msvc2022_64\bin\windeployqt.exe --release --no-translations --no-compiler-runtime seaglass-trial\seaglass-trial.exe || exit /b 1
+          for /d %%d in ("%VCToolsRedistDir%x64\Microsoft.VC*.CRT") do copy "%%d\*.dll" seaglass-trial\ || exit /b 1
+          dir /b seaglass-trial
+          if not exist seaglass-trial\vcruntime140.dll exit /b 1
+          if not exist seaglass-trial\msvcp140.dll exit /b 1
       - uses: actions/cache/save@v6
         if: always()
         with:

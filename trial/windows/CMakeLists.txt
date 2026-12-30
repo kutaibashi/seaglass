@@ -33,6 +33,8 @@ target_include_directories(seaglass-trial PRIVATE "${seaglass}/app/src")
 target_include_directories(seaglass-trial SYSTEM PRIVATE "${headers}")
 target_link_libraries(seaglass-trial PRIVATE Qt6::Quick "${core}")
 if(WIN32)
+  # Without this, Windows opens a black console beside the window.
+  set_target_properties(seaglass-trial PROPERTIES WIN32_EXECUTABLE ON)
   target_compile_definitions(seaglass-trial PRIVATE NOMINMAX)
   target_link_libraries(seaglass-trial PRIVATE advapi32 bcrypt dbghelp kernel32 ntdll ole32 shell32 user32 userenv ws2_32)
 endif()
