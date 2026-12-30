@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::copied::{has_hidden_controls, is_hidden_control};
 use crate::session::host_name;
-use crate::shell::folder_in;
+use crate::shell::{folder_in, leads_away};
 
 /// Where a link leads.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -225,16 +225,24 @@ fn is_mail(word: &str) -> bool {
 /// Such as `src/a.ts:42:7`, and `src/a.ts:42:the line` as `grep` prints it.
 fn file_in(word: &str, folder: &Path) -> Option<Target> {
     let find = |name: &str| {
-        let path = match name.strip_prefix("~/") {
+        let at_home = |sign| name.strip_prefix('~')?.strip_prefix(sign);
+        let path = match at_home('/').or_else(|| at_home('\\').filter(|_| cfg!(windows))) {
             Some(rest) => std::env::home_dir()?.join(rest),
             None => folder.join(name),
         };
-        (!name.is_empty() && path.exists()).then_some(path)
+        (!name.is_empty() && !leads_away(name) && path.exists()).then_some(path)
     };
     if let Some(path) = find(word) {
         return Some(Target::File { path, line: None });
     }
-    let (name, rest) = word.split_once(':')?;
+    // The first two letters of `C:\a.ts:42` are no name.
+    let disk = if cfg!(windows) && word.get(1..2) == Some(":") {
+        2
+    } else {
+        0
+    };
+    let end = disk + word.get(disk..)?.find(':')?;
+    let (name, rest) = (&word[..end], &word[end + 1..]);
     let line = rest.split(':').next().and_then(|line| line.parse().ok());
     find(name).map(|path| Target::File { path, line })
 }
@@ -333,7 +341,8 @@ mod tests {
         assert_eq!(place("src/a%20b.ts:7"), file(Some(7)));
         assert_eq!(place("src/a%20b.ts#L12-L20"), file(Some(12)));
         assert_eq!(place("src/a%20b.ts#a-heading"), file(None));
-        let whole = format!("file://{}/src/a%20b.ts", here.display());
+        let root = here.display().to_string().replace('\\', "/");
+        let whole = format!("file:///{}/src/a%20b.ts", root.trim_start_matches('/'));
         assert_eq!(place(&whole), file(None));
     }
 
@@ -361,6 +370,28 @@ mod tests {
         assert_eq!(found(&whole, Path::new("/")), file("src", None));
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn places_of_windows_are_links() {
+        let folder = tempfile::TempDir::new().expect("a folder");
+        let here = folder.path();
+        std::fs::write(here.join("a.ts"), "").expect("made");
+        let whole = format!("{}\\^a.ts:42:7", here.display());
+        let path = here.join("a.ts");
+        let target = |line| {
+            Some(Target::File {
+                path: path.clone(),
+                line,
+            })
+        };
+        assert_eq!(found(&whole, Path::new("C:\\")), target(Some(42)));
+        assert!(found("at .\\^a.ts", here).is_some());
+        // The same file by way of a server: nobody is asked for it.
+        let away = whole.replacen(':', "$", 1);
+        assert_eq!(found(&format!("\\\\localhost\\{away}"), here), None);
+    }
+
+    #[cfg(unix)]
     #[test]
     fn a_link_that_names_another_address_is_noticed() {
         let behind = |address, text| link_behind(address, text, 0, "desk");

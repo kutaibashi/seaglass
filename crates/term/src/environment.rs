@@ -51,7 +51,8 @@ pub fn child_environment(
     // there after the next login, and then a new program is "not found".
     let path = value("PATH").and_then(|path| {
         let own = std::path::Path::new(value(if cfg!(windows) { "USERPROFILE" } else { "HOME" })?)
-            .join(".local/bin");
+            .join(".local")
+            .join("bin");
         let folders: Vec<_> = std::env::split_paths(path).collect();
         let missing = own.is_absolute() && !folders.contains(&own);
         missing.then(|| std::env::join_paths(folders.into_iter().chain([own])).ok())?

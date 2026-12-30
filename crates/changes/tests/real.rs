@@ -6,6 +6,13 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use changes::{Against, Change, Changes, Kind, Mark, Problem, changes, numbers};
 
+/// Windows allows no quotation marks in names.
+const NEW: &str = if cfg!(windows) {
+    "الاسم الجديد.txt"
+} else {
+    "الاسم \"الجديد\".txt"
+};
+
 struct Project {
     disk: tempfile::TempDir,
 }
@@ -79,7 +86,7 @@ fn every_kind_of_change_is_told_with_its_lines() {
         "src/app.ts",
         long.replace("line 2\n", "سطر ٢\n").replace("line 30\n", ""),
     );
-    project.git(&["mv", "old name.txt", "الاسم \"الجديد\".txt"]);
+    project.git(&["mv", "old name.txt", NEW]);
     std::fs::remove_file(project.path("gone.txt")).expect("removed");
     project.write("picture.png", b"\x89PNG\0\0\x02");
     project.write("new/ملف.md", "# عنوان\n\ttext");
@@ -99,7 +106,7 @@ fn every_kind_of_change_is_told_with_its_lines() {
             ("new/ملف.md", Kind::New, 2, 0),
             ("picture.png", Kind::Changed, 0, 0),
             ("src/app.ts", Kind::Changed, 1, 2),
-            ("الاسم \"الجديد\".txt", Kind::Renamed, 0, 0),
+            (NEW, Kind::Renamed, 0, 0),
         ]
     );
     assert_eq!(lines(&found.files[1]), [(Mark::Removed, 1, "bye")]);

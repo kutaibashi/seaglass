@@ -229,7 +229,8 @@ fn target(words: &[Word], folder: Option<&Path>, around: &Around) -> Option<Path
     (around.is_folder)(&path).then_some(path)
 }
 
-#[cfg(test)]
+// Bash has only the paths of Linux.
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use crate::line::read;

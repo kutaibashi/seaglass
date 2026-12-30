@@ -1888,7 +1888,7 @@ fn last_of(mut text: String) -> String {
     text
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 

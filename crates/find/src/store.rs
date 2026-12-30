@@ -117,6 +117,8 @@ pub struct Store {
     path: PathBuf,
     /// `None` when it can't be written, or another program does so.
     file: Option<File>,
+    /// What says on Windows that the file is taken.
+    lock: Option<File>,
     /// How long the file is, and how much of that is outdated.
     size: usize,
     waste: usize,
@@ -195,7 +197,7 @@ impl Store {
                 store.apply(record, line.len());
             }
         }
-        store.file = opened.ok().filter(|file| file.try_lock().is_ok());
+        store.take(opened);
         if bytes.last().is_some_and(|byte| *byte != b'\n') {
             // Otherwise the next record would be lost with the damaged one.
             store.append(b"\n");
@@ -271,8 +273,7 @@ impl Store {
         self.whens.clear();
         if self.file.is_none() {
             // It was given up when the disk was full.
-            let again = open(&self.path).ok();
-            self.file = again.filter(|file| file.try_lock().is_ok());
+            self.take(open(&self.path));
         }
         if self.rewrite() {
             return;
@@ -502,6 +503,21 @@ impl Store {
         line.len()
     }
 
+    /// Keeps the file for this store alone, unless another program has it.
+    fn take(&mut self, file: io::Result<File>) {
+        self.file = file.ok().filter(|file| {
+            if !cfg!(windows) {
+                return file.try_lock().is_ok();
+            }
+            // Windows lets nobody read what is locked, so there it is a file beside it.
+            if self.lock.is_none() {
+                let lock = open(&self.path.with_extension("lock")).ok();
+                self.lock = lock.filter(|lock| lock.try_lock().is_ok());
+            }
+            self.lock.is_some()
+        });
+    }
+
     fn append(&mut self, bytes: &[u8]) {
         if let Some(file) = &mut self.file {
             self.size += bytes.len();
@@ -527,7 +543,9 @@ impl Store {
         let draft = self.path.with_extension("draft");
         let written = self.write_all(&draft).and_then(|file| {
             // Nobody else may take it once it has its name.
-            file.try_lock()?;
+            if !cfg!(windows) {
+                file.try_lock()?;
+            }
             std::fs::rename(&draft, &self.path)?;
             let size = file.metadata()?.len();
             Ok((file, usize::try_from(size).unwrap_or(usize::MAX)))

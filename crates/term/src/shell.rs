@@ -142,27 +142,31 @@ pub(crate) fn folder_in(address: &str, host: &str) -> Option<PathBuf> {
     let (named, path) = address.split_at(address.find('/')?);
     let here = named.is_empty() || named == "localhost" || named == host;
     let path: Vec<u8> = percent_encoding::percent_decode_str(path).collect();
-    here.then(|| place_of(&path))
+    place_of(&path).filter(|_| here)
 }
 
 #[cfg(unix)]
-fn place_of(path: &[u8]) -> PathBuf {
+fn place_of(path: &[u8]) -> Option<PathBuf> {
     let path: &std::ffi::OsStr = std::os::unix::ffi::OsStrExt::from_bytes(path);
-    path.into()
+    Some(path.into())
 }
 
-/// Such as `/C:/Users`, or `//server/files`.
+/// Such as `/C:/Users`. Others are not believed, see [`leads_away`].
 #[cfg(windows)]
-fn place_of(path: &[u8]) -> PathBuf {
+fn place_of(path: &[u8]) -> Option<PathBuf> {
     let path = String::from_utf8_lossy(path);
-    let of_disk = path.strip_prefix('/').filter(|path| {
-        let mut letters = path.chars();
-        letters
-            .next()
-            .is_some_and(|disk| disk.is_ascii_alphabetic())
-            && letters.next() == Some(':')
-    });
-    of_disk.unwrap_or(&path).replace('/', "\\").into()
+    let path = path.strip_prefix('/')?;
+    let mut letters = path.chars();
+    let of_disk = letters.next()?.is_ascii_alphabetic() && letters.next() == Some(':');
+    of_disk.then(|| path.replace('/', "\\").into())
+}
+
+/// Whether a name on the screen means a file of another computer, such as
+/// `\\server\x`. Windows signs in there when a program only looks whether the
+/// file exists, and any text can hold such a name.
+pub(crate) fn leads_away(name: &str) -> bool {
+    let mut letters = name.chars().map(|letter| matches!(letter, '/' | '\\'));
+    cfg!(windows) && letters.next() == Some(true) && letters.next() == Some(true)
 }
 
 /// Whether the output of a command is a list, such as file names, whose rows
@@ -304,11 +308,27 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn folders_of_disks_and_servers_are_known() {
+    fn folders_of_disks_are_known() {
         let folder = |address| folder_in(address, "desk");
         assert_eq!(folder("file:///C%3A%2Fa%20b"), Some(r"C:\a b".into()));
-        assert_eq!(folder("file:///%2Fdesk%2Fa"), Some(r"\\desk\a".into()));
+        assert_eq!(folder("file://desk/C:/a"), Some(r"C:\a".into()));
         assert_eq!(folder("file://server/a"), None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn no_text_makes_us_ask_another_computer() {
+        for address in [
+            "file:///%2Fserver%2Fa",
+            "file:////server/a",
+            "file:///%5C%5Cserver/a",
+        ] {
+            assert_eq!(folder_in(address, "desk"), None, "{address}");
+        }
+        for name in [r"\\server\a", "//server/a", r"\/server/a", r"\\.\pipe\a"] {
+            assert!(leads_away(name), "{name}");
+        }
+        assert!(!leads_away(r"C:\a") && !leads_away("a//b") && !leads_away("/a"));
     }
 
     #[test]

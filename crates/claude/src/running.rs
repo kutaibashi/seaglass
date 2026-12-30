@@ -119,9 +119,15 @@ mod tests {
 
     const ID: &str = "3f2b8c1e-0000-4000-8000-123456789abc";
 
+    const FOLDER: &str = if cfg!(windows) {
+        "C:/me/مشروع"
+    } else {
+        "/home/me/مشروع"
+    };
+
     fn file(status: &str) -> String {
         format!(
-            r#"{{"pid":7,"sessionId":"{ID}","cwd":"/home/me/مشروع","procStart":"4711","status":"{status}","new":[1]}}"#
+            r#"{{"pid":7,"sessionId":"{ID}","cwd":"{FOLDER}","procStart":"4711","status":"{status}","new":[1]}}"#
         )
     }
 
@@ -136,7 +142,7 @@ mod tests {
         assert_eq!(activity("dreaming"), None);
         let running = read(&file("busy"), Some("4711")).expect("a session");
         assert_eq!(running.conversation.as_deref(), Some(ID));
-        assert_eq!(running.folder, Some("/home/me/مشروع".into()));
+        assert_eq!(running.folder, Some(FOLDER.into()));
     }
 
     #[test]

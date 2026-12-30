@@ -44,4 +44,8 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: nextest
+      - run: |
+          foreach ($shell in 'powershell.exe', 'pwsh.exe') {
+            & $shell -NoProfile -Command '$PSVersionTable.PSVersion.ToString(); Get-ExecutionPolicy; Get-Module PSReadLine -ListAvailable | Format-List Name, Version, Path'
+          }
       - run: cargo nextest run --workspace --exclude bridge --locked --no-fail-fast

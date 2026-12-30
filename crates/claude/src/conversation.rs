@@ -615,7 +615,9 @@ mod tests {
             (Speaker::Person, Speaker::Claude, Speaker::Person)
         );
         assert_eq!((part.pieces[0].at, part.pieces[4].at), (SECONDS, 0));
-        assert_eq!(part.folder.as_deref(), Some(Path::new("/home/me/موقعي")));
+        // It means nothing on Windows.
+        let folder = cfg!(unix).then_some(Path::new("/home/me/موقعي"));
+        assert_eq!(part.folder.as_deref(), folder);
         assert_eq!(part.title.as_deref(), Some("إصلاح الملف"));
         assert_eq!(part.read, std::fs::metadata(&file).expect("there").len());
     }

@@ -118,6 +118,11 @@ impl Desk {
         let session = self.session();
         let begin = Instant::now();
         while !done(session) {
+            if begin.elapsed() >= LIMIT
+                && let Some(new) = session.take_screen()
+            {
+                *self.screen.borrow_mut() = Some(new);
+            }
             assert!(
                 begin.elapsed() < LIMIT,
                 "never: {what}; {:?}\n{}",

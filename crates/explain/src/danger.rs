@@ -1084,7 +1084,8 @@ fn arabic_count(number: usize, one: &str, two: &str, few: &str, many: &str, full
     }
 }
 
-#[cfg(test)]
+// Bash has only the paths of Linux.
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 

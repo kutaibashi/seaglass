@@ -87,7 +87,8 @@ function global:prompt {
     $place = $executionContext.SessionState.Path.CurrentLocation
     if ($place.Provider.Name -eq 'FileSystem' -and $place.ProviderPath -ne $terminal.Folder) {
         $terminal.Folder = $place.ProviderPath
-        $address = $terminal.Folder.Replace('\', '/') -replace '^//', '/'
+        # One on another computer is told as well, and the terminal takes no notice.
+        $address = $terminal.Folder.Replace('\', '/')
         try {
             $told += "$($terminal.Escape)]7;file:///$([Uri]::EscapeDataString($address))$($terminal.Bell)"
         } catch { }
