@@ -408,3 +408,29 @@ fn ending_a_session_ends_its_programs() {
             .is_none()
     );
 }
+
+/// Says what PowerShell thinks of the function that reads its lines.
+#[test]
+#[ignore = "only to look into a fault"]
+fn what_reads_the_lines() {
+    let mut desk = Desk::empty();
+    let mut options = desk.shell("powershell.exe");
+    (options.cols, options.rows) = (160, 60);
+    desk.session = Some(Session::start(options).expect("PowerShell starts"));
+    desk.until("a prompt", |session| session.shell().at_prompt);
+    let ask = concat!(
+        "$Error | % { \"E: $_ $($_.ScriptStackTrace)\" }; ",
+        "\"F: $function:PSConsoleHostReadLine\"; \"R: $($__terminal.Read)\"; ",
+        "\"T: $([bool]('Microsoft.PowerShell.PSConsoleReadLine' -as [type]))\"; ",
+        "\"C: $(Get-Command PSConsoleHostReadLine -ErrorAction Ignore | % CommandType)\"; ",
+        "try { \"L: $(PSConsoleHostReadLine)\" } catch { \"X: $_ $($_.Exception.InnerException) $($_.ScriptStackTrace)\" }\r",
+    );
+    desk.session().send(Command::Input(ask.into()));
+    std::thread::sleep(Duration::from_secs(8));
+    desk.session().send(Command::Input("typed\r".into()));
+    std::thread::sleep(Duration::from_secs(4));
+    desk.until("the answer (shown here)", |_| {
+        std::thread::sleep(Duration::from_secs(1));
+        false
+    });
+}
