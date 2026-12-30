@@ -1,0 +1,32 @@
+[package]
+name = "trial"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["staticlib"]
+test = false
+doctest = false
+
+[dependencies]
+anyhow = "1"
+arabic.workspace = true
+cxx.workspace = true
+ghostty-vt.workspace = true
+grid.workspace = true
+portable-pty = "=0.9.0"
+
+[build-dependencies]
+cxx-build.workspace = true
+
+# As in `crates/bridge`: the code `cxx` generates may be `unsafe`.
+[lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+panic = "warn"

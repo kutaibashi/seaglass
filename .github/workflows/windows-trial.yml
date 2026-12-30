@@ -1,0 +1,96 @@
+name: Windows trial
+
+on:
+  push:
+    branches: [windows-trial]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  trial:
+    name: One window with PowerShell
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            build/trial/target
+            C:\Qt
+          key: trial-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.github/workflows/windows-trial.yml') }}
+          restore-keys: trial-
+      - run: rustup toolchain install
+      - name: Zig and the fonts
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Get-Checked($name, $address, $sum) {
+            Invoke-WebRequest $address -OutFile "$env:RUNNER_TEMP\$name.zip"
+            if ((Get-FileHash "$env:RUNNER_TEMP\$name.zip").Hash -ne $sum) { throw "$name is not what it should be" }
+            Expand-Archive "$env:RUNNER_TEMP\$name.zip" "$env:RUNNER_TEMP\$name"
+          }
+          Get-Checked zig https://ziglang.org/download/0.17.1/zig-x86_64-windows-0.17.1.zip b03f477a1943673e02aca0f570e8030dffd536ce1f45cbc4d3326ec31159562e
+          Get-Checked mono 'https://github.com/IBM/plex/releases/download/%40ibm/plex-mono%401.1.0/ibm-plex-mono.zip' 4bfc936d0e1fd19db6327a3786eabdbc3dc0d464500576f6458f6706df68d26c
+          Get-Checked arabic 'https://github.com/IBM/plex/releases/download/%40ibm/plex-sans-arabic%401.1.0/ibm-plex-sans-arabic.zip' f03915581aea37d82792c188b08064023a73494d679b8e19f85f5971db714013
+          "ZIG=$env:RUNNER_TEMP\zig\zig-x86_64-windows-0.17.1\zig.exe" >> $env:GITHUB_ENV
+          New-Item -ItemType Directory "$env:RUNNER_TEMP\plex" | Out-Null
+          Get-ChildItem "$env:RUNNER_TEMP\mono", "$env:RUNNER_TEMP\arabic" -Recurse -Include *.ttf, LICENSE.txt |
+            Copy-Item -Destination "$env:RUNNER_TEMP\plex"
+      - name: Qt
+        run: |
+          if (-not (Test-Path C:\Qt\6.10.2\msvc2022_64\bin\windeployqt.exe)) {
+            pip install --quiet aqtinstall==3.3.0
+            python -m aqt install-qt windows desktop 6.10.2 win64_msvc2022_64 --outputdir C:\Qt
+          }
+      - name: Build
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cmake -S trial/windows -B build/trial -G Ninja -DCMAKE_PREFIX_PATH=C:/Qt/6.10.2/msvc2022_64 -DPLEX="%RUNNER_TEMP:\=/%/plex" || exit /b 1
+          cmake --build build/trial || exit /b 1
+          mkdir seaglass-trial
+          copy build\trial\seaglass-trial.exe seaglass-trial\ || exit /b 1
+          copy build\trial\arabic-sample.txt seaglass-trial\ || exit /b 1
+          xcopy /i /q build\trial\fonts seaglass-trial\fonts || exit /b 1
+          C:\Qt\6.10.2\msvc2022_64\bin\windeployqt.exe --release --no-translations --compiler-runtime seaglass-trial\seaglass-trial.exe || exit /b 1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: seaglass-trial-windows
+          path: seaglass-trial
+      - name: Try it
+        timeout-minutes: 8
+        run: |
+          $failed = $false
+          foreach ($shell in 'pwsh.exe', 'powershell.exe') {
+            $out = "pictures\$shell"
+            New-Item -ItemType Directory $out | Out-Null
+            $run = Start-Process seaglass-trial\seaglass-trial.exe -ArgumentList '--check', $out, $shell -PassThru -NoNewWindow `
+              -RedirectStandardOutput "$out\result.txt" -RedirectStandardError "$out\errors.txt"
+            $null = $run.Handle
+            $ended = $run.WaitForExit(200000)
+            "== $shell"
+            Get-Content -Encoding utf8 "$out\result.txt", "$out\errors.txt"
+            if (-not $ended) { $run.Kill(); 'It did not come to an end.'; $failed = $true }
+            elseif ($run.ExitCode -ne 0) { "It ended with $($run.ExitCode)."; $failed = $true }
+          }
+          if ($failed) { exit 1 }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures
+          path: pictures
+          if-no-files-found: ignore
