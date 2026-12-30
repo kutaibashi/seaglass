@@ -44,11 +44,16 @@ fn is_foreign(text: &str, word: &Word) -> bool {
     }
 }
 
-/// Whether only blanks, or the quote that opens the next word, lie between.
+/// Whether only blanks, or the quote that opens the next word, lie between. After
+/// a name, "and" begins another one, even if it could be the first letter of it.
 fn goes_on(text: &str, word: &Word, next: &Word) -> bool {
-    text[word.range.end..next.range.start]
-        .chars()
-        .all(|c| c.is_whitespace() || c == '"' || c == '\'')
+    let another = word.kind == WordKind::Code
+        && !text[word.range.clone()].starts_with('-')
+        && text[next.range.clone()].starts_with('و');
+    !another
+        && text[word.range.end..next.range.start]
+            .chars()
+            .all(|c| c.is_whitespace() || c == '"' || c == '\'')
 }
 
 /// Whether a word would be torn apart by the Arabic around it.
@@ -274,6 +279,41 @@ mod tests {
         assert_eq!(marked("على --port 3000 الآن"), "على {--port 3000} الآن");
         assert_eq!(marked("شغّل a.ts 12 مرة"), "شغّل {a.ts} 12 مرة");
         assert_eq!(marked("بلغ ٣٠٪ و 12"), "بلغ ٣٠٪ و 12");
+    }
+
+    #[test]
+    fn an_arabic_letter_in_front_of_a_name_is_not_part_of_it() {
+        assert_eq!(
+            marked("عدّلت الملفين search.ts وREADME.md، ثم"),
+            "عدّلت الملفين {search.ts} و{README.md}، ثم"
+        );
+        assert_eq!(marked("بين a.ts وb.ts وc.ts"), "بين {a.ts} و{b.ts} و{c.ts}");
+        assert_eq!(marked("من a.md لsrc/b.rs"), "من {a.md} ل{src/b.rs}");
+        assert_eq!(marked("مع -a و--force"), "مع {-a} و{--force}");
+        assert_eq!(marked("في /tmp و~/ملف"), "في {/tmp} و{~/^ملف}");
+        assert_eq!(marked("شغّل `a b` و`c d`."), "شغّل {`a b`} و{`c d`}.");
+        assert_eq!(
+            marked("كالـREADME.md وبالـa.md"),
+            "كالـ{README.md} وبالـ{a.md}"
+        );
+        assert_eq!(marked("a.ts و/أو b.ts"), "{a.ts} و/أو {b.ts}");
+        // The name may be Arabic, too. In a command it stays an argument.
+        assert_eq!(
+            marked("افتح وثيقة.md وملف.txt"),
+            "افتح {وثيقة.md} {وملف.txt}"
+        );
+        assert_eq!(marked("شغّل cat وثيقة.md الآن"), "شغّل {cat وثيقة.md} الآن");
+        assert_eq!(marked("شغّل mv ب.txt ملف.txt"), "شغّل {mv ب.txt ملف.txt}");
+    }
+
+    #[test]
+    fn signs_at_the_end_of_a_language_stay_there() {
+        assert_eq!(
+            marked("بلغات Rust وC++ وC#، ثم C++."),
+            "بلغات Rust و{C++} و{C#}، ثم {C++}."
+        );
+        assert_eq!(marked("بين C و F#"), "بين C و {F#}");
+        assert_eq!(marked("النتيجة A+ و a + b"), "النتيجة {A+} و a + b");
     }
 
     #[test]

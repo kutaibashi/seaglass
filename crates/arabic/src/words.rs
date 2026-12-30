@@ -60,19 +60,23 @@ pub fn words(text: &str) -> Vec<Word> {
 fn read_word(text: &str, piece: Range<usize>) -> (Range<usize>, WordKind) {
     let inner = text[piece.clone()].trim_start_matches(OPENING);
     let start = piece.end - inner.len();
-    if inner.starts_with('`')
-        && let Some(length) = text[start + 1..].find('`')
+    let name = without_attached(inner);
+    let begins = piece.end - name.len();
+    if name.starts_with('`')
+        && let Some(length) = text[begins + 1..].find('`')
     {
         // Code between backticks may hold blanks.
-        return (start..start + length + 2, WordKind::Code);
+        return (begins..begins + length + 2, WordKind::Code);
+    }
+    let code = name.trim_end_matches(CLOSING);
+    if is_code(code) {
+        return (begins..begins + code.len(), WordKind::Code);
     }
     let word = inner.trim_end_matches(CLOSING);
     if word.is_empty() {
         return (piece, WordKind::Other);
     }
-    let kind = if is_code(word) {
-        WordKind::Code
-    } else if is_number(word) {
+    let kind = if is_number(word) {
         WordKind::Number
     } else {
         word.chars()
@@ -81,6 +85,25 @@ fn read_word(text: &str, piece: Range<usize>) -> (Range<usize>, WordKind) {
             .map_or(WordKind::Other, WordKind::Counted)
     };
     (start..start + word.len(), kind)
+}
+
+/// A word without what Arabic writes together with it: "and", "then", "with",
+/// "for", "like" and "the" are letters in front of a name, and not of it.
+fn without_attached(word: &str) -> &str {
+    let mut rest = word.strip_prefix(['و', 'ف']).unwrap_or(word);
+    rest = rest.strip_prefix(['ب', 'ل', 'ك']).unwrap_or(rest);
+    rest = rest
+        .strip_prefix("ال")
+        .or_else(|| rest.strip_prefix('ل'))
+        .unwrap_or(rest);
+    rest = rest.strip_prefix('ـ').unwrap_or(rest);
+    let latin = |name: &str| name.starts_with(|c: char| c.is_ascii_alphabetic());
+    let begins_a_name = latin(rest)
+        || rest.strip_prefix(['/', '-']).is_some_and(latin)
+        || ["`", "--", "~/", "./", "../"]
+            .iter()
+            .any(|start| rest.starts_with(start));
+    if begins_a_name { rest } else { word }
 }
 
 const OPENING: [char; 10] = ['(', '[', '{', '<', '"', '\'', '«', '“', '‘', '…'];
@@ -143,7 +166,14 @@ fn is_code(word: &str) -> bool {
             && latin(ending.chars().next())
             && ending.bytes().all(|byte| byte.is_ascii_alphanumeric())
     });
-    word.contains("://") || path || joined || option || named
+    // C++, C# and A+: the signs would jump to the other end.
+    let signed = word
+        .trim_end_matches(['+', '#'])
+        .bytes()
+        .all(|byte| byte.is_ascii_alphanumeric())
+        && word.ends_with(['+', '#'])
+        && latin(word.chars().next());
+    word.contains("://") || path || joined || option || named || signed
 }
 
 fn is_number(word: &str) -> bool {

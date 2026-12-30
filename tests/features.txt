@@ -58,6 +58,8 @@ Arabic inside a command or in quotes reads as one piece
     window row_layout theCursorStaysLeftOfArabicInACommand
 File names, paths, numbers and code keep their order inside Arabic
     core arabic isolate::a_name_keeps_its_ending_outside
+    core arabic isolate::an_arabic_letter_in_front_of_a_name_is_not_part_of_it
+    core arabic isolate::signs_at_the_end_of_a_language_stay_there
     core arabic isolate::a_number_belongs_to_an_option_or_to_the_arabic
     core arabic layout::code_in_a_right_line_is_isolated
     core arabic layout::numbers_and_arabic_marks_stay_with_their_arabic
