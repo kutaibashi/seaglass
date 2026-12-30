@@ -14,11 +14,12 @@ qt_standard_project_setup(REQUIRES 6.10)
 find_program(CARGO cargo HINTS "$ENV{HOME}/.cargo/bin" "$ENV{USERPROFILE}/.cargo/bin" REQUIRED)
 get_filename_component(seaglass "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 set(cargo_target "${CMAKE_BINARY_DIR}/target")
+set(headers "${CMAKE_BINARY_DIR}/headers")
 set(core "${cargo_target}/release/${CMAKE_STATIC_LIBRARY_PREFIX}trial${CMAKE_STATIC_LIBRARY_SUFFIX}")
 add_custom_target(core-build
-  COMMAND "${CARGO}" build --locked --release --package trial --target-dir "${cargo_target}"
+  COMMAND "${CMAKE_COMMAND}" -E env "TRIAL_HEADERS=${headers}" "${CARGO}" build --locked --release --package trial --target-dir "${cargo_target}"
   WORKING_DIRECTORY "${seaglass}"
-  BYPRODUCTS "${core}" "${cargo_target}/cxxbridge/bridge/src/lib.rs.h"
+  BYPRODUCTS "${core}" "${headers}/bridge/src/lib.rs.h"
   USES_TERMINAL
   VERBATIM)
 
@@ -29,7 +30,7 @@ list(TRANSFORM shared APPEND ".cpp")
 qt_add_executable(seaglass-trial src/main.cpp ${shared})
 add_dependencies(seaglass-trial core-build)
 target_include_directories(seaglass-trial PRIVATE "${seaglass}/app/src")
-target_include_directories(seaglass-trial SYSTEM PRIVATE "${cargo_target}/cxxbridge")
+target_include_directories(seaglass-trial SYSTEM PRIVATE "${headers}")
 target_link_libraries(seaglass-trial PRIVATE Qt6::Quick "${core}")
 if(WIN32)
   target_compile_definitions(seaglass-trial PRIVATE NOMINMAX)
