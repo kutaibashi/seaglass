@@ -15,16 +15,19 @@ add_custom_target(notices ALL
   COMMENT "Collecting the licences"
   VERBATIM)
 add_dependencies(notices core-build)
-install(FILES "${notices}" DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/seaglass")
 
 # Each system makes its own kind.
 find_program(DPKG dpkg-deb)
 find_program(RPMBUILD rpmbuild)
 if(RPMBUILD AND NOT DPKG)
   set(CPACK_GENERATOR RPM)
+  # Fedora leaves out documentation if asked to, but never this folder.
+  set(licences "${CMAKE_INSTALL_DATADIR}/licenses/seaglass")
 else()
   set(CPACK_GENERATOR DEB)
+  set(licences "${CMAKE_INSTALL_DATADIR}/doc/seaglass")
 endif()
+install(FILES "${notices}" DESTINATION "${licences}")
 set(CPACK_DEBIAN_PACKAGE_HOMEPAGE "https://github.com/kutaibashi/seaglass")
 set(CPACK_PACKAGING_INSTALL_PREFIX /usr)
 set(CPACK_STRIP_FILES ON)
@@ -74,7 +77,7 @@ string(JOIN ", " CPACK_RPM_PACKAGE_REQUIRES
 set(CPACK_RPM_SPEC_MORE_DEFINE "Recommends: google-noto-naskh-arabic-fonts, layer-shell-qt")
 # These folders belong to the system.
 set(CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION
-  /usr/libexec /usr/share/applications /usr/share/metainfo /usr/share/doc /usr/share/icons /usr/share/icons/hicolor
+  /usr/libexec /usr/share/applications /usr/share/metainfo /usr/share/licenses /usr/share/icons /usr/share/icons/hicolor
   /usr/share/icons/hicolor/scalable /usr/share/icons/hicolor/scalable/apps)
 foreach(size 16 22 24 32 48 64 72 96 128 192 256 512)
   list(APPEND CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION

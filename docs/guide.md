@@ -5,12 +5,13 @@
 `seaglass FOLDER` opens a session in a folder; if the window is open already, the session opens there. `seaglass -e COMMAND` runs
 a command in a session of its own, which closes if it went well and stays if it failed.
 
-`sudo apt remove seaglass` takes the program away and leaves your settings and sessions where they are.
+`sudo apt remove seaglass` (on Fedora `sudo dnf remove seaglass`) takes the program away and leaves your settings and sessions
+where they are.
 
 ## Make it the default terminal
 
 In KDE, choose it in System Settings under Default Applications. `Ctrl+Alt+T` is set there too, under Shortcuts. Some programs
-ask Ubuntu instead:
+on Ubuntu ask the system instead:
 
 ```sh
 sudo update-alternatives --install /usr/bin/x-terminal-emulator x-terminal-emulator /usr/bin/seaglass 50

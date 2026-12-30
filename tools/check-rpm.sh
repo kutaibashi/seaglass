@@ -44,7 +44,7 @@ rpm -qp --qf '[%{FILENAMES} %{FILEUSERNAME} %{FILEGROUPNAME} %{FILEMODES:perms}\
     awk '$1 !~ /^\/usr\// || $2 != "root" || $3 != "root" || ($4 !~ /^l/ && (substr($4, 6, 1) == "w" || substr($4, 9, 1) == "w"))' > "$said"
 [ ! -s "$said" ]
 result "only files under /usr, which only root can change"
-rpm -qlp "$package" | grep -xE '/usr/(bin|libexec|share(/(applications|metainfo|doc|icons|icons/hicolor))?)' > "$said"
+rpm -qlp "$package" | grep -xE '/usr/(bin|libexec|share(/(applications|metainfo|licenses|icons|icons/hicolor))?)' > "$said"
 [ ! -s "$said" ]
 result "it claims no folder of the system"
 
@@ -61,7 +61,7 @@ desktop-file-validate /usr/share/applications/seaglass.desktop > "$said" 2>&1
 result "the entry in the menu"
 appstreamcli validate --no-net /usr/share/metainfo/io.github.kutaibashi.Seaglass.metainfo.xml > "$said" 2>&1
 result "the description for software centres"
-sed -n 's/^== //p' /usr/share/doc/seaglass/copyright | sed 's/ (.*//; s/ standard library//' > build/rpm-licences
+sed -n 's/^== //p' /usr/share/licenses/seaglass/copyright | sed 's/ (.*//; s/ standard library//' > build/rpm-licences
 sed 's/ standard library//' build/copyright-names | grep -vxFf build/rpm-licences > "$said"
 [ ! -s "$said" ] && [ -s build/copyright-names ]
 result "the licences of everything inside"

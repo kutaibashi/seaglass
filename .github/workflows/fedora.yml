@@ -42,7 +42,7 @@ jobs:
             qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qttools-devel qt6-qtwayland kf6-kwindowsystem-devel \
             layer-shell-qt ibm-plex-mono-fonts ibm-plex-sans-fonts ibm-plex-sans-arabic-fonts \
             google-noto-naskh-arabic-fonts desktop-file-utils appstream dbus-daemon file tar xz diffutils findutils \
-            procps-ng less man-db vim-enhanced util-linux python3 python3-pillow \
+            procps-ng iproute less man-db vim-enhanced util-linux python3 python3-pillow \
             kwin libkscreen spectacle plasma-breeze-common mesa-dri-drivers
           useradd builder
       - uses: actions/checkout@v7

@@ -3335,7 +3335,7 @@ mod tests {
         assert_eq!(room.live(id).session.programs()[0].process, leader);
         let session = room.desk.start(id, 100, 30).expect("it is there");
         room.boxes.insert(id, session);
-        assert!(room.shows(id, "started"));
+        room.until("what it printed", |room| room.shows(id, "started"));
         assert_eq!(room.desk.offer(id).kind, OfferKind::None);
         let folder = room.home().join("موقعي");
         assert_eq!(room.data(id).folder, folder.to_string_lossy());
@@ -3366,7 +3366,7 @@ mod tests {
         assert_eq!(room.live(id).session.programs()[0].process, leader);
         let session = room.desk.start(id, 80, 24).expect("it is there");
         room.boxes.insert(id, session);
-        assert!(room.shows(id, "before"));
+        room.until("what it printed", |room| room.shows(id, "before"));
         // It writes on where the files are now.
         room.type_in(id, "\u{3}");
         room.until("it stopped", |room| {

@@ -25,5 +25,6 @@ Parts by others keep their own licences:
 - Libraries written in Rust, under MIT, Apache 2.0, BSD, ISC, Zlib, Unicode and MPL 2.0
 
 The package brings the whole text of each of them, in
-/usr/share/doc/seaglass/copyright. Qt, KDE Frameworks and the fonts IBM Plex and
+/usr/share/doc/seaglass/copyright (on Fedora
+/usr/share/licenses/seaglass/copyright). Qt, KDE Frameworks and the fonts IBM Plex and
 Noto are not part of it: it uses those of the system.

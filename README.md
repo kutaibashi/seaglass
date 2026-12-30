@@ -27,13 +27,19 @@ programs print. There are no accounts and no telemetry.
 
 ## Install
 
-Seaglass is made for **Ubuntu 26.04 with KDE Plasma 6 on Wayland**, on 64-bit Intel and AMD computers. Other systems have not
-been tried.
+Seaglass is made for **KDE Plasma 6 on Wayland**, on 64-bit Intel and AMD computers. Download the file for your system from the
+[latest release](https://github.com/kutaibashi/seaglass/releases/latest), then:
 
-Download the `.deb` file from the [latest release](https://github.com/kutaibashi/seaglass/releases/latest), then:
+**Ubuntu 26.04**
 
 ```sh
 sudo apt install ./seaglass_0.2.0_amd64.deb
+```
+
+**Fedora 44 or 45**
+
+```sh
+sudo dnf install ./seaglass-0.2.0-1.fc45.x86_64.rpm       # or fc44
 ```
 
 It is then in the menu as "Seaglass". The [guide](docs/guide.md) explains how to make it your default terminal, and
@@ -347,11 +353,15 @@ build/app/seaglass                          # try it without installing
 cmake --build build --target package        # build/seaglass_0.2.0_amd64.deb
 ```
 
+On Fedora, [the workflow](.github/workflows/fedora.yml) names the packages it is built with. The rest is the same, and the last
+step makes an `.rpm`.
+
 [CONTRIBUTING.md](CONTRIBUTING.md) says how the code is laid out and how it is tested.
 
 ## Known limits
 
-- Only Ubuntu 26.04 with KDE Plasma 6 on Wayland has been tried.
+- It is used every day on Ubuntu 26.04 with KDE Plasma 6 on Wayland. On Fedora 44 and 45 all tests pass and the window opens,
+  but so far only on a computer without a screen. Other systems have not been tried.
 - Prompts and commands are recognised in Bash. Zsh and Fish run, without the features that need this.
 - Codex and the other AI programs show what they report to the terminal. Their states were tested with stand-ins, not with every
   real program. The reading page, the writing box and the limits are for

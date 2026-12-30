@@ -2,6 +2,11 @@
 
 What is new in each version, for people who use Seaglass.
 
+## Next
+
+- Packages for Fedora 44 and 45.
+- Where programs come from `dnf`, the tasks for beginners use it instead of `apt`.
+
 ## 0.2.0, 30 December 2026
 
 Help for people who are new to the terminal. The first start asks whether you came for Claude Code, want to learn the
