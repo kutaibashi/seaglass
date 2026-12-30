@@ -4,6 +4,12 @@ What is new in each version, for people who use Seaglass.
 
 ## Next
 
+Claude Code shows pictures in its conversation by itself: small under your message, above the box while the cursor is on
+`[Image #1]`, and larger after a click. This needs Bash and Claude Code's fullscreen mode, and
+`export CLAUDE_CODE_IMAGE_THUMBNAILS=0` in your `~/.bashrc` turns it off. Inside tmux and screen nothing changes.
+
+In an Arabic sentence, `[Image #1]` and `PR #12` keep their order.
+
 The question before commands that can't be undone looks closer:
 
 - `cp` and `mv` ask before they replace a file that is there.

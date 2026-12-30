@@ -35,6 +35,18 @@ __terminal_choose_account() {
 __terminal_choose_account
 trap __terminal_choose_account URG
 
+# Claude Code draws pictures by itself only in terminals that it knows. It alone is
+# told that they can be drawn here: inside of tmux or screen, whose programs would
+# know it too, only empty boxes would be left. Whoever has set one of these to 0
+# gets no pictures.
+if ! declare -F claude >/dev/null; then
+    function claude {
+        CLAUDE_CODE_IMAGE_THUMBNAILS=${CLAUDE_CODE_IMAGE_THUMBNAILS-1} \
+            CLAUDE_CODE_FORCE_TERMINAL_IMAGES=${CLAUDE_CODE_FORCE_TERMINAL_IMAGES-1} \
+            command claude "$@"
+    }
+fi
+
 # Sets REPLY to the text, safe to put into a mark. Too long a text is left out,
 # because half a command is another one.
 __terminal_encode() {

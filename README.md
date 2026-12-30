@@ -230,7 +230,7 @@ All of it is optional. The first start asks what you came for and turns on what 
 
 - A real text box for long messages (`Ctrl+Shift+E`), with drafts that stay
 - Nothing is ever sent into a question, or while Claude works
-- Pictures pasted or dropped into a message
+- Pictures pasted or dropped into a message, and shown in the conversation
 - Replies as a page (`Ctrl+Shift+L`) with real tables, and a copy button on code
 - What you said stands on a band of its own
 - What changed in the files (`Ctrl+Shift+G`), since the last commit or since the conversation began

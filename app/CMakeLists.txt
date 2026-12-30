@@ -255,6 +255,8 @@ target_compile_definitions(tour PRIVATE KEEPER="${keeper}" STAND_IN_CLAUDE="${CM
 # The window with the real Claude Code. tools/check-claude.sh runs it.
 add_window_program(real_claude tests/real_claude.cpp tests/desk.h)
 target_link_libraries(real_claude PRIVATE Qt6::Test)
+add_window_program(real_pictures tests/real_pictures.cpp tests/desk.h)
+target_link_libraries(real_pictures PRIVATE Qt6::Test)
 
 # Every word the window says has its Arabic.
 add_test(NAME words COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/tests/words.sh" "${LUPDATE}")

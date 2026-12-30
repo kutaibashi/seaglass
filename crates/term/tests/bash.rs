@@ -395,6 +395,77 @@ fn a_command_with_a_blank_in_front_is_not_named() {
     });
 }
 
+fn shown(screen: &Screen, text: &str) {
+    let rows: Vec<_> = (0..screen.lines.len())
+        .map(|row| line(screen, row))
+        .collect();
+    assert!(rows.contains(&text), "{text}: {rows:#?}");
+}
+
+/// Programs that say whether they were told that pictures can be drawn here.
+fn telling() -> Desk {
+    let desk = Desk::new();
+    std::fs::create_dir(desk.home.path().join("bin")).expect("made");
+    for name in ["claude", "tmux", "screen"] {
+        let text = format!(
+            "#!/bin/sh\necho \"{name} ${{CLAUDE_CODE_IMAGE_THUMBNAILS-no}} \
+             ${{CLAUDE_CODE_FORCE_TERMINAL_IMAGES-no}} $*\"\n"
+        );
+        desk.script(&format!("bin/{name}"), &text);
+    }
+    desk.run("PATH=~/bin:$PATH", "me2>");
+    desk
+}
+
+#[test]
+fn only_claude_is_told_that_pictures_can_be_drawn() {
+    let desk = telling();
+    let screen = desk.run("claude 'a  b' c", "me3>");
+    shown(&screen, "claude 1 1 a  b c");
+    let screen = desk.run("CLAUDE_CONFIG_DIR=/x claude --resume 1", "me4>");
+    shown(&screen, "claude 1 1 --resume 1");
+    // Inside of these, no picture gets through, and only empty boxes would be left.
+    let screen = desk.run("tmux; screen", "me5>");
+    shown(&screen, "tmux no no");
+    shown(&screen, "screen no no");
+    let screen = desk.run("env | grep -c IMAGES", "me6>");
+    shown(&screen, "0");
+}
+
+#[test]
+fn whoever_wants_no_pictures_gets_none() {
+    let desk = telling();
+    desk.run("export CLAUDE_CODE_IMAGE_THUMBNAILS=0", "me3>");
+    let screen = desk.run("claude", "me4>");
+    shown(&screen, "claude 0 1");
+    // What the person made of the name stays theirs.
+    let own = "function claude { echo mine; }; alias claude='claude --own'\n";
+    std::fs::write(desk.home.path().join(".bashrc"), format!("{BASHRC}{own}")).expect("written");
+    let script = desk._ours.path().join("integration.bash");
+    desk.run(&format!("exec bash --rcfile {}", script.display()), "me1>");
+    let screen = desk.run("clear; claude", "me2>");
+    shown(&screen, "mine");
+    let own = "alias claude='claude --own'\n";
+    std::fs::write(desk.home.path().join(".bashrc"), format!("{BASHRC}{own}")).expect("written");
+    desk.run(&format!("exec bash --rcfile {}", script.display()), "me1>");
+    let screen = desk.run("clear; claude", "me2>");
+    shown(&screen, "claude 0 1 --own");
+}
+
+#[test]
+fn a_claude_that_is_not_there_is_missed_in_the_usual_words() {
+    let desk = Desk::new();
+    desk.run("PATH=/nowhere", "me2>");
+    let said = |command: &str, prompt: &str| {
+        let screen = desk.run(command, prompt);
+        let row = row_of(&screen, prompt).expect("it was just there");
+        line(&screen, row - 1).to_owned()
+    };
+    let usual = said("nobody", "me3>");
+    assert!(usual.contains("not found"), "{usual}");
+    assert_eq!(said("claude", "me4>"), usual.replace("nobody", "claude"));
+}
+
 #[test]
 fn other_shells_run_as_they_are() {
     let folder = TempDir::new().expect("a folder");
