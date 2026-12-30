@@ -15,11 +15,14 @@ use term::{
     Asked, At, Command, Ending, KeyPress, Origin, Reason, SessionError, SessionOptions, Target,
 };
 
+mod amount;
 mod desk;
 mod differ;
 mod errand;
 mod files;
 mod fixes;
+mod guide;
+mod learned;
 mod library;
 mod message;
 mod moving;
@@ -169,6 +172,9 @@ mod ffi {
         /// The command whose output is here while its own row is above, or
         /// empty, and that row.
         on_top: String,
+        /// What is being typed at the prompt, and whether the shell asks for more.
+        typed: String,
+        typing_more: bool,
         on_top_row: u32,
         /// The Left and Right keys go the other way in this paragraph.
         arrows_swapped: bool,
@@ -620,6 +626,61 @@ mod ffi {
         kind: NoticeKind,
         text: String,
         number: i32,
+    }
+
+    /// What the line at the foot of a session is about.
+    #[derive(Debug, Default)]
+    enum GuideKind {
+        #[default]
+        Nothing,
+        /// A command can be typed.
+        Idle,
+        /// The parts of the one being typed.
+        Typing,
+        /// It isn't whole yet.
+        More,
+        /// A password is wanted, and not shown.
+        Password,
+        /// How to leave the program.
+        Leave,
+        /// The program waits for text.
+        Text,
+        /// It takes its time.
+        Running,
+        Done,
+        Failed,
+    }
+
+    /// A part of a command, and what it means.
+    #[derive(Clone, Debug, Default, PartialEq, Eq)]
+    struct GuidePart {
+        text: String,
+        words: String,
+    }
+
+    /// What to say at the foot of a session, in the language that was asked for.
+    #[derive(Clone, Debug, Default, PartialEq, Eq)]
+    struct GuideData {
+        kind: GuideKind,
+        words: String,
+        parts: Vec<GuidePart>,
+        /// Ask again after so many milliseconds. 0 when something will tell.
+        again: u32,
+    }
+
+    /// A command that waits for a second word, because it can't be undone.
+    #[derive(Clone, Debug, Default, PartialEq, Eq)]
+    struct HeldCommand {
+        /// Whether there is one.
+        held: bool,
+        /// It could break the computer.
+        grave: bool,
+        line: String,
+        /// What it would do, and what is worth knowing.
+        title: String,
+        about: String,
+        /// The same with the bin, or empty.
+        safer: String,
     }
 
     #[derive(Debug)]
@@ -1224,6 +1285,21 @@ mod ffi {
         fn new_picture(self: &Desk) -> String;
 
         fn offer(self: &Desk, id: u32) -> Offer;
+        /// What to say to a beginner about a session. `typed` is what stands at
+        /// the prompt, and `more` says that the shell asks for the rest.
+        fn guide(self: &mut Desk, id: u32, typed: &str, more: bool, arabic: bool) -> GuideData;
+        /// Whether what stands at the prompt should not run without a second word.
+        fn hold(self: &Desk, id: u32, arabic: bool) -> HeldCommand;
+        /// Puts another line in its place, and doesn't run it.
+        fn put_instead(self: &Desk, id: u32, line: &str);
+        /// Explains everything again.
+        fn forget_learned(self: &mut Desk);
+        /// Nobody has used this program here before, nor said how well they know
+        /// terminals.
+        fn is_first(self: &Desk) -> bool;
+        /// Takes the answer: "claude", "learn" or "known". It turns on the help
+        /// that goes with it.
+        fn begin(self: &mut Desk, answer: &str) -> bool;
         fn accept(self: &mut Desk, id: u32);
         fn dismiss(self: &mut Desk, id: u32);
     }

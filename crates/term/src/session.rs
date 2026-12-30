@@ -140,6 +140,9 @@ pub enum Command {
     /// Copy what is selected. With nothing selected, the key that asked for it
     /// goes to the program.
     Copy(KeyPress),
+    /// Copy what is selected, and select nothing any more. With nothing selected,
+    /// the key goes to the program, which Ctrl+C stops.
+    CopyOrKey(KeyPress),
     /// Copy and mark what the last command printed. Where there is nothing, an
     /// empty text says so.
     CopyOutput,
@@ -346,6 +349,8 @@ struct News {
     message: Option<Message>,
     /// The commands that ended and were not taken yet.
     runs: Vec<Run>,
+    /// Since when one runs.
+    running_since: Option<Instant>,
     status: Option<Report>,
     title: String,
     /// Everything that happened before is on the screen.
@@ -746,6 +751,13 @@ impl Session {
         self.program(process_in_front(&self.pty)?)
     }
 
+    /// How long the command has been running that runs now.
+    #[must_use]
+    pub fn runs_for(&self) -> Duration {
+        let since = self.shared.news().running_since;
+        since.map_or(Duration::ZERO, |since| since.elapsed())
+    }
+
     /// The program reads a line that it doesn't show, as for a password.
     #[must_use]
     pub fn hides_typing(&self) -> bool {
@@ -937,6 +949,8 @@ struct Engine<'a> {
     running_since: Option<Instant>,
     /// When that was by the clock, and where.
     began: Option<(SystemTime, Option<PathBuf>)>,
+    /// Where the cursor was then.
+    began_at: Option<(u32, u16)>,
     keeper: Keeper,
     /// Whether the colours are those of the night. Unknown until they are set.
     night: Option<bool>,
@@ -1004,6 +1018,7 @@ impl<'a> Engine<'a> {
             begins: begins.ok(),
             running_since: None,
             began: None,
+            began_at: None,
             keeper,
             night: None,
             size: (options.cols, options.rows, (0, 0)),
@@ -1225,6 +1240,14 @@ impl<'a> Engine<'a> {
                 // would take it for Ctrl+C, or for a few loose letters.
                 _ if self.terminal.kitty_keyboard_flags()?.is_empty() => {}
                 _ => self.device.type_in(encode(&press, &self.terminal)?),
+            },
+            Command::CopyOrKey(press) => match selected_text(&self.terminal)? {
+                Some(text) if !text.is_empty() => {
+                    self.shared.copied(text, Origin::Selection);
+                    self.terminal.set_selection(None)?;
+                    self.changed();
+                }
+                _ => return self.obey(Command::Key(press)),
             },
             Command::CopyOutput => {
                 let marked = self.shared.news().shell.marked;
@@ -1597,17 +1620,21 @@ impl<'a> Engine<'a> {
                     self.keeper.save(&self.terminal, None);
                 }
                 self.running_since = Some(now);
+                self.began_at = cursor(&self.terminal).ok();
                 self.shared.tell(|news| {
                     self.began = Some((time, news.shell.folder.clone()));
                     news.shell.running = Some(command.to_owned());
                     news.shell.at_prompt = false;
                     news.shell.progress = None;
+                    news.running_since = Some(now);
                 });
             }
             Signal::CommandEnded(code) => {
                 let _lost = frames.listings.end(&self.terminal).is_err();
                 let since = self.running_since.take();
                 let began = self.began.take();
+                let here = cursor(&self.terminal).ok();
+                let silent = self.began_at.take().is_some_and(|at| Some(at) == here);
                 frames.commands.ended(*code, time);
                 let known = self.past.is_some_and(|past| past.known);
                 self.shared.tell(|news| {
@@ -1624,8 +1651,10 @@ impl<'a> Engine<'a> {
                             at,
                             code: *code,
                             took,
+                            silent,
                         });
                     }
+                    news.running_since = None;
                     news.shell.last_code = *code;
                     news.shell.ended += 1;
                     news.shell.took = took;

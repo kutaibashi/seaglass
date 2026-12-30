@@ -1,8 +1,17 @@
-//! The advanced features. Each is off until the person turns it on.
+//! What isn't for everybody: help for beginners, and advanced features. Each is
+//! off until the person turns it on.
 
 /// One of them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Extra {
+    /// A line that says what is going on, and what commands mean.
+    Guide,
+    /// Commands that can't be undone wait for a second word.
+    Careful,
+    /// Ctrl+C and Ctrl+V copy and paste, as in other programs.
+    EasyCopy,
+    /// Tasks in plain words, in the search.
+    Tasks,
     /// What is selected is copied at once.
     CopyOnSelect,
     /// The command stays above its output.
@@ -33,7 +42,11 @@ pub enum Extra {
 
 impl Extra {
     /// All of them, in the order of the settings.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 17] = [
+        Self::Guide,
+        Self::Careful,
+        Self::EasyCopy,
+        Self::Tasks,
         Self::CopyOnSelect,
         Self::CommandOnTop,
         Self::FoldOutput,
@@ -53,6 +66,10 @@ impl Extra {
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
+            Self::Guide => "guide",
+            Self::Careful => "careful",
+            Self::EasyCopy => "easy_copy",
+            Self::Tasks => "tasks",
             Self::CopyOnSelect => "copy_on_select",
             Self::CommandOnTop => "command_on_top",
             Self::FoldOutput => "fold_output",

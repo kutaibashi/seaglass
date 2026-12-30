@@ -85,6 +85,8 @@ impl View {
             on_top: (screen.on_top.as_ref())
                 .map_or_else(String::new, |on_top| plain(&on_top.line, 500)),
             on_top_row: screen.on_top.as_ref().map_or(0, |on_top| on_top.row),
+            typed: (screen.typed.as_ref()).map_or_else(String::new, |typed| typed.text.clone()),
+            typing_more: screen.typed.as_ref().is_some_and(|typed| typed.more),
             title: screen.title.clone(),
             waiting: self.waiting(screen),
             choices: self.choices(screen),

@@ -16,20 +16,23 @@ use projects::{
     Alert, Closed, Conversation, Facts, Layout, Piece, Place, ProjectId, Saving, SessionId, State,
     Store, TextKind, Tracker,
 };
-use settings::{Act, ArabicFont, Extra, Glass, Held, Keys, Language, Settings, Theme};
+use settings::{Act, ArabicFont, Beginning, Extra, Glass, Held, Keys, Language, Settings, Theme};
 use term::{
     Command, Ending, FoundSession, Keep, Lasting, Program, SessionError, SessionOptions,
     end_lasting, find_lasting, is_below,
 };
 
+use crate::amount::{amount, place};
 use crate::errand::line_of;
 use crate::ffi::{
     ActKind, AlertData, AlertKind, ConversationData, DeskView, Elsewhere, FoundData, GuessData,
-    GuessesData, InTheBox, LimitData, MaySend, News, NoticeData, NoticeKind, Offer, OfferKind,
-    ProjectData, RanData, Sending, SendingState, SessionData, SettingsData, StateKind, TalkData,
-    TextData, Tint, WaitingData,
+    GuessesData, GuideData, HeldCommand, InTheBox, LimitData, MaySend, News, NoticeData,
+    NoticeKind, Offer, OfferKind, ProjectData, RanData, Sending, SendingState, SessionData,
+    SettingsData, StateKind, TalkData, TextData, Tint, WaitingData,
 };
 use crate::fixes::{Fix, FixKind, fix_for};
+use crate::guide::{Outcome, guide, lessons_of};
+use crate::learned::Learned;
 use crate::library::{Library, Typed, spans};
 use crate::message::{InputBox, Message, Next, Why};
 use crate::moving::{Places, sockets};
@@ -42,6 +45,8 @@ const TOO_SOON: Duration = Duration::from_secs(2);
 const UNMARKED: Duration = Duration::from_secs(1);
 /// How long the window waits for a session to say what it shows.
 const A_LOOK: Duration = Duration::from_millis(20);
+/// The same before a command runs, which must not be missed.
+const TO_READ: Duration = Duration::from_millis(200);
 /// How long one session may take to write down its output at the end.
 const LAST_WORDS: Duration = Duration::from_millis(500);
 /// The same for all of them.
@@ -95,6 +100,10 @@ pub struct Desk {
     over: bool,
     /// Whom the last question of [`Desk::count_elsewhere`] left out, and its turn.
     counting: (u32, u32),
+    /// What the person knows by now.
+    learned: Learned,
+    /// This program was never used here.
+    first: bool,
 }
 
 /// What lets sessions go on without the window.
@@ -177,6 +186,10 @@ struct Live {
     failed: Option<(String, Option<i32>)>,
     /// What could help. It is gone once anything is typed.
     fix: Option<Fix>,
+    /// How the last command ended, for whoever wants it explained.
+    outcome: Option<Outcome>,
+    /// What is said about it now, by the name it is learned by.
+    guided: Option<String>,
     /// What was saved can't be used now, perhaps because a disk is missing. It
     /// stays as it is until the person does something here.
     waits: bool,
@@ -191,6 +204,14 @@ struct Live {
     told: Option<SessionData>,
     /// When a message of a program was passed on.
     message_at: Option<Instant>,
+}
+
+fn in_words(arabic: bool) -> explain::Language {
+    if arabic {
+        explain::Language::Arabic
+    } else {
+        explain::Language::English
+    }
 }
 
 /// Whether a program of that name could be started.
@@ -301,8 +322,11 @@ impl Desk {
             closed: Vec::new(),
             over: false,
             counting: (0, 0),
+            learned: Learned::open(data.join("learned")),
+            first: false,
         };
         if !settings_file.exists() {
+            desk.first = desk.layout.window.size.is_none();
             let folder = settings_file.parent().unwrap_or(Path::new("/"));
             // Without the file, everything is as usual.
             let _missing = std::fs::create_dir_all(folder)
@@ -339,6 +363,7 @@ impl Desk {
         let mut live = self.live_with(id, Arc::clone(&session), None);
         live.began = live.began.checked_sub(age).unwrap_or(live.began);
         live.back = false;
+        live.session.send(Command::FollowTyping(self.follows()));
         self.live.insert(id, live);
         if !knows_file {
             self.keep_or_forget(id);
@@ -374,6 +399,8 @@ impl Desk {
             told: None,
             failed: None,
             fix: None,
+            outcome: None,
+            guided: None,
             message_at: None,
         }
     }
@@ -406,6 +433,7 @@ impl Desk {
                 live.session.send(Command::KeepLines(lines));
             }
         }
+        self.follow();
         if old.keep_output != self.settings.keep_output {
             let all: Vec<_> = self.layout.sessions().map(|place| place.id).collect();
             for id in all {
@@ -599,6 +627,7 @@ impl Desk {
             Some(started) => started?,
         });
         let live = self.live_with(id, Arc::clone(&session), plan);
+        live.session.send(Command::FollowTyping(self.follows()));
         self.live.insert(id, live);
         Ok(Box::new(Session::new(session)))
     }
@@ -715,11 +744,26 @@ impl Desk {
             && let Some((line, code)) = live.failed.take()
         {
             live.fix = fix_for(&line, code, &printed, &is_installed);
+            if let Some(outcome) = &mut live.outcome {
+                outcome.printed = Some(printed);
+            }
         }
         for run in live.session.take_runs() {
             live.fix = None;
             live.failed = None;
-            if !running && !comes_back && self.settings.has(Extra::Fixes) && run.code != Some(0) {
+            let guides = self.settings.has(Extra::Guide) && !comes_back;
+            live.outcome = guides.then(|| Outcome {
+                code: run.code,
+                silent: run.silent,
+                printed: None,
+            });
+            if guides && run.code == Some(0) {
+                for name in lessons_of(&run.line) {
+                    self.learned.seen(&name);
+                }
+            }
+            let explains = guides || self.settings.has(Extra::Fixes);
+            if !running && !comes_back && explains && run.code != Some(0) {
                 live.failed = Some((run.line.clone(), run.code));
                 live.session.send(Command::TakeFailure);
             }
@@ -1062,6 +1106,7 @@ impl Desk {
     // Changes the person makes.
 
     fn save(&mut self) {
+        self.learned.save();
         if self.layout != self.saved {
             self.saved = self.layout.clone();
             self.store.save(&self.saved);
@@ -1404,6 +1449,130 @@ impl Desk {
                 kind: OfferKind::Command,
                 text: line.clone(),
             })
+    }
+
+    /// Sessions say what is being typed only if somebody wants to know.
+    fn follow(&self) {
+        for live in self.live.values() {
+            live.session.send(Command::FollowTyping(self.follows()));
+        }
+    }
+
+    fn follows(&self) -> bool {
+        self.settings.has(Extra::Guide) || self.settings.has(Extra::Careful)
+    }
+
+    /// What to say to a beginner about a session.
+    pub(crate) fn guide(&mut self, id: u32, typed: &str, more: bool, arabic: bool) -> GuideData {
+        let id = SessionId(id);
+        let tasks = (self.settings.has(Extra::Tasks)).then(|| self.keys_of(ActKind::Palette));
+        let Some(live) = self
+            .live
+            .get_mut(&id)
+            .filter(|_| self.settings.has(Extra::Guide))
+        else {
+            return GuideData::default();
+        };
+        let shell = live.session.shell();
+        let running = shell.running.is_some();
+        let front = running.then(|| live.session.foreground()).flatten();
+        let facts = crate::guide::Facts {
+            shell: &shell,
+            typed,
+            more,
+            hides: running && live.session.hides_typing(),
+            front: front.as_ref().map(|front| front.name.as_str()),
+            runs_for: live.session.runs_for(),
+            outcome: live.outcome.as_ref(),
+            tasks: tasks.as_deref(),
+            language: in_words(arabic),
+        };
+        let guide = guide(&facts, &self.learned);
+        // Seen once, however long it stands there.
+        if guide.name != live.guided {
+            if let Some(name) = &guide.name {
+                self.learned.seen(name);
+            }
+            live.guided = guide.name;
+        }
+        guide.data
+    }
+
+    pub(crate) fn forget_learned(&mut self) {
+        self.learned.forget();
+        self.learned.save();
+    }
+
+    /// Whether what stands at the prompt can't be undone.
+    pub(crate) fn hold(&self, id: u32, arabic: bool) -> HeldCommand {
+        self.held(SessionId(id), in_words(arabic))
+            .unwrap_or_default()
+    }
+
+    fn held(&self, id: SessionId, language: explain::Language) -> Option<HeldCommand> {
+        use explain::danger::{DangerKind, danger, say};
+        let live = self
+            .live
+            .get(&id)
+            .filter(|_| self.settings.has(Extra::Careful))?;
+        let shell = live.session.shell();
+        if !shell.at_prompt {
+            return None;
+        }
+        let line = live.session.look_at_the_end(TO_READ)?.typed?.text;
+        let folder = shell.folder.unwrap_or_else(|| self.home.clone());
+        let is_there = |name: &str| {
+            let about = place(name, &folder, &self.home).metadata();
+            about.is_ok_and(|about| about.is_file() && about.len() > 0)
+        };
+        let danger = danger(&line, &is_there)?;
+        let amount = (danger.kind == DangerKind::Deletes && !danger.unsure)
+            .then(|| amount(&danger.files, &folder, &self.home))
+            .flatten();
+        let (title, about) = say(&danger, amount, language);
+        // The bin takes one line, and is a program of its own.
+        let safer = danger
+            .safer
+            .filter(|line| !line.contains('\n') && is_installed("gio"));
+        Some(HeldCommand {
+            held: true,
+            grave: matches!(danger.kind, DangerKind::DeletesAll | DangerKind::Disk),
+            line,
+            title,
+            about,
+            safer: safer.unwrap_or_default(),
+        })
+    }
+
+    /// Puts a line at the prompt in place of what stands there.
+    pub(crate) fn put_instead(&self, id: u32, line: &str) {
+        let Some(live) = self.live.get(&SessionId(id)) else {
+            return;
+        };
+        if live.session.shell().at_prompt && !line.contains(char::is_control) {
+            // To the end, and everything before it away.
+            live.session.send(Command::Input(b"\x05\x15".to_vec()));
+            live.session.send(Command::Paste(line.to_owned()));
+        }
+    }
+
+    pub(crate) fn is_first(&self) -> bool {
+        self.first && self.settings.beginning == Beginning::Unasked
+    }
+
+    /// Takes the answer to the first question.
+    pub(crate) fn begin(&mut self, answer: &str) -> bool {
+        let answers = [Beginning::Claude, Beginning::Learn, Beginning::Known];
+        let Some(answer) = answers.into_iter().find(|one| one.name() == answer) else {
+            return false;
+        };
+        self.first = false;
+        self.change_file(|text| {
+            let text = settings::change(text, "beginning", &format!("\"{}\"", answer.name()));
+            (answer.extras().iter()).try_fold(text?, |text, extra| {
+                settings::change(&text, extra.name(), "true")
+            })
+        })
     }
 
     /// What ran in a session the last time and could go on.
@@ -2180,7 +2349,7 @@ fn minutes(since: Instant) -> u32 {
 
 /// Writes a file whole or not at all. A link stays a link, and who may read it
 /// stays, too.
-fn replace(file: &Path, bytes: &[u8]) -> io::Result<()> {
+pub(crate) fn replace(file: &Path, bytes: &[u8]) -> io::Result<()> {
     let real = match file.canonicalize() {
         Ok(real) => real,
         // What it leads to may be on a disk that is away.
@@ -2292,6 +2461,7 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
+    use crate::ffi::GuideKind;
     use crate::moving::{as_before, bring};
 
     const LIMIT: Duration = Duration::from_secs(8);
@@ -4222,5 +4392,124 @@ mod tests {
         assert_eq!(room.desk.settings().text_size, 17.0);
         assert_eq!(room.desk.keys_of(ActKind::Split), "Ctrl+Shift+D");
         assert_eq!(room.desk.act(32, true, true, false, false), ActKind::Split);
+    }
+
+    /// A desk with these settings, and a session in it.
+    fn beginner(settings: &str) -> (Room, u32) {
+        let mut room = Room::new();
+        let file = room.folder.path().join("config/seaglass/settings.toml");
+        std::fs::write(&file, settings).expect("written");
+        room.until("the settings", |room| room.desk.follows());
+        let id = room.open("موقعي");
+        (room, id)
+    }
+
+    fn typed(room: &Room, id: u32) -> String {
+        let shown = room.live(id).session.look(TO_READ);
+        let typed = shown.and_then(|shown| shown.typed);
+        typed.map(|typed| typed.text).unwrap_or_default()
+    }
+
+    #[test]
+    fn a_beginner_is_told_what_happens() {
+        let (mut room, id) = beginner("guide = true");
+        let kind = |room: &mut Room, typed: &str| room.desk.guide(id, typed, false, false).kind;
+        assert_eq!(kind(&mut room, ""), GuideKind::Idle);
+        let guide = room.desk.guide(id, "ls -a", false, true);
+        assert_eq!(guide.parts.len(), 2);
+        room.type_in(id, "mkdir new\n");
+        room.until("it went well", |room| {
+            let outcome = &room.live(id).outcome;
+            outcome.as_ref().is_some_and(|outcome| outcome.silent)
+        });
+        assert_eq!(kind(&mut room, ""), GuideKind::Done);
+        room.type_in(id, "cat missing\n");
+        room.until("it is known why", |room| {
+            let outcome = &room.live(id).outcome;
+            outcome
+                .as_ref()
+                .is_some_and(|outcome| outcome.printed.is_some())
+        });
+        let guide = room.desk.guide(id, "", false, false);
+        assert_eq!(guide.kind, GuideKind::Failed);
+        assert!(guide.words.starts_with("Nothing here has this name"));
+        room.type_in(id, "read -s word\n");
+        room.until("it hides", |room| room.live(id).session.hides_typing());
+        assert_eq!(kind(&mut room, ""), GuideKind::Password);
+    }
+
+    #[test]
+    fn without_the_setting_nothing_is_said() {
+        let (mut room, id) = beginner("careful = true");
+        assert_eq!(
+            room.desk.guide(id, "ls", false, false),
+            GuideData::default()
+        );
+        let (mut room, id) = beginner("guide = true");
+        room.type_in(id, "rm -rf src");
+        room.until("it is typed", |room| typed(room, id) == "rm -rf src");
+        assert_eq!(room.desk.hold(id, false), HeldCommand::default());
+        assert_eq!(room.desk.guide(id, "", false, false).kind, GuideKind::Idle);
+    }
+
+    #[test]
+    fn what_is_known_stays_known() {
+        let (mut room, id) = beginner("guide = true");
+        for _ in 0..5 {
+            let before = room.live(id).session.shell().ended;
+            room.type_in(id, "ls\n");
+            room.until("it ended", |room| {
+                room.live(id).session.shell().ended > before && room.live(id).outcome.is_some()
+            });
+        }
+        assert_eq!(
+            room.desk.guide(id, "ls", false, false).kind,
+            GuideKind::Nothing
+        );
+        let mut room = room.again();
+        let id = room.open("موقعي");
+        assert_eq!(
+            room.desk.guide(id, "ls", false, false).kind,
+            GuideKind::Nothing
+        );
+        room.desk.forget_learned();
+        assert_eq!(
+            room.desk.guide(id, "ls", false, false).kind,
+            GuideKind::Typing
+        );
+    }
+
+    #[test]
+    fn a_command_that_cannot_be_undone_waits() {
+        let (mut room, id) = beginner("careful = true");
+        std::fs::write(room.home().join("موقعي/src/a.ts"), "x").expect("written");
+        room.type_in(id, "ls src");
+        room.until("it is typed", |room| typed(room, id) == "ls src");
+        assert!(!room.desk.hold(id, false).held);
+        room.type_in(id, "\x15rm -r src");
+        room.until("it is typed", |room| typed(room, id) == "rm -r src");
+        let held = room.desk.hold(id, false);
+        assert!(held.held && !held.grave);
+        assert_eq!(held.title, "This deletes 1 file and 1 folder for good.");
+        if is_installed("gio") {
+            assert_eq!(held.safer, "gio trash -- src");
+        }
+        // Nothing has happened, and another line can take its place.
+        room.desk.put_instead(id, "echo safe");
+        room.until("it is there", |room| typed(room, id) == "echo safe");
+        assert!(room.home().join("موقعي/src/a.ts").exists());
+    }
+
+    #[test]
+    fn a_new_person_is_asked_once() {
+        let mut room = Room::new();
+        assert!(room.desk.is_first());
+        assert!(!room.desk.begin("expert") && room.desk.is_first());
+        assert!(room.desk.begin("learn"));
+        assert!(!room.desk.is_first());
+        let extras = room.desk.settings().extras;
+        assert_eq!(extras, ["guide", "careful", "easy_copy", "tasks"]);
+        let room = room.again();
+        assert!(!room.desk.is_first());
     }
 }

@@ -67,6 +67,48 @@ pub enum Glass {
     Teal,
 }
 
+/// What the person said when asked whether they know terminals.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Beginning {
+    /// Nothing yet.
+    #[default]
+    Unasked,
+    /// They came for Claude Code.
+    Claude,
+    /// They want to learn it.
+    Learn,
+    /// They know it.
+    Known,
+}
+
+impl Beginning {
+    /// How it stands in the settings file.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Unasked => "",
+            Self::Claude => "claude",
+            Self::Learn => "learn",
+            Self::Known => "known",
+        }
+    }
+
+    fn named(name: &str) -> Option<Self> {
+        let all = [Self::Unasked, Self::Claude, Self::Learn, Self::Known];
+        all.into_iter().find(|one| one.name() == name)
+    }
+
+    /// The help it turns on.
+    #[must_use]
+    pub fn extras(self) -> &'static [Extra] {
+        match self {
+            Self::Unasked | Self::Known => &[],
+            Self::Claude => &[Extra::Guide, Extra::Careful, Extra::EasyCopy],
+            Self::Learn => &[Extra::Guide, Extra::Careful, Extra::EasyCopy, Extra::Tasks],
+        }
+    }
+}
+
 /// The letters of Arabic text.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ArabicFont {
@@ -87,6 +129,8 @@ const EDITOR: &str = "code --goto {file}:{line}";
 /// What the person chose.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
+    /// Whether the person knows terminals.
+    pub beginning: Beginning,
     /// The words of the window.
     pub language: Language,
     /// Light or dark.
@@ -146,6 +190,7 @@ fn name_in(value: &Value, place: &mut String) -> bool {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            beginning: Beginning::Unasked,
             language: Language::System,
             theme: Theme::System,
             glass: Glass::Smoke,
@@ -269,6 +314,10 @@ impl Settings {
                 };
                 true
             }
+            ("beginning", Value::String(word)) => {
+                let named = Beginning::named(word);
+                named.map(|named| self.beginning = named).is_some()
+            }
             ("theme", Value::String(word)) => {
                 self.theme = match word.as_str() {
                     "system" => Theme::System,
@@ -357,6 +406,7 @@ mod tests {
         for (word, other) in [
             ("language = \"system\"", "language = \"ar\""),
             ("theme = \"system\"", "theme = \"night\""),
+            ("beginning = \"\"", "beginning = \"learn\""),
             ("glass = \"smoke\"", "glass = \"teal\""),
             ("text_size = 17", "text_size = 12.5"),
             ("arabic_font = \"plex\"", "arabic_font = \"naskh\""),
@@ -401,6 +451,14 @@ mod tests {
             assert!(settings.has(extra) && wrong.is_empty(), "{name}");
         }
         assert_eq!(Settings::read("copy_on_select = 1").1, [1]);
+    }
+
+    #[test]
+    fn whoever_knows_terminals_gets_no_help_unasked() {
+        assert_eq!(Beginning::Known.extras(), []);
+        assert!(!Beginning::Claude.extras().contains(&Extra::Tasks));
+        assert!(Beginning::Learn.extras().contains(&Extra::Tasks));
+        assert_eq!(Settings::read("beginning = \"expert\"").1, [1]);
     }
 
     #[test]

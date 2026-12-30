@@ -14,6 +14,7 @@ assistants.workspace = true
 changes.workspace = true
 claude.workspace = true
 cxx.workspace = true
+explain.workspace = true
 find.workspace = true
 grid.workspace = true
 projects.workspace = true

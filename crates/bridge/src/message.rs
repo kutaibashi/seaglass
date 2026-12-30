@@ -328,6 +328,7 @@ mod tests {
             rows: rows.iter().map(|row| (*row).to_owned()).collect(),
             after: after.to_owned(),
             cursor: true,
+            typed: None,
         }
     }
 

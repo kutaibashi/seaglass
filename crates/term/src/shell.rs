@@ -51,6 +51,8 @@ pub struct Run {
     pub code: Option<i32>,
     /// How long it ran.
     pub took: Duration,
+    /// It printed nothing.
+    pub silent: bool,
 }
 
 /// A program that runs in a session.

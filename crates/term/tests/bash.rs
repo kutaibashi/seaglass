@@ -948,3 +948,66 @@ fn a_program_that_hides_what_is_typed_is_known() {
     desk.shows("me2>");
     desk.until("it shows again", |session| !session.hides_typing());
 }
+
+#[test]
+fn it_is_known_whether_a_command_said_anything() {
+    let desk = Desk::new();
+    for (command, silent) in [
+        ("cd .", true),
+        ("echo a", false),
+        ("mkdir b", true),
+        ("cat x", false),
+    ] {
+        write(&desk, &format!("{command}\r"));
+        let mut runs = Vec::new();
+        desk.until(command, |session| {
+            runs.extend(session.take_runs());
+            !runs.is_empty()
+        });
+        assert_eq!((runs[0].line.as_str(), runs[0].silent), (command, silent));
+    }
+}
+
+#[test]
+fn one_key_copies_or_stops() {
+    let desk = Desk::new();
+    let key = || {
+        // C, held down with Ctrl.
+        let press = term::KeyPress {
+            position: 46,
+            ctrl: true,
+            text: String::new(),
+            ..term::KeyPress::default()
+        };
+        Command::CopyOrKey(press)
+    };
+    write(&desk, "echo word");
+    let (_, row) = desk.shows("me1> echo word");
+    let word = MouseEvent {
+        button: Some(MouseButton::Left),
+        clicks: 2,
+        at: At {
+            row: u16::try_from(row).expect("on the screen"),
+            cell: 11,
+        },
+        ..MouseEvent::default()
+    };
+    desk.session.send(Command::Mouse(word));
+    desk.session.send(Command::Mouse(MouseEvent {
+        kind: MouseKind::Release,
+        ..word
+    }));
+    let copied = |what: &str| {
+        let mut last = None;
+        desk.until(what, |session| {
+            last = session.take_copied().or(last.take());
+            last.is_some()
+        });
+        last.expect("it was just there").text
+    };
+    desk.session.send(key());
+    assert_eq!(copied("it is copied"), "word");
+    // Nothing is selected any more, so it stops what is being typed.
+    desk.session.send(key());
+    desk.shows("me2>");
+}
