@@ -155,7 +155,13 @@ if(WIN32)
   set_source_files_properties("${resource}" PROPERTIES COMPILE_DEFINITIONS
     "SEAGLASS_VERSION=\"${PROJECT_VERSION}\";SEAGLASS_NUMBERS=${PROJECT_VERSION_MAJOR},${PROJECT_VERSION_MINOR},${PROJECT_VERSION_PATCH},0")
   set_target_properties(seaglass PROPERTIES WIN32_EXECUTABLE ON)
-  # The tests of the window speak to the desktop of Linux.
+  # The tests of the window speak to the desktop of Linux. This one is its own.
+  add_window_program(seaglass-check tests/windows/check.cpp tests/desk.h)
+  target_include_directories(seaglass-check PRIVATE tests)
+  target_compile_definitions(seaglass-check PRIVATE APP_VERSION="${PROJECT_VERSION}")
+  target_link_libraries(seaglass-check PRIVATE Qt6::Test)
+  add_executable(claude tests/windows/claude.cpp)
+  target_link_options(claude PRIVATE $<$<BOOL:${MINGW}>:-municode>)
   return()
 endif()
 set_target_properties(seaglass PROPERTIES INSTALL_RPATH "")

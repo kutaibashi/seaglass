@@ -1,9 +1,9 @@
 # Fetches what Windows itself doesn't have: the Zig compiler that builds Ghostty's
 # engine, Microsoft's own terminal device, and the fonts. Each is compared with its sum.
 #
-#     tools\windows\get.ps1 zig conpty plex
+#     tools\windows\get.ps1 zig conpty fonts
 #
-# They go to tools\zig-windows, tools\conpty and tools\plex.
+# They go to tools\zig-windows, tools\conpty and tools\fonts.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $tools = Split-Path $PSScriptRoot
@@ -28,11 +28,25 @@ switch ($args) {
         New-Item -ItemType Directory -Force "$tools\conpty" | Out-Null
         Copy-Item "$in\runtimes\win-x64\native\conpty.dll", "$in\build\native\runtimes\x64\OpenConsole.exe" "$tools\conpty"
     }
-    plex {
-        New-Item -ItemType Directory -Force "$tools\plex" | Out-Null
-        $mono = Get-Part mono 'https://github.com/IBM/plex/releases/download/%40ibm/plex-mono%401.1.0/ibm-plex-mono.zip' 4bfc936d0e1fd19db6327a3786eabdbc3dc0d464500576f6458f6706df68d26c
-        $arabic = Get-Part arabic 'https://github.com/IBM/plex/releases/download/%40ibm/plex-sans-arabic%401.1.0/ibm-plex-sans-arabic.zip' f03915581aea37d82792c188b08064023a73494d679b8e19f85f5971db714013
-        Get-ChildItem $mono, $arabic -Recurse -Include *.ttf, LICENSE.txt | Copy-Item -Destination "$tools\plex"
+    fonts {
+        $place = "$tools\fonts"
+        New-Item -ItemType Directory -Force $place | Out-Null
+        $plex = 'https://github.com/IBM/plex/releases/download/%40ibm'
+        $parts = @(
+            @('mono', "$plex/plex-mono%401.1.0/ibm-plex-mono.zip", '4bfc936d0e1fd19db6327a3786eabdbc3dc0d464500576f6458f6706df68d26c'),
+            @('sans', "$plex/plex-sans%401.1.0/ibm-plex-sans.zip", 'fb365d910566e6d199cc2c15579a7dd9a267128e18431a394ed81f1970c69200'),
+            @('arabic', "$plex/plex-sans-arabic%401.1.0/ibm-plex-sans-arabic.zip", 'f03915581aea37d82792c188b08064023a73494d679b8e19f85f5971db714013'),
+            @('naskh', 'https://github.com/notofonts/arabic/releases/download/NotoNaskhArabic-v2.021/NotoNaskhArabic-v2.021.zip', '6c050ab9bd087d69b733c505a7576e60c528c2f33cd7b91005a5bd7da4514032')
+        )
+        foreach ($part in $parts) {
+            $in = Get-Part @part
+            # The four that the program uses, and those that slant. Not the ones without hints.
+            Get-ChildItem $in -Recurse -Filter *.ttf |
+                Where-Object { $_.BaseName -match '-(Regular|Medium|SemiBold|Bold)?(Italic)?$' -and $_.FullName -notmatch '\\(unhinted|full|googlefonts)\\' } |
+                Copy-Item -Destination $place
+            Get-ChildItem $in -Recurse -Include LICENSE.txt, OFL.txt | Select-Object -First 1 |
+                Copy-Item -Destination "$place\LICENSE-$($part[0]).txt"
+        }
     }
     default { throw "There is no $_." }
 }

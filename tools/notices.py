@@ -6,6 +6,7 @@
 FILE gets the whole text, NAMES what must be in it, one a line.
 
 What the program only uses from the system (Qt, KDE, the fonts) brings its own.
+On Windows, Qt stands beside the program, so it is here as well.
 """
 
 import json
@@ -16,6 +17,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ENGINE = "ghostty-vt-sys"
+WINDOWS = os.name == "nt"
 # In the sources of the engine, but only used while building.
 ONLY_BUILDS = ("aro-", "translate_c-")
 OTHERS = """
@@ -25,7 +27,7 @@ choice between two licences; both are here.
 
 
 def cargo(*words):
-    path = f"{pathlib.Path.home()}/.cargo/bin:{os.environ.get('PATH', '')}"
+    path = f"{pathlib.Path.home()}/.cargo/bin{os.pathsep}{os.environ.get('PATH', '')}"
     surroundings = {**os.environ, "PATH": path, "RUSTUP_AUTO_INSTALL": "0"}
     done = subprocess.run(["cargo", *words], cwd=ROOT, env=surroundings, check=True, capture_output=True, text=True)
     return done.stdout
@@ -36,7 +38,7 @@ def inside():
     # On a new computer, only what the build needed is there.
     cargo("fetch", "--locked")
     about = json.loads(cargo("metadata", "--format-version", "1", "--locked", "--offline", "--filter-platform",
-                             "x86_64-unknown-linux-gnu"))
+                             "x86_64-pc-windows-msvc" if WINDOWS else "x86_64-unknown-linux-gnu"))
     packages = {package["id"]: package for package in about["packages"]}
     needs = {node["id"]: node["deps"] for node in about["resolve"]["nodes"]}
     ours = set(about["workspace_members"])
@@ -104,7 +106,7 @@ def main():
         else:
             sys.exit(f"nobody has said yet what this is: {folder}")
         text += part(name, about, texts(folder))
-    text += part("Zig standard library", "https://ziglang.org", [ROOT / "tools/zig/LICENSE"])
+    text += part("Zig standard library", "https://ziglang.org", [ROOT / ("tools/zig-windows/LICENSE" if WINDOWS else "tools/zig/LICENSE")])
     text += part("Lobe Icons", "https://github.com/lobehub/lobe-icons\nThe marks of the AIs. They belong to those who make "
                  "the programs, and only say which one runs.", [ROOT / "packaging/assistants/LICENSE"])
     text += part("tldr-pages", "https://github.com/tldr-pages/tldr", [ROOT / "packaging/tldr/LICENSE"])
@@ -117,6 +119,14 @@ def main():
         folder = pathlib.Path(library["manifest_path"]).parent
         about = f"Version {library['version']}, {library['license']}\n{library['repository'] or ''}"
         text += part(library["name"], about, texts(folder))
+    if WINDOWS:
+        # There it stands beside the program.
+        licences = ROOT / "packaging/windows/licences"
+        text += part("Windows pseudoconsole (conpty.dll, OpenConsole.exe)", "https://github.com/microsoft/terminal",
+                     [licences / "ConPTY.txt"])
+        text += part("Qt", "https://www.qt.io\nThe files whose names begin with Qt6, unchanged. The sources are at "
+                     "https://download.qt.io/archive/qt/. You may put your own build of them in their place.",
+                     [licences / "LGPL-3.0.txt", licences / "GPL-3.0.txt"])
     pathlib.Path(sys.argv[1]).write_text(text, encoding="utf-8")
     names = ["Ghostty", "uucode", "simdutf", "highway", "wuffs", "Zig", "Lobe Icons", "tldr-pages", "Rust standard library"]
     names += [library["name"] for library in libraries]

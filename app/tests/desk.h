@@ -1,6 +1,5 @@
 #pragma once
 
-#include <QDBusConnection>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
@@ -8,6 +7,10 @@
 #include <QQuickWindow>
 #include <QTemporaryDir>
 #include <QTest>
+
+#ifndef Q_OS_WIN
+#include <QDBusConnection>
+#endif
 
 #include <functional>
 #include <utility>
@@ -38,6 +41,7 @@ public Q_SLOTS:
     void open(const QUrl &address) { opened += address; }
 };
 
+#ifndef Q_OS_WIN
 /// The desktop's notifications, made up.
 class Notifications : public QObject
 {
@@ -146,6 +150,7 @@ inline void saveTalk(const Home &home, const char *account, const char *id, cons
     home.write((QByteArray("home/") + account + "/projects/x/" + id + ".jsonl").constData(),
                line("user", question) + line("assistant", reply));
 }
+#endif
 
 /// The real window.
 class Desk
@@ -244,8 +249,14 @@ public:
     void press(quint32 position, Qt::KeyboardModifiers modifiers = {}, Qt::Key key = Qt::Key_unknown,
                const QString &text = {}) const
     {
+#ifdef Q_OS_WIN
+        // Those the tests use have the same numbers there.
+        const quint32 code = position;
+#else
+        const quint32 code = position + 8;
+#endif
         for (const QEvent::Type type : {QEvent::KeyPress, QEvent::KeyRelease}) {
-            QKeyEvent event(type, key, modifiers, position + 8, 0, 0, text);
+            QKeyEvent event(type, key, modifiers, code, 0, 0, text);
             QCoreApplication::sendEvent(window, &event);
         }
     }

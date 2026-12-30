@@ -49,3 +49,57 @@ jobs:
             & $shell -NoProfile -Command '$PSVersionTable.PSVersion.ToString(); Get-ExecutionPolicy; Get-Module PSReadLine -ListAvailable | Format-List Name, Version, Path'
           }
       - run: cargo nextest run --workspace --exclude bridge --locked --no-fail-fast
+
+  window:
+    name: The program on Windows
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+            C:\Qt
+          key: windows-window-${{ github.run_id }}
+          restore-keys: windows-window-
+      - run: rustup toolchain install
+      - run: |
+          tools\windows\get.ps1 zig conpty fonts
+          "ZIG=$PWD\tools\zig-windows\zig.exe" >> $env:GITHUB_ENV
+      - name: Qt
+        run: |
+          if (-not (Test-Path C:\Qt\6.10.2\msvc2022_64\bin\windeployqt.exe)) {
+            pip install --quiet aqtinstall==3.3.0
+            python -m aqt install-qt windows desktop 6.10.2 win64_msvc2022_64 --outputdir C:\Qt
+          }
+      - name: Build
+        run: tools\windows\build.ps1 -Qt C:\Qt\6.10.2\msvc2022_64
+      - uses: actions/cache/save@v6
+        if: always()
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+            C:\Qt
+          key: windows-window-${{ github.run_id }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: seaglass-windows
+          path: build/seaglass-windows
+      - name: Try it
+        timeout-minutes: 10
+        run: tools\windows\check.ps1 -Qt C:\Qt\6.10.2\msvc2022_64
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures
+          path: build/pictures
+          if-no-files-found: ignore
