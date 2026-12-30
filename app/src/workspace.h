@@ -91,6 +91,8 @@ class Workspace : public QObject, public QQmlParserStatus
     Q_PROPERTY(int scrollback READ scrollback NOTIFY settingsChanged)
     /// The advanced features that are on, as the settings file calls them.
     Q_PROPERTY(QStringList extras READ extras NOTIFY settingsChanged)
+    /// Nobody has said yet how well they know terminals, on the first day.
+    Q_PROPERTY(bool first READ first NOTIFY settingsChanged)
     /// Where the helper asks, and which model.
     Q_PROPERTY(QString aiAddress READ aiAddress NOTIFY settingsChanged)
     Q_PROPERTY(QString aiModel READ aiModel NOTIFY settingsChanged)
@@ -208,6 +210,7 @@ public:
     Q_INVOKABLE static QVariantList colourChoices(bool night);
     int scrollback() const { return m_scrollback; }
     QStringList extras() const { return m_extras; }
+    bool first() const { return m_desk->is_first(); }
     QString aiAddress() const { return m_aiAddress; }
     QString aiModel() const { return m_aiModel; }
     bool has(QLatin1StringView extra) const { return m_extras.contains(extra); }
@@ -249,6 +252,10 @@ public:
     Q_INVOKABLE bool changeKeys(Workspace::Act act, const QString &keys);
     Q_INVOKABLE static QString usualKeys(Workspace::Act act);
     Q_INVOKABLE bool changeSetting(const QString &name, const QString &value);
+    /// Takes the answer to the first question: "claude", "learn" or "known".
+    Q_INVOKABLE void begin(const QString &answer);
+    /// Explains everything to a beginner again.
+    Q_INVOKABLE void forgetLearned();
     Q_INVOKABLE void openSettingsFile() const;
     /// The search forgets what it knows.
     Q_INVOKABLE void clearSearch();

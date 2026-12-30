@@ -97,6 +97,8 @@ public:
         qputenv("HOME", folder("home").toUtf8());
         QDir::setCurrent(path("home"));
         write("shell", "#!/bin/sh\n" + script);
+        // Otherwise the window asks its first question.
+        write("config/seaglass/settings.toml", "beginning = \"known\"\n");
         QFile::setPermissions(path("shell"), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         qputenv("SHELL", path("shell").toUtf8());
         // The editor writes down what it should open.

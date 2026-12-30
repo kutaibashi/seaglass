@@ -281,6 +281,19 @@ bool Workspace::changeSetting(const QString &name, const QString &value)
     return done;
 }
 
+void Workspace::begin(const QString &answer)
+{
+    m_desk->begin(toRust(answer.toUtf8()));
+    readSettings();
+    tick();
+}
+
+void Workspace::forgetLearned()
+{
+    m_desk->forget_learned();
+    Q_EMIT settingsChanged();
+}
+
 void Workspace::openSettingsFile() const
 {
     const QUrl file = QUrl::fromLocalFile(m_settingsFile);

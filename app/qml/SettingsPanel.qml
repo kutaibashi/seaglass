@@ -12,8 +12,8 @@ Item {
     /// What of the window lies above the panel.
     property real above: 0
     /// The groups, as they stand at the side.
-    readonly property var groups: [qsTr("Look"), qsTr("Text and language"), qsTr("Sessions"), "Claude", qsTr("Advanced"), qsTr("Shortcuts")]
-    readonly property int keysGroup: 5
+    readonly property var groups: [qsTr("Look"), qsTr("Text and language"), qsTr("Sessions"), "Claude", qsTr("New to terminals"), qsTr("Advanced"), qsTr("Shortcuts")]
+    readonly property int keysGroup: 6
     property int group: 0
     /// What the person looks for.
     readonly property string wanted: field.text.trim()
@@ -885,6 +885,57 @@ Item {
                     itemId: 4
 
                     Repeater {
+                        model: [
+                            {
+                                setting: "guide",
+                                text: qsTr("Say what is going on"),
+                                note: qsTr("A line at the foot of each session explains the command you type, errors, and how to leave a program. What you know by now is no longer explained.")
+                            },
+                            {
+                                setting: "careful",
+                                text: qsTr("Ask before what can't be undone"),
+                                note: qsTr("Commands that delete files for good wait until you have said yes. It knows many of them, but not all.")
+                            },
+                            {
+                                setting: "easy_copy",
+                                text: qsTr("Copy with Ctrl+C, paste with Ctrl+V"),
+                                note: qsTr("When nothing is selected, Ctrl+C stops the program")
+                            },
+                            {
+                                setting: "tasks",
+                                text: qsTr("Tasks in the search"),
+                                note: qsTr("Say what you want to do, such as \"unpack a zip file\". The command is put at the prompt, and never run.")
+                            }
+                        ]
+                        delegate: Toggle {
+                            required property var modelData
+
+                            key: modelData.setting
+                            text: modelData.text
+                            note: modelData.note
+                            on: panel.workspace.extras.includes(key)
+                            onTurned: panel.change(key, !on)
+                        }
+                    }
+                    Setting {
+                        text: qsTr("Begin again")
+                        note: qsTr("Everything is explained as on the first day")
+                        control: again
+
+                        Choice {
+                            id: again
+
+                            objectName: "forgetLearned"
+                            activeFocusOnTab: false
+                            text: qsTr("Explain all")
+                            onClicked: panel.workspace.forgetLearned()
+                        }
+                    }
+                }
+                Group {
+                    itemId: 5
+
+                    Repeater {
                         model: panel.advanced
                         delegate: Toggle {
                             required property var modelData
@@ -916,7 +967,7 @@ Item {
                     }
                 }
                 Group {
-                    itemId: 5
+                    itemId: 6
 
                     Setting {
                         text: qsTr("Shortcuts")

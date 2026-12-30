@@ -2,11 +2,13 @@
 
 #include <QBasicTimer>
 #include <QDeadlineTimer>
+#include <QElapsedTimer>
 #include <QMimeData>
 #include <QQuickItem>
 #include <QSet>
 #include <QSocketNotifier>
 #include <QStringList>
+#include <QTimer>
 #include <QUrl>
 
 #include <functional>
@@ -62,6 +64,16 @@ class TerminalView : public QQuickItem
     /// What the person should look at, and the text it is about.
     Q_PROPERTY(TerminalView::Ask ask READ ask NOTIFY askChanged)
     Q_PROPERTY(QString askText READ askText NOTIFY askChanged)
+    /// What a command that can't be undone would do, what is worth knowing, and
+    /// whether the bin could take it.
+    Q_PROPERTY(QString askTitle READ askTitle NOTIFY askChanged)
+    Q_PROPERTY(QString askAbout READ askAbout NOTIFY askChanged)
+    Q_PROPERTY(bool askHasBin READ askHasBin NOTIFY askChanged)
+    /// What to say to a beginner now: about what, in words, or the parts of the
+    /// command being typed, each with its `text` and `words`.
+    Q_PROPERTY(TerminalView::Guide guide READ guide NOTIFY guideChanged)
+    Q_PROPERTY(QString guideWords READ guideWords NOTIFY guideChanged)
+    Q_PROPERTY(QVariantList guideParts READ guideParts NOTIFY guideChanged)
     /// Whether the text looked for was counted, how often it is there, and
     /// which of the places is the current one, from 1.
     Q_PROPERTY(bool findKnown READ findKnown NOTIFY findChanged)
@@ -108,10 +120,15 @@ public:
         HiddenInCopy,
         /// A link names another address than the one it leads to.
         OtherAddress,
+        /// A command at the prompt can't be undone.
+        CannotUndo,
     };
     Q_ENUM(Ask)
     enum class Answer { Yes, Safe, No };
     Q_ENUM(Answer)
+    /// As in the core.
+    enum class Guide { Nothing, Idle, Typing, More, Password, Leave, Text, Running, Done, Failed };
+    Q_ENUM(Guide)
     /// The last four are what could help after a mistake.
     enum class Offer { Nothing, Conversation, Command, Meant, Upstream, Port, Package };
     Q_ENUM(Offer)
@@ -156,6 +173,12 @@ public:
     Q_INVOKABLE void retry();
     Ask ask() const { return m_ask; }
     QString askText() const { return m_askText; }
+    QString askTitle() const { return m_heldBack.title; }
+    QString askAbout() const { return m_heldBack.about; }
+    bool askHasBin() const { return !m_heldBack.safer.isEmpty(); }
+    Guide guide() const { return m_guide; }
+    QString guideWords() const { return m_guideWords; }
+    QVariantList guideParts() const { return m_guideParts; }
     Q_INVOKABLE void answer(TerminalView::Answer answer);
     /// Does an act of a session. Returns whether it is one.
     Q_INVOKABLE bool perform(int act);
@@ -238,6 +261,7 @@ Q_SIGNALS:
     void naskhChanged();
     void textSizeChanged();
     void askChanged();
+    void guideChanged();
     void findChanged();
     void currentAreaChanged();
     void failedChanged();
@@ -320,6 +344,10 @@ private:
     /// Where some cells of a row are drawn.
     QList<QRectF> areasOf(int row, int from, int to) const;
     void setAsk(Ask ask, const QString &shown = {}, const QString &text = {});
+    /// Whether the command at the prompt waits for a second word now.
+    bool holdsBack(const core::KeyPress &press);
+    void lookForGuide();
+    bool has(QLatin1StringView extra) const;
     /// The mouse at a point of this item.
     core::MouseEvent mouseAt(QPointF at, core::MouseKind kind, core::MouseButton button,
                              Qt::KeyboardModifiers modifiers) const;
@@ -354,6 +382,23 @@ private:
     QString m_askText;
     /// What the question is about, unchanged.
     QString m_asked;
+    /// The command that waits, and the key that would run it.
+    struct
+    {
+        QString title;
+        QString about;
+        QString safer;
+        core::KeyPress press;
+    } m_heldBack;
+    Guide m_guide = Guide::Nothing;
+    QString m_guideWords;
+    QVariantList m_guideParts;
+    /// What stands at the prompt, and whether the shell asks for the rest of it.
+    QString m_typed;
+    bool m_typingMore = false;
+    /// Since the last key went to the program.
+    QElapsedTimer m_sinceKey;
+    QTimer m_guideAgain;
     std::optional<rust::Box<core::Session>> m_session;
     std::unique_ptr<QSocketNotifier> m_wake;
     static constexpr double NormalSize = 17;

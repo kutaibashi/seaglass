@@ -1373,6 +1373,9 @@ mod ffi {
         fn send_wheel(self: &Session, lines: i32, event: MouseEvent);
         /// Copies what is selected. Otherwise the key may go to the program.
         fn copy(self: &Session, press: KeyPress);
+        /// The same, and then nothing is selected. Without a selection, the key
+        /// goes to the program in any case.
+        fn copy_or_key(self: &Session, press: KeyPress);
         /// Copies and marks what the last command printed. Nothing is told by
         /// an empty text.
         fn copy_output(self: &Session);
@@ -1788,6 +1791,11 @@ impl Session {
     fn copy(&self, press: ffi::KeyPress) {
         self.session
             .send(Command::Copy(key_press(press.position, press)));
+    }
+
+    fn copy_or_key(&self, press: ffi::KeyPress) {
+        self.session
+            .send(Command::CopyOrKey(key_press(press.position, press)));
     }
 
     fn copy_output(&self) {

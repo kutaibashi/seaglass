@@ -284,6 +284,41 @@ For programs in a session, if the settings allow it:
     </message>
 </context>
 <context>
+    <name>FirstQuestion</name>
+    <message>
+        <source>I&apos;m here for Claude Code</source>
+        <translation>جئت من أجل Claude Code</translation>
+    </message>
+    <message>
+        <source>Tell me what is going on, and what Claude asks me.</source>
+        <translation>أخبرني بما يحدث، وبما يسألني عنه Claude.</translation>
+    </message>
+    <message>
+        <source>I want to learn the terminal</source>
+        <translation>أريد أن أتعلم الطرفية</translation>
+    </message>
+    <message>
+        <source>Explain commands, and help me find the one I need.</source>
+        <translation>اشرح لي الأوامر، وساعدني في إيجاد ما أحتاجه.</translation>
+    </message>
+    <message>
+        <source>I know my way around</source>
+        <translation>أعرف الطرفية جيدًا</translation>
+    </message>
+    <message>
+        <source>No explanations.</source>
+        <translation>من دون شرح.</translation>
+    </message>
+    <message>
+        <source>Have you used a terminal before?</source>
+        <translation>هل استعملت الطرفية من قبل؟</translation>
+    </message>
+    <message>
+        <source>You can change this at any time in the settings.</source>
+        <translation>يمكنك تغيير ذلك في أي وقت من الإعدادات.</translation>
+    </message>
+</context>
+<context>
     <name>Fix</name>
     <message>
         <source>Did you mean this?</source>
@@ -841,6 +876,10 @@ For programs in a session, if the settings allow it:
         <translation>إبقاء النص كما هو</translation>
     </message>
     <message>
+        <source>Go back</source>
+        <translation>رجوع</translation>
+    </message>
+    <message>
         <source>Open</source>
         <translation>فتح</translation>
     </message>
@@ -849,12 +888,20 @@ For programs in a session, if the settings allow it:
         <translation>لصق</translation>
     </message>
     <message>
+        <source>Run it anyway</source>
+        <translation>شغّله رغم ذلك</translation>
+    </message>
+    <message>
         <source>Paste safe copy</source>
         <translation>لصق نسخة آمنة</translation>
     </message>
     <message>
         <source>Use a safe copy</source>
         <translation>استخدام نسخة آمنة</translation>
+    </message>
+    <message>
+        <source>Move it to the bin instead</source>
+        <translation>انقله إلى سلة المهملات بدلًا من ذلك</translation>
     </message>
 </context>
 <context>
@@ -1395,6 +1442,10 @@ For programs in a session, if the settings allow it:
         <translation>الاختصارات</translation>
     </message>
     <message>
+        <source>New to terminals</source>
+        <translation>للمبتدئين</translation>
+    </message>
+    <message>
         <source>Groups of settings</source>
         <translation>مجموعات الإعدادات</translation>
     </message>
@@ -1497,6 +1548,50 @@ For programs in a session, if the settings allow it:
     <message>
         <source>The answers below a question become rows. A press types its number, as the key does, and nothing more.</source>
         <translation>تصير الإجابات تحت السؤال صفوفًا. والضغط على أحدها يكتب رقمه كما يفعل المفتاح، ولا شيء غير ذلك.</translation>
+    </message>
+    <message>
+        <source>Say what is going on</source>
+        <translation>اشرح ما يحدث</translation>
+    </message>
+    <message>
+        <source>A line at the foot of each session explains the command you type, errors, and how to leave a program. What you know by now is no longer explained.</source>
+        <translation>سطر في أسفل كل جلسة يشرح الأمر الذي تكتبه، والأخطاء، وكيف تخرج من برنامج. ولا يعود إلى شرح ما صرت تعرفه.</translation>
+    </message>
+    <message>
+        <source>Ask before what can&apos;t be undone</source>
+        <translation>اسأل قبل ما لا يمكن الرجوع عنه</translation>
+    </message>
+    <message>
+        <source>Commands that delete files for good wait until you have said yes. It knows many of them, but not all.</source>
+        <translation>تنتظر الأوامر التي تحذف الملفات نهائيًا إلى أن توافق. يعرف كثيرًا منها، لكن ليس كلها.</translation>
+    </message>
+    <message>
+        <source>Copy with Ctrl+C, paste with Ctrl+V</source>
+        <translation>النسخ بـ Ctrl+C واللصق بـ Ctrl+V</translation>
+    </message>
+    <message>
+        <source>When nothing is selected, Ctrl+C stops the program</source>
+        <translation>إذا لم يكن شيء محددًا، يوقف Ctrl+C البرنامج</translation>
+    </message>
+    <message>
+        <source>Tasks in the search</source>
+        <translation>المهام في البحث</translation>
+    </message>
+    <message>
+        <source>Say what you want to do, such as &quot;unpack a zip file&quot;. The command is put at the prompt, and never run.</source>
+        <translation>اكتب ما تريد فعله، مثل «فك ضغط ملف». يُوضع الأمر في سطر الأوامر، ولا يعمل من تلقاء نفسه.</translation>
+    </message>
+    <message>
+        <source>Begin again</source>
+        <translation>البدء من جديد</translation>
+    </message>
+    <message>
+        <source>Everything is explained as on the first day</source>
+        <translation>يُشرح كل شيء كما في اليوم الأول</translation>
+    </message>
+    <message>
+        <source>Explain all</source>
+        <translation>اشرح كل شيء</translation>
     </message>
     <message>
         <source>Settings file</source>
@@ -1841,6 +1936,10 @@ For programs in a session, if the settings allow it:
     <message>
         <source>The text is saved as %1.</source>
         <translation>حُفظ النص في %1.</translation>
+    </message>
+    <message>
+        <source>Press Enter to move it into the bin.</source>
+        <translation>اضغط Enter لنقله إلى سلة المهملات.</translation>
     </message>
 </context>
 <context>

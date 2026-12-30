@@ -66,6 +66,8 @@ qt_add_qml_module(terminal
     qml/FailedMarks.qml
     qml/FindBar.qml
     qml/Fix.qml
+    qml/Guide.qml
+    qml/FirstQuestion.qml
     qml/CommandBox.qml
     qml/HelperBox.qml
     qml/PageMarks.qml
@@ -155,6 +157,10 @@ endif()
 # The app in the middle of a day, for tools/hidden-screen.sh -p.
 add_window_program(scene tests/scene.cpp tests/desk.h)
 target_link_libraries(scene PRIVATE Qt6::Test)
+# The same on the first day of somebody new.
+add_window_program(beginner tests/beginner.cpp tests/desk.h)
+target_link_libraries(beginner PRIVATE Qt6::Test)
+target_compile_definitions(beginner PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")
 
 # Behind the app when tools/hidden-screen.sh photographs it.
 qt_add_executable(backdrop tests/backdrop.cpp)
@@ -205,6 +211,8 @@ add_window_test(tst_writing)
 add_window_test(tst_reading)
 add_window_test(tst_language)
 add_window_test(tst_settings)
+add_window_test(tst_beginners)
+target_compile_definitions(tst_beginners PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")
 add_window_test(tst_everyday)
 add_window_test(tst_lasting)
 add_dependencies(tst_lasting seaglass)

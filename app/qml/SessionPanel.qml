@@ -32,7 +32,7 @@ Rectangle {
     readonly property bool alone: apart || workspace.shown.length === 1
     readonly property alias view: view
     /// What the writing box takes from the lower edge.
-    readonly property real raised: writing.visible ? writing.height + 14 : commands.visible ? commands.height + 14 : 0
+    readonly property real raised: guide.height + (writing.visible ? writing.height + 14 : commands.visible ? commands.height + 14 : 0)
     /// The same with the search, while that is down there.
     readonly property real lifted: raised + (find.visible && find.hides ? find.height + 14 : 0)
 
@@ -446,6 +446,7 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: 14
         anchors.topMargin: header.height + 10
+        anchors.bottomMargin: 14 + guide.height
         anchors.leftMargin: 22
         anchors.rightMargin: 22
 
@@ -761,10 +762,21 @@ Rectangle {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: 14
+        anchors.bottomMargin: 14 + guide.height
         workspace: panel.workspace
         view: view
         session: panel.itemId
         most: panel.height / 2
+    }
+    Guide {
+        id: guide
+
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: panel.border.width
+        view: view
+        wanted: panel.workspace.extras.includes("guide")
     }
     CommandBox {
         id: commands
@@ -773,6 +785,7 @@ Rectangle {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: 14
+        anchors.bottomMargin: 14 + guide.height
         workspace: panel.workspace
         view: view
         session: panel.itemId

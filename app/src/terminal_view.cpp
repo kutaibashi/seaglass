@@ -10,6 +10,7 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QStyleHints>
+#include <QThread>
 
 #include <algorithm>
 #include <cmath>
@@ -115,6 +116,8 @@ TerminalView::TerminalView(QQuickItem *parent)
     setAcceptedMouseButtons(Qt::LeftButton | Qt::MiddleButton | Qt::RightButton);
     setAcceptHoverEvents(true);
     setCursor(Qt::IBeamCursor);
+    m_guideAgain.setSingleShot(true);
+    connect(&m_guideAgain, &QTimer::timeout, this, &TerminalView::lookForGuide);
     connect(this, &TerminalView::workspaceChanged, this, [this] {
         if (!m_workspace)
             return;
@@ -123,6 +126,7 @@ TerminalView::TerminalView(QQuickItem *parent)
             fit();
             sendColours();
         };
+        connect(m_workspace, &Workspace::settingsChanged, this, &TerminalView::lookForGuide, Qt::UniqueConnection);
         disconnect(m_styles);
         m_styles = connect(m_workspace, &Workspace::styleChanged, this, takeStyle);
         takeStyle();
@@ -233,6 +237,7 @@ void TerminalView::takeNews()
     m_workspace->noteNews(m_id);
     lookForOffer();
     lookForPrompt();
+    lookForGuide();
     // This view may be gone after it.
     if (end.ended)
         QMetaObject::invokeMethod(m_workspace, [workspace = m_workspace, id = m_id] { workspace->noteEnd(id); },
@@ -258,6 +263,51 @@ void TerminalView::retry()
         m_workspace->desk().forget_run(static_cast<quint32>(m_id));
     setEnding({});
     fit();
+}
+
+bool TerminalView::has(QLatin1StringView extra) const
+{
+    return m_workspace && m_workspace->has(extra);
+}
+
+void TerminalView::lookForGuide()
+{
+    core::GuideData told{};
+    if (has(QLatin1StringView("guide")) && m_session && !m_ending)
+        told = m_workspace->desk().guide(static_cast<quint32>(m_id), toRust(m_typed.toUtf8()), m_typingMore,
+                                         QGuiApplication::layoutDirection() == Qt::RightToLeft);
+    if (told.again > 0)
+        m_guideAgain.start(static_cast<int>(told.again));
+    else
+        m_guideAgain.stop();
+    const auto guide = static_cast<Guide>(told.kind);
+    const QString words = toQt(told.words);
+    QVariantList parts;
+    for (const core::GuidePart &part : told.parts)
+        parts += QVariantMap{{QStringLiteral("text"), toQt(part.text)}, {QStringLiteral("words"), toQt(part.words)}};
+    if (guide == m_guide && words == m_guideWords && parts == m_guideParts)
+        return;
+    m_guide = guide;
+    m_guideWords = words;
+    m_guideParts = std::move(parts);
+    Q_EMIT guideChanged();
+}
+
+bool TerminalView::holdsBack(const core::KeyPress &press)
+{
+    if (!has(QLatin1StringView("careful")))
+        return false;
+    // The shell shows a letter a moment after it was typed. Whoever is that quick
+    // doesn't notice the wait.
+    constexpr qint64 Settled = 60;
+    if (m_sinceKey.isValid() && m_sinceKey.elapsed() < Settled)
+        QThread::msleep(static_cast<unsigned long>(Settled - m_sinceKey.elapsed()));
+    const core::HeldCommand held = m_workspace->desk().hold(static_cast<quint32>(m_id), QGuiApplication::layoutDirection() == Qt::RightToLeft);
+    if (!held.held)
+        return false;
+    m_heldBack = {toQt(held.title), toQt(held.about), toQt(held.safer), press};
+    setAsk(Ask::CannotUndo, toQt(held.line));
+    return true;
 }
 
 void TerminalView::lookForPrompt()
@@ -391,6 +441,9 @@ void TerminalView::show(const core::Frame &frame)
     }
     m_choices.assign(frame.choices.begin(), frame.choices.end());
     placeAnswers();
+    m_typed = toQt(frame.typed);
+    m_typingMore = frame.typing_more;
+    lookForGuide();
     m_cursor = {frame.cursor_row, frame.cursor_cell, frame.cursor_visible, frame.cursor_block};
     if (currentArea() != marked)
         Q_EMIT currentAreaChanged();
@@ -655,6 +708,22 @@ QRectF TerminalView::cursorArea() const
 void TerminalView::keyPressEvent(QKeyEvent *event)
 {
     core::KeyPress press = keyPress(*event);
+    // The places of C and V, whatever letters stand on them.
+    constexpr quint32 PlaceOfC = 46;
+    constexpr quint32 PlaceOfV = 47;
+    if (has(QLatin1StringView("easy_copy")) && m_session && press.ctrl && !press.shift && !press.alt && !press.meta) {
+        if (press.position == PlaceOfC) {
+            m_kept = press.position;
+            m_pointed.reset();
+            (*m_session)->copy_or_key(std::move(press));
+            return;
+        }
+        if (press.position == PlaceOfV) {
+            m_kept = press.position;
+            act(core::ActKind::Paste, press);
+            return;
+        }
+    }
     const core::ActKind kind = actOf(press, m_workspace ? &m_workspace->desk() : nullptr);
     if (kind != core::ActKind::Hints && takeHint(*event, press)) {
         m_kept = press.position;
@@ -697,6 +766,11 @@ void TerminalView::keyPressEvent(QKeyEvent *event)
     }
     if (!isModifier(press))
         m_pointed.reset();
+    if (enters && holdsBack(press)) {
+        m_kept = press.position;
+        return;
+    }
+    m_sinceKey.start();
     (*m_session)->send_key(std::move(press));
 }
 
@@ -1523,6 +1597,16 @@ void TerminalView::answer(Answer answer)
         break;
     case Ask::OtherAddress:
         Q_EMIT openRequested(QUrl(text), 0);
+        break;
+    case Ask::CannotUndo:
+        if (!m_session || !m_workspace)
+            break;
+        if (answer == Answer::Safe) {
+            m_workspace->desk().put_instead(static_cast<quint32>(m_id), toRust(m_heldBack.safer.toUtf8()));
+            Q_EMIT told(tr("Press Enter to move it into the bin."));
+        } else {
+            (*m_session)->send_key(core::KeyPress(m_heldBack.press));
+        }
         break;
     case Ask::Nothing:
         break;

@@ -10,6 +10,8 @@ Rectangle {
     id: notice
 
     required property TerminalView view
+    /// A command waits here, because it can't be undone.
+    readonly property bool stops: view.ask === TerminalView.Ask.CannotUndo
     readonly property bool isQuestion: view.ask !== TerminalView.Ask.Nothing && view.ask !== TerminalView.Ask.HiddenInCopy
 
     function close(answer) {
@@ -46,6 +48,8 @@ Rectangle {
             font.weight: Font.DemiBold
             text: {
                 switch (notice.view.ask) {
+                case TerminalView.Ask.CannotUndo:
+                    return notice.view.askTitle;
                 case TerminalView.Ask.SeveralLines:
                     return qsTr("This text has several lines, and the shell would run each one at once.");
                 case TerminalView.Ask.HiddenInPaste:
@@ -58,6 +62,14 @@ Rectangle {
                     return "";
                 }
             }
+        }
+        Text {
+            objectName: "askAbout"
+            Layout.fillWidth: true
+            visible: notice.stops
+            wrapMode: Text.Wrap
+            color: Look.text
+            text: notice.view.askAbout
         }
         ListView {
             id: shown
@@ -115,20 +127,20 @@ Rectangle {
                 id: cancel
 
                 objectName: "cancel"
-                text: notice.isQuestion ? qsTr("Cancel") : qsTr("Keep it")
+                text: notice.stops ? qsTr("Go back") : notice.isQuestion ? qsTr("Cancel") : qsTr("Keep it")
                 onClicked: notice.close(TerminalView.Answer.No)
             }
             Choice {
                 objectName: "yes"
                 visible: notice.isQuestion
-                text: notice.view.ask === TerminalView.Ask.OtherAddress ? qsTr("Open") : qsTr("Paste")
+                text: notice.stops ? qsTr("Run it anyway") : notice.view.ask === TerminalView.Ask.OtherAddress ? qsTr("Open") : qsTr("Paste")
                 onClicked: notice.close(TerminalView.Answer.Yes)
             }
             Choice {
                 objectName: "safe"
-                visible: notice.view.ask === TerminalView.Ask.HiddenInPaste || notice.view.ask === TerminalView.Ask.HiddenInCopy
+                visible: notice.stops ? notice.view.askHasBin : notice.view.ask === TerminalView.Ask.HiddenInPaste || notice.view.ask === TerminalView.Ask.HiddenInCopy
                 strong: true
-                text: notice.isQuestion ? qsTr("Paste safe copy") : qsTr("Use a safe copy")
+                text: notice.stops ? qsTr("Move it to the bin instead") : notice.isQuestion ? qsTr("Paste safe copy") : qsTr("Use a safe copy")
                 onClicked: notice.close(TerminalView.Answer.Safe)
             }
         }

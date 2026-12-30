@@ -732,6 +732,14 @@ Window {
             anchors.fill: parent
             onClosed: window.giveFocus()
         }
+        FirstQuestion {
+            LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
+            LayoutMirroring.childrenInherit: true
+            anchors.fill: parent
+            anchors.topMargin: top.height
+            workspace: workspace
+            onAnswered: window.giveFocus()
+        }
     }
     FolderChooser {
         id: folders

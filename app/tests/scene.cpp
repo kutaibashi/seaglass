@@ -263,9 +263,9 @@ int main(int argc, char *argv[])
     if (wishes.contains(QStringLiteral("settings")))
         desk.press(51, Both);
     if (wishes.contains(QStringLiteral("advanced")))
-        desk.click(desk.withId("groupName", 4));
-    if (wishes.contains(QStringLiteral("shortcuts")))
         desk.click(desk.withId("groupName", 5));
+    if (wishes.contains(QStringLiteral("shortcuts")))
+        desk.click(desk.withId("groupName", 6));
     if (wishes.contains(QStringLiteral("menu")))
         desk.click(desk.row(last), Qt::RightButton);
     if (wishes.contains(QStringLiteral("palette")) || wishes.contains(QStringLiteral("found")))
