@@ -2,7 +2,7 @@
 
 What is new in each version, for people who use Seaglass.
 
-## Next
+## 0.2.2, 30 December 2026
 
 Claude Code shows pictures in its conversation by itself: small under your message, above the box while the cursor is on
 `[Image #1]`, and larger after a click. This needs Bash and Claude Code's fullscreen mode, and
