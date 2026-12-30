@@ -33,7 +33,7 @@ been tried.
 Download the `.deb` file from the [latest release](https://github.com/kutaibashi/seaglass/releases/latest), then:
 
 ```sh
-sudo apt install ./seaglass_0.1.2_amd64.deb
+sudo apt install ./seaglass_0.2.0_amd64.deb
 ```
 
 It is then in the menu as "Seaglass". The [guide](docs/guide.md) explains how to make it your default terminal, and
@@ -344,7 +344,7 @@ tools/get-zig.sh                            # once: the compiler for Ghostty's e
 cmake -B build -G Ninja
 cmake --build build
 build/app/seaglass                          # try it without installing
-cmake --build build --target package        # build/seaglass_0.1.2_amd64.deb
+cmake --build build --target package        # build/seaglass_0.2.0_amd64.deb
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says how the code is laid out and how it is tested.

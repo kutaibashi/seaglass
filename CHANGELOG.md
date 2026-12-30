@@ -2,7 +2,7 @@
 
 What is new in each version, for people who use Seaglass.
 
-## Next
+## 0.2.0, 30 December 2026
 
 Help for people who are new to the terminal. The first start asks whether you came for Claude Code, want to learn the
 terminal, or know terminals already. Whoever already uses Seaglass sees nothing new; all of it is in the settings under "New to
