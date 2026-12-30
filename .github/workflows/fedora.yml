@@ -26,8 +26,9 @@ jobs:
     runs-on: ubuntu-26.04
     container:
       image: registry.fedoraproject.org/fedora:${{ matrix.fedora }}
-      # KWin wants to be quick, and the hidden screen needs KWin.
-      options: --cap-add SYS_NICE
+      # KWin wants to be quick, and the hidden screen needs KWin. With --init, programs
+      # that have ended are really gone, as on any other computer.
+      options: --init --cap-add SYS_NICE
     timeout-minutes: 60
     defaults:
       run:
@@ -55,11 +56,14 @@ jobs:
       - run: tools/get-zig.sh
       - run: cmake -B build -G Ninja
       - run: cmake --build build
-      - run: cargo nextest run --workspace --locked --no-fail-fast
-      - run: ctest --test-dir build -j 2 --output-on-failure --repeat until-pass:2
       - run: cmake --build build --target package
+      - run: cargo nextest run --workspace --locked --no-fail-fast
+        if: ${{ !cancelled() }}
+      - run: ctest --test-dir build -j 2 --output-on-failure --repeat until-pass:2
+        if: ${{ !cancelled() }}
       - shell: bash -e {0}
         run: tools/check-rpm.sh builder
+        if: ${{ !cancelled() }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:

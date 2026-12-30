@@ -185,14 +185,15 @@ fn wakes_the_window_for_a_new_screen_and_then_rests() {
 fn answers_what_it_understands_before_the_next_question() {
     let folder = tempfile::tempdir().expect("a folder");
     let answer = folder.path().join("answer");
-    // Both answers together are 96 letters long.
+    let expected = b"\x1b]7501;?:states=idle,working,done,blocked,error:kinds=permission,question,auth\x1b\\\x1b[?";
+    // Some kinds of `head` write only when they have all they were asked for.
     let script = format!(
-        r"stty raw -echo; printf '\033]7501;?\033\\\033[c'; head -c 90 > '{}'; sleep 5",
+        r"stty raw -echo; printf '\033]7501;?\033\\\033[c'; head -c {} > '{}'; sleep 5",
+        expected.len(),
         answer.display()
     );
     let session = start(&["/bin/sh", "-c", &script]);
     let begin = Instant::now();
-    let expected = b"\x1b]7501;?:states=idle,working,done,blocked,error:kinds=permission,question,auth\x1b\\\x1b[?";
     while begin.elapsed() < common::LIMIT {
         let _screen = session.take_screen();
         if let Ok(found) = std::fs::read(&answer)
