@@ -51,10 +51,26 @@ bool isMark(QChar letter)
     return c == 0x200E || (c >= 0x2066 && c <= 0x2069);
 }
 
-/// For every letter whether the Arabic font draws it: Arabic, and the signs at
-/// an Arabic word, which would stand away from it in the width of a cell.
-std::vector<bool> arabicParts(const QString &text)
+/// Whether the next word is Latin, so that a sign before it stands between two
+/// Latin words.
+bool goesOnInLatin(QStringView rest)
 {
+    for (const QChar letter : rest) {
+        // A part that keeps its own direction says nothing about what is around it.
+        if (isMark(letter) || isArabic(letter))
+            return false;
+        if (letter.isLetterOrNumber())
+            return true;
+    }
+    return false;
+}
+
+/// For every letter whether the Arabic font draws it: Arabic, and the signs at
+/// an Arabic word, which would stand away from it in the width of a cell. So
+/// would those that end an Arabic sentence behind a Latin word.
+std::vector<bool> arabicParts(const QString &text, bool rightToLeft)
+{
+    constexpr QStringView Enders = u".,:;!?…";
     constexpr QStringView Openers = u"([{«“‘";
     constexpr QStringView Closers = u")]}»”’";
     std::vector<bool> parts(static_cast<std::size_t>(text.size()));
@@ -64,6 +80,9 @@ std::vector<bool> arabicParts(const QString &text)
     enum class Word { Empty, Latin, Arabic };
     Word word = Word::Empty;
     qsizetype begins = 0;
+    // Parts that keep their own direction, as file names do.
+    int inside = 0;
+    bool wasInside = false;
     for (qsizetype at = 0; at < text.size(); ++at) {
         const QChar letter = text[at];
         const bool arabic = isArabic(letter);
@@ -71,7 +90,9 @@ std::vector<bool> arabicParts(const QString &text)
             word = Word::Empty;
             begins = at + 1;
         } else if (isPunctuation(letter)) {
-            *partAt(at) = word == Word::Arabic;
+            *partAt(at) = word == Word::Arabic
+                || (rightToLeft && word == Word::Latin && inside == 0 && Enders.contains(letter)
+                    && (wasInside || !goesOnInLatin(QStringView(text).sliced(at + 1))));
             if (Openers.contains(letter)) {
                 open.push_back(at);
             } else if (const qsizetype pair = Closers.indexOf(letter); pair >= 0) {
@@ -85,7 +106,14 @@ std::vector<bool> arabicParts(const QString &text)
         } else if (letter == u'-' || letter == u'/') {
             // Only between two Arabic words. Elsewhere they begin a name or an option.
             *partAt(at) = word == Word::Arabic && at + 1 < text.size() && isArabic(text[at + 1]);
-        } else if (!isMark(letter)) {
+        } else if (isMark(letter)) {
+            if (letter.unicode() == 0x2069)
+                inside = std::max(0, inside - 1);
+            else if (letter.unicode() != 0x200E)
+                ++inside;
+            wasInside = letter.unicode() == 0x2069 || (wasInside && inside == 0);
+        } else {
+            wasInside = false;
             if (arabic && word == Word::Empty) {
                 for (qsizetype before = begins; before < at; ++before)
                     *partAt(before) = isPunctuation(text[before]);
@@ -441,7 +469,7 @@ std::unique_ptr<QTextLayout> RowLayout::layOut(const QString &text, const std::v
         font.setWordSpacing(besideArabic ? arabicGap : latinGap);
         return font;
     };
-    const std::vector<bool> parts = arabicParts(text);
+    const std::vector<bool> parts = arabicParts(text, rightToLeft);
     bool wasArabic = false;
     bool wasGap = false;
     const Look *look = nullptr;

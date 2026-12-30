@@ -254,13 +254,32 @@ private Q_SLOTS:
             QVERIFY2(qAbs(row.letterOf(cell).width() - own) < 0.1,
                      qPrintable(QStringLiteral("%1: %2, not %3").arg(cell).arg(row.letterOf(cell).width()).arg(own)));
         }
-        // Behind Latin letters it stays one of theirs.
-        QVERIFY(qAbs(row.letterOf(27).width() - m_style.cell) < 0.1);
+        // It ends the sentence, whatever its last word is.
+        QVERIFY(qAbs(row.letterOf(27).width() - arabic.horizontalAdvance(u'.')) < 0.1);
         // A pair stays a pair, and an option keeps its dashes.
         const RowLayout pair = layoutOf(u"خطأ (رمز 7) أو (npm هنا) مع --help");
         QVERIFY(qAbs(pair.letterOf(4).width() - pair.letterOf(10).width()) < 0.1);
         QVERIFY(qAbs(pair.letterOf(15).width() - pair.letterOf(23).width()) < 0.1);
         QVERIFY(qAbs(pair.letterOf(28).width() - m_style.cell) < 0.1);
+    }
+
+    void aSentenceThatEndsWithAFileNameEndsRightThere()
+    {
+        const double stop = QFontMetricsF(m_style.arabic).horizontalAdvance(u'.');
+        const RowLayout row = layoutOf(u"الملف search.ts. ثم (a.md): نعم");
+        for (const int cell : {15, 26})
+            QVERIFY2(row.letterOf(cell).width() < 0.9 * m_style.cell, qPrintable(QString::number(cell)));
+        QVERIFY(qAbs(row.letterOf(15).width() - stop) < 0.1);
+        // It stands left of the name, and touches it.
+        QVERIFY(qAbs(row.letterOf(15).right() - row.letterOf(6).left()) < 0.1);
+        // The one inside the name is a letter of it.
+        QVERIFY(qAbs(row.letterOf(12).width() - m_style.cell) < 0.1);
+        // Between two English sentences it is theirs.
+        const RowLayout two = layoutOf(u"كتب لي It works. Now stop هنا في الملف");
+        QVERIFY(qAbs(two.letterOf(15).width() - m_style.cell) < 0.1);
+        // In a line that runs from the left, every letter has its cell.
+        const RowLayout left = layoutOf(u"cat a.md. b.md");
+        QVERIFY(qAbs(left.letterOf(8).width() - m_style.cell) < 0.1);
     }
 
     void aFullStopKeepsItsColour()

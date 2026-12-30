@@ -90,6 +90,7 @@ No Arabic word is cut at the edge while its row has room, and a line goes on bel
     window mouse aFinishedWordIsSelectedWhereItIsDrawn
 Arabic has the blanks, full stops and signs of its font, and stays inside its box
     window row_layout blanksInAnArabicSentenceAreThoseOfItsFont
+    window row_layout aSentenceThatEndsWithAFileNameEndsRightThere
     window row_layout aFullStopStandsAtItsWord
     window row_layout aFullStopKeepsItsColour
     window row_layout aBulletIsAsLargeAsInALatinLine
