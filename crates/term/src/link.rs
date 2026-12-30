@@ -214,7 +214,11 @@ fn greet(mut stream: Stream) -> Result<Option<Link>, SessionError> {
     let Pty::Here(pty) = pty else {
         return Err(device(ErrorKind::InvalidData.into()));
     };
-    stream.set_read_timeout(None).map_err(device)?;
+    // Windows keeps the time of a copy apart from that of the first one, and a
+    // session may be silent for days.
+    for stream in [&stream, from.get_ref()] {
+        stream.set_read_timeout(None).map_err(device)?;
+    }
     Ok(Some(Link {
         stream,
         from,

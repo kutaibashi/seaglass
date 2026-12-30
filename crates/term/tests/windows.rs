@@ -391,6 +391,16 @@ fn a_session_goes_on_and_shows_the_same_again() {
 }
 
 #[test]
+fn a_session_may_be_silent_for_long() {
+    let desk = Desk::lasting_shell("powershell.exe");
+    assert_eq!(desk.session().title(), "");
+    // Longer than a window waits for a keeper's first word.
+    std::thread::sleep(Duration::from_secs(5));
+    assert_eq!(desk.session().ending(), None);
+    assert_eq!(desk.run("echo 'still here'"), Some(0));
+}
+
+#[test]
 fn ending_a_session_ends_its_programs() {
     let mut desk = Desk::lasting_shell("powershell.exe");
     let shell = desk.session().foreground().expect("a shell").process;

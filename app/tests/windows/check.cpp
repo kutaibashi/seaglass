@@ -133,6 +133,12 @@ private Q_SLOTS:
             qInfo().noquote() << Desk::textOf(view());
             m_desk->window->grabWindow().save(m_pictures.filePath(QStringLiteral("failed-%1.png").arg(QLatin1StringView(QTest::currentTestFunction()))));
         }
+        if (!m_desk)
+            return;
+        // No session may have stopped by itself.
+        const auto views = m_desk->window->contentItem()->findChildren<TerminalView *>();
+        for (const TerminalView *each : views)
+            QVERIFY2(each->ending().isEmpty(), qPrintable(each->ending()));
     }
 
     void powerShellStarts()
@@ -200,7 +206,7 @@ private Q_SLOTS:
         QTRY_VERIFY(m_desk->workspace->focused() != before);
         QVERIFY(ready());
         run(QStringLiteral("$PSVersionTable.PSVersion.ToString()"));
-        QTest::qWait(1500);
+        QTest::qWait(5000);
         keep("07-beside");
     }
     void claudeCodeIsKnown()
@@ -252,10 +258,9 @@ private Q_SLOTS:
         QVERIFY(m_desk->workspace->changeSetting(QStringLiteral("language"), QStringLiteral("\"ar\"")));
         QTRY_COMPARE(QGuiApplication::layoutDirection(), Qt::RightToLeft);
         keep("11-arabic-window");
-        QVERIFY(m_desk->workspace->changeSetting(QStringLiteral("theme"), QStringLiteral("\"day\"")));
-        keep("12-day");
-        QVERIFY(m_desk->workspace->changeSetting(QStringLiteral("theme"), QStringLiteral("\"night\"")));
         QVERIFY(m_desk->workspace->changeSetting(QStringLiteral("language"), QStringLiteral("\"en\"")));
+        QVERIFY(m_desk->workspace->changeSetting(QStringLiteral("theme"), QStringLiteral("\"night\"")));
+        keep("12-night");
     }
     void aSecretIsKept()
     {

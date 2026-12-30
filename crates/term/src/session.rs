@@ -871,7 +871,7 @@ impl Frames {
             // The engine cuts long titles, maybe inside a letter, and then can't
             // read them. The one before is better than none.
             screen.title = match terminal.title() {
-                Ok(title) => one_line(title),
+                Ok(title) => told_title(title),
                 Err(_) => self.last.title.clone(),
             };
             screen.status = self.records.root();
@@ -1766,7 +1766,7 @@ impl<'a> Engine<'a> {
     fn tell_state(&self) {
         let status = self.frames.borrow().records.root();
         // One that is cut inside a letter can't be read.
-        let title = self.terminal.title().ok().map(one_line);
+        let title = self.terminal.title().ok().map(told_title);
         let news = self.shared.news();
         let same = news.status == status && title.as_ref().is_none_or(|title| *title == news.title);
         drop(news);
@@ -1790,6 +1790,17 @@ impl<'a> Engine<'a> {
 }
 
 /// Lets programs ask what they run in.
+/// The title a program gave. Windows gives every terminal one of its own at the
+/// start, the file of its program, which tells a person nothing.
+fn told_title(title: &str) -> String {
+    let title = one_line(title);
+    let is_file = title.contains(":\\") && title.to_lowercase().ends_with(".exe");
+    if cfg!(windows) && is_file {
+        return String::new();
+    }
+    title
+}
+
 fn introduce(terminal: &mut Terminal) {
     let name = format!("seaglass {}", env!("CARGO_PKG_VERSION"));
     terminal.set_xtversion(Some(name));
