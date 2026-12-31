@@ -347,6 +347,31 @@ fn pictures_get_through() {
     });
 }
 
+/// What Claude Code 2.1.358 writes for a picture in its box, in a terminal of
+/// 100 by 30: the picture, and signs in the text that stand for its parts.
+const IN_THE_TEXT: &str = "G1s/MTA0OWgbWzJKG1s/MjVoG19HYT1ULFU9MSxxPTIsZj0xMDAsaT0yNTIxODU2LGM9OCxyPTIscD0xO2lWQk9SdzBLR2dvQUFBQU5TVWhFVWdBQUFEd0FBQUFvQ0FZQUFBQ2l1NW4vQUFBQVNVbEVRVlI0bk8zUHNSRUFJQWdBTVdBUlJtUTY1OU56Q1J2enhmZkpuclhqbytvT0dCZ1lHQmdZR0JnWUdCZ1lHQmdZR0JnWUdCZ1lHQmdZR0JnWUdCZ1lHQmdZR0JqNFhRY0xkUUtTaEt6VmxRQUFBQUJKUlU1RXJrSmdnZz09G1wbWzIyOzkwSBtbMzg7MjszODsxMjM7MG30jruuzIXMhfSOu67MhcyN9I67rsyFzI70jruuzIXMkPSOu67MhcyS9I67rsyFzL30jruuzIXMvvSOu67Mhcy/G1syMzs5MEj0jruuzI3MhfSOu67MjcyN9I67rsyNzI70jruuzI3MkPSOu67MjcyS9I67rsyNzL30jruuzI3MvvSOu67Mjcy/G1ttG1syODsxM0gbWz8yNWgbWzI2SBtbSxtbMjg7MTNIG1s/MjVo";
+
+#[test]
+fn pictures_in_the_text_get_through() {
+    let desk = Desk::new("powershell.exe");
+    desk.session().send(Command::Resize {
+        cols: 100,
+        rows: 30,
+        cell_px: (10, 20),
+    });
+    desk.run("[Console]::OutputEncoding = [Text.Encoding]::UTF8");
+    desk.type_in(&format!(
+        "$b = [Convert]::FromBase64String('{IN_THE_TEXT}'); $o = [Console]::OpenStandardOutput(); $o.Write($b, 0, $b.Length); $o.Flush(); Start-Sleep 60\r"
+    ));
+    desk.sees("a picture in the text", |screen| {
+        eprintln!("{} pictures {:?} cursor {:?}", screen.pictures.len(), screen.pictures.iter().map(|picture| format!("{:?}", picture).chars().take(300).collect::<String>()).collect::<Vec<_>>(), screen.cursor);
+        for line in screen.lines.iter().filter(|line| !line.text.trim().is_empty()) {
+            eprintln!("|{:?} looks {:?}", line.text.trim_end(), line.looks);
+        }
+        screen.pictures.len() == 1
+    });
+}
+
 #[test]
 fn it_says_when_a_program_ends_or_never_began() {
     let mut desk = Desk::empty();
