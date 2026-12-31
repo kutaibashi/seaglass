@@ -387,8 +387,8 @@ build/app/seaglass                          # try it without installing
 cmake --build build --target package        # build/seaglass_0.4.0_amd64.deb
 ```
 
-On Windows, `tools\windows\get.ps1 zig conpty fonts` and then `tools\windows\build.ps1 -Qt FOLDER-OF-QT` make the whole folder, and the installer if Inno Setup 6 is there. It
-needs Visual Studio's C++ tools, Rust and Qt 6.10; [the workflow](.github/workflows/windows.yml) shows each step.
+On Windows, `tools\windows\get.ps1 zig conpty fonts` and then `tools\windows\build.ps1 -Qt FOLDER-OF-QT` make the whole folder,
+and the installer if Inno Setup 6 is there. It needs Visual Studio's C++ tools, Rust and Qt 6.10; [the workflow](.github/workflows/windows.yml) shows each step.
 
 On Fedora, [the workflow](.github/workflows/fedora.yml) names the packages it is built with. The rest is the same, and the last
 step makes an `.rpm`. On Arch, `makepkg -si` with [PKGBUILD](packaging/arch/PKGBUILD) does all of it.

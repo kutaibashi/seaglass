@@ -138,19 +138,23 @@ end;
 { Counts what runs from this folder, and ends it if asked to. }
 function Running(const Ending: Boolean): Integer;
 var
-  Service, Programs, One: Variant;
-  Index: Integer;
-  Here: String;
+  Locator, Service, Programs, One: Variant;
+  Index, Count: Integer;
+  Here, Path, Name: String;
 begin
   Result := 0;
   Here := Lowercase(ExpandConstant('{app}\'));
   try
-    Service := CreateOleObject('WbemScripting.SWbemLocator').ConnectServer('.', 'root\CIMV2');
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Service := Locator.ConnectServer('.', 'root\CIMV2');
     Programs := Service.ExecQuery('SELECT ProcessId, Name, ExecutablePath FROM Win32_Process WHERE ExecutablePath IS NOT NULL');
-    for Index := 0 to Programs.Count - 1 do
+    Count := Programs.Count;
+    for Index := 0 to Count - 1 do
     begin
       One := Programs.ItemIndex(Index);
-      if (Pos(Here, Lowercase(One.ExecutablePath)) = 1) and (Pos('unins', Lowercase(One.Name)) <> 1) then
+      Path := One.ExecutablePath;
+      Name := One.Name;
+      if (Pos(Here, Lowercase(Path)) = 1) and (Pos('unins', Lowercase(Name)) <> 1) then
       begin
         Result := Result + 1;
         if Ending then
