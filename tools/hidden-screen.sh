@@ -77,7 +77,7 @@ chmod +x "$own/inside.sh"
 
 rm -f "$picture"
 env -u LC_ALL -u LANGUAGE LANG="$language" SHELL="$shell" HOME="$own" XDG_CONFIG_HOME="$own/config" \
-    XDG_DATA_HOME="$own/data" HIDDEN_APP="$app" HIDDEN_WISHES="$wishes" \
+    XDG_DATA_HOME="$own/data" SEAGLASS_TEST_UPDATES= HIDDEN_APP="$app" HIDDEN_WISHES="$wishes" \
     XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION=6 QT_QPA_PLATFORM=wayland \
     HIDDEN_BACK="$back" HIDDEN_WAIT="$wait" HIDDEN_PICTURE="$picture" \
     timeout 90 dbus-run-session kwin_wayland --virtual --width 3840 --height 2160 --no-lockscreen \

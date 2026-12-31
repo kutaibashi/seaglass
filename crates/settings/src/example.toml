@@ -43,6 +43,10 @@ tell_away = true
 # With false, closing the window ends them
 keep_running = true
 
+# Ask GitHub once a day whether there is a newer version. That sends nothing about
+# you or your sessions, and never installs anything
+check_updates = true
+
 # Other letters in sessions. Only fonts whose letters are all equally wide fit
 latin_font = "IBM Plex Mono"
 

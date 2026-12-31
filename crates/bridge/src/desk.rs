@@ -34,7 +34,7 @@ use crate::ffi::{
     Elsewhere, FileData, FoundData, GuessData, GuessesData, GuideData, HeldCommand, InTheBox,
     LimitData, MaySend, News, NoticeData, NoticeKind, Offer, OfferKind, ProjectData, RanData,
     Sending, SendingState, SessionData, SettingsData, StateKind, TalkData, TaskData, TextData,
-    Tint, WaitingData, WishData, WishKind, WordsKind,
+    Tint, WaitingData, Weight, WishData, WishKind, WordsKind,
 };
 use crate::fixes::{Fix, FixKind, fix_for};
 use crate::guide::{Outcome, guide, lessons_of};
@@ -528,6 +528,40 @@ impl Desk {
         done
     }
 
+    pub(crate) fn settings_text(&self) -> String {
+        let bytes = std::fs::read(&self.settings_file);
+        bytes.map_or_else(
+            |_| Settings::example().to_owned(),
+            |bytes| String::from_utf8_lossy(&bytes).into_owned(),
+        )
+    }
+
+    pub(crate) fn usual_settings(&self) -> String {
+        let usual = Settings::example();
+        let said = format!("\"{}\"", self.settings.beginning.name());
+        settings::change(usual, "beginning", &said).unwrap_or_else(|| usual.to_owned())
+    }
+
+    pub(crate) fn weigh_settings(&self, text: &str) -> Weight {
+        if !Settings::is_file(text) {
+            return Weight::Wrong;
+        }
+        let forgets = self.settings.keep_output && !Settings::read(text).0.keep_output;
+        if forgets {
+            Weight::Forgets
+        } else {
+            Weight::Fine
+        }
+    }
+
+    pub(crate) fn replace_settings(&mut self, text: &str) -> bool {
+        if self.weigh_settings(text) == Weight::Wrong {
+            return false;
+        }
+        self.layout.window.text_size = None;
+        self.change_file(|_| Some(text.to_owned()))
+    }
+
     /// Changes the settings file and reads it again.
     fn change_file(&mut self, change: impl Fn(&str) -> Option<String>) -> bool {
         let new = match std::fs::read(&self.settings_file) {
@@ -579,6 +613,7 @@ impl Desk {
             claude_limits: settings.claude_limits,
             tell_away: settings.tell_away,
             keep_running: settings.keep_running,
+            check_updates: settings.check_updates,
             scrollback: settings.scrollback,
             row_lines: settings.row_lines,
             latin_font: settings.latin_font.clone(),
@@ -4944,6 +4979,42 @@ mod tests {
         fn setting_lines(&self) -> String {
             std::fs::read_to_string(self.settings_file()).expect("there")
         }
+    }
+
+    #[test]
+    fn settings_are_saved_brought_back_and_usual_again() {
+        let mut room = Room::new();
+        assert!(room.desk.change_setting("beginning", "\"known\""));
+        assert!(room.desk.change_setting("alerts", "false"));
+        assert!(room.desk.change_keys(ActKind::Split, "Alt+S"));
+        room.desk.change_text_size(2.0);
+        let mine = room.desk.settings_text();
+        assert_eq!(mine, room.setting_lines());
+
+        let usual = room.desk.usual_settings();
+        assert!(room.desk.weigh_settings(&usual) == Weight::Fine);
+        assert!(room.desk.replace_settings(&usual));
+        assert_eq!(room.setting_lines(), usual);
+        let now = room.desk.settings();
+        assert!(now.alerts && (now.text_size - now.chosen_size).abs() < 0.01);
+        assert_eq!(room.desk.keys_of(ActKind::Split), "Ctrl+Shift+D");
+        // Whoever knows terminals is not asked again.
+        assert_eq!(room.desk.beginning(), "known");
+
+        assert!(room.desk.replace_settings(&mine));
+        assert!(!room.desk.settings().alerts);
+        assert_eq!(room.desk.keys_of(ActKind::Split), "Alt+S");
+
+        // Something else is no settings file, and changes nothing.
+        for text in ["", "# mine", "colour = 1", "{\"a\": 1}", "\0\0"] {
+            assert!(room.desk.weigh_settings(text) == Weight::Wrong, "{text}");
+            assert!(!room.desk.replace_settings(text));
+        }
+        assert_eq!(room.setting_lines(), mine);
+        let deletes = "keep_output = false\n";
+        assert!(room.desk.weigh_settings(deletes) == Weight::Forgets);
+        assert!(room.desk.replace_settings(deletes));
+        assert!(room.desk.weigh_settings(deletes) == Weight::Fine);
     }
 
     #[test]

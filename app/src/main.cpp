@@ -2,6 +2,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QLocale>
+#include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 
@@ -12,6 +13,7 @@
 #include "interface.h"
 #include "one_window.h"
 #include "starting.h"
+#include "updates.h"
 #include "workspace.h"
 
 namespace {
@@ -74,6 +76,24 @@ QString keeper()
     return {};
 }
 
+/// Starts the program once more after this one has let go of everything.
+struct Again
+{
+    ~Again()
+    {
+        if (Updates::again)
+            QProcess::startDetached(Updates::program, {}, QDir::homePath());
+    }
+};
+
+/// Where the newest version is told. Tests have a server of their own, or none.
+QUrl newsPlace()
+{
+    if (qEnvironmentVariableIsSet("SEAGLASS_TEST_UPDATES"))
+        return QUrl(qEnvironmentVariable("SEAGLASS_TEST_UPDATES"));
+    return QUrl(QStringLiteral("https://api.github.com/repos/kutaibashi/seaglass/releases/latest"));
+}
+
 } // namespace
 
 int main(int argc, char *argv[])
@@ -96,6 +116,7 @@ int main(int argc, char *argv[])
     if (!start.folder.isEmpty())
         QDir::setCurrent(start.folder);
     const QString here = QDir::currentPath();
+    const Again again;
     OneWindow one;
     const auto handOver = [&] {
         if (!start.command.isEmpty())
@@ -112,6 +133,9 @@ int main(int argc, char *argv[])
     Workspace::firstCommand = start.command;
     Workspace::firstTitle = start.title;
     Workspace::keeper = keeper();
+    Updates::program = QCoreApplication::applicationFilePath();
+    Updates::place = newsPlace();
+    Updates::prepare();
 
     QQmlApplicationEngine engine;
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,

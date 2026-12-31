@@ -125,7 +125,7 @@ def window(results):
         try:
             done = run("dbus-run-session", "--config-file=app/tests/bus.conf", "--", f"build/app/{test}",
                        "-o", f"{report},junitxml", "-o", "-,txt", log=f"window/{test}.log", seconds=300,
-                       QT_QPA_PLATFORM="offscreen", SEAGLASS_TEST_BUS="1", HOME=str(home),
+                       QT_QPA_PLATFORM="offscreen", SEAGLASS_TEST_BUS="1", SEAGLASS_TEST_UPDATES="", HOME=str(home),
                        XDG_DATA_HOME=str(home / "data"), XDG_CONFIG_HOME=str(home / "config"))
             ended = done.returncode
         except subprocess.TimeoutExpired:

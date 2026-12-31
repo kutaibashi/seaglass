@@ -37,7 +37,8 @@ void FolderChooser::ask()
     dialog->SetTitle(m_title.toStdWString().c_str());
     const std::wstring kind = m_filter.toStdWString();
     if (!kind.empty()) {
-        const COMDLG_FILTERSPEC filter{kind.c_str(), L"*.md;*.markdown"};
+        const std::wstring names = (QStringLiteral("*.") + m_endings.join(QStringLiteral(";*."))).toStdWString();
+        const COMDLG_FILTERSPEC filter{kind.c_str(), names.c_str()};
         dialog->SetFileTypes(1, &filter);
     }
     if (saves)

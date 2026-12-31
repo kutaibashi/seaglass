@@ -1131,6 +1131,23 @@ Ctrl+C copies what is selected and stops a program otherwise, if wanted
     core term::bash one_key_copies_or_stops
     window beginners ctrlCCopiesOrStops
 
+## The program itself
+A newer version is said quietly, once a day, and its command waits at the prompt
+    window updates aNewerVersionIsSaidInTheSidebar
+    window updates aDayLaterItAsksAgain
+    window updates eachSystemHasItsCommand
+Nobody is asked when that is turned off, and only a real version is believed
+    window updates turnedOffItAsksOnlyWhenToldTo
+    window updates whatIsNoVersionIsNotBelieved
+After an update it says once what is new, and a running window offers a restart
+    window updates aNewVersionSaysSoOnce
+    window updates anotherProgramIsNoticed
+The guide, and the form for a problem, are in the page about it
+    window updates thePageAboutItLeadsOn
+Settings are saved, brought back and made as on the first day
+    core bridge desk::settings_are_saved_brought_back_and_usual_again
+    window updates settingsAreSavedBroughtBackAndReset
+
 ## Windows
 Claude Code turns Arabic around there itself, and it is read as it was meant all the same
     core turned

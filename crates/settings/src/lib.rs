@@ -171,6 +171,8 @@ pub struct Settings {
     pub tell_away: bool,
     /// Sessions go on when the window closes.
     pub keep_running: bool,
+    /// Look once a day whether there is a newer version.
+    pub check_updates: bool,
     /// About how many lines of output a session keeps.
     pub scrollback: u32,
     /// How many lines each session has in the sidebar.
@@ -216,6 +218,7 @@ impl Default for Settings {
             claude_limits: true,
             tell_away: true,
             keep_running: true,
+            check_updates: true,
             scrollback: LINES,
             row_lines: ROW_LINES,
             extras: BTreeSet::new(),
@@ -289,6 +292,15 @@ impl Settings {
         (settings, wrong)
     }
 
+    /// Whether a text is a settings file, perhaps with mistakes in it.
+    #[must_use]
+    pub fn is_file(text: &str) -> bool {
+        let mut settings = Self::default();
+        let lines = text.trim_start_matches('\u{feff}').lines();
+        let mut said = lines.filter_map(|line| line.parse::<Table>().ok()?.into_iter().next());
+        said.any(|(name, value)| settings.set(&name, &value))
+    }
+
     /// Whether an advanced feature is on.
     #[must_use]
     pub fn has(&self, extra: Extra) -> bool {
@@ -324,6 +336,7 @@ impl Settings {
             "claude_limits" => Some(&mut self.claude_limits),
             "tell_away" => Some(&mut self.tell_away),
             "keep_running" => Some(&mut self.keep_running),
+            "check_updates" => Some(&mut self.check_updates),
             _ => None,
         };
         match (name, value) {
@@ -454,6 +467,7 @@ mod tests {
             ("claude_limits = true", "claude_limits = false"),
             ("tell_away = true", "tell_away = false"),
             ("keep_running = true", "keep_running = false"),
+            ("check_updates = true", "check_updates = false"),
             ("scrollback = 14000", "scrollback = 50000"),
             ("row_lines = 2", "row_lines = 3"),
             ("latin_font = \"IBM Plex Mono\"", "latin_font = \"Hack\""),

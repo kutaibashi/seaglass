@@ -9,10 +9,11 @@ Item {
     id: panel
 
     required property Workspace workspace
+    required property Updates updates
     /// What of the window lies above the panel.
     property real above: 0
     /// The groups, as they stand at the side.
-    readonly property var groups: [qsTr("Look"), qsTr("Text and language"), qsTr("Sessions"), "Claude", qsTr("New to terminals"), qsTr("Advanced"), qsTr("Shortcuts")]
+    readonly property var groups: [qsTr("Look"), qsTr("Text and language"), qsTr("Sessions"), "Claude", qsTr("New to terminals"), qsTr("Advanced"), qsTr("Shortcuts"), qsTr("About")]
     readonly property int keysGroup: 6
     property int group: 0
     /// What the person looks for.
@@ -35,6 +36,10 @@ Item {
 
     signal closed
     signal claudeWanted
+    signal restartAsked
+    signal versionAsked
+    /// A page to read beside the session.
+    signal pageAsked(url file)
     /// Something would be deleted. The words are functions.
     signal asked(var what, var yes, var then)
 
@@ -661,7 +666,7 @@ Item {
                             verticalAlignment: Text.AlignVCenter
                             color: Look.dim
                             font.pixelSize: 14
-                            text: entry.index === 5 && panel.extrasOn > 0 ? qsTr("On: %1").arg(panel.extrasOn) : ""
+                            text: entry.index === 5 && panel.extrasOn > 0 ? qsTr("On: %1").arg(panel.extrasOn) : entry.index === 7 && panel.updates.offers ? panel.updates.newest : ""
                         }
                         MouseArea {
                             id: area
@@ -1458,7 +1463,7 @@ Item {
                         note: qsTr("Explains output and finds commands, with your own key or a model on this computer. You see what is sent, and it never runs anything.")
                     }
                     Heading {
-                        text: qsTr("All of it as text")
+                        text: qsTr("All settings together")
                     }
                     Setting {
                         text: qsTr("Settings file")
@@ -1476,6 +1481,51 @@ Item {
                                 panel.workspace.openSettingsFile();
                                 panel.close();
                             }
+                        }
+                    }
+                    Setting {
+                        text: qsTr("Save a copy")
+                        note: qsTr("For another computer, or to come back to")
+                        control: saves
+
+                        Choice {
+                            id: saves
+
+                            objectName: "saveSettings"
+                            activeFocusOnTab: false
+                            text: qsTr("Save…")
+                            Accessible.name: qsTr("Save a copy of the settings")
+                            onClicked: copies.save()
+                        }
+                    }
+                    Setting {
+                        text: qsTr("Bring a copy back")
+                        note: qsTr("It replaces all settings and shortcuts")
+                        control: bringsBack
+
+                        Choice {
+                            id: bringsBack
+
+                            objectName: "bringSettingsBack"
+                            activeFocusOnTab: false
+                            text: qsTr("Choose…")
+                            Accessible.name: qsTr("Choose a copy of the settings")
+                            onClicked: copies.bringBack()
+                        }
+                    }
+                    Setting {
+                        text: qsTr("As on the first day")
+                        note: qsTr("All settings and shortcuts. Projects and sessions stay.")
+                        control: resets
+
+                        Choice {
+                            id: resets
+
+                            objectName: "resetSettings"
+                            activeFocusOnTab: false
+                            text: qsTr("Reset…")
+                            Accessible.name: qsTr("Reset all settings")
+                            onClicked: copies.reset()
                         }
                     }
                 }
@@ -1498,6 +1548,197 @@ Item {
                         }
                     }
                 }
+                Group {
+                    itemId: 7
+
+                    Item {
+                        objectName: "who"
+                        width: parent.width
+                        height: 104
+                        visible: panel.wanted === ""
+
+                        Image {
+                            id: logo
+
+                            anchors.left: parent.left
+                            y: 10
+                            width: 72
+                            height: 72
+                            sourceSize: Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
+                            source: "qrc:/about/seaglass-256.png"
+                            Accessible.ignored: true
+                        }
+                        Column {
+                            anchors.left: logo.right
+                            anchors.leftMargin: 18
+                            anchors.right: parent.right
+                            anchors.verticalCenter: logo.verticalCenter
+                            spacing: 2
+
+                            Text {
+                                width: parent.width
+                                horizontalAlignment: Text.AlignLeft
+                                color: Look.text
+                                font.pixelSize: 21
+                                font.weight: Font.DemiBold
+                                text: ["Seaglass", panel.updates.version].join(" ")
+                            }
+                            Text {
+                                width: parent.width
+                                horizontalAlignment: Text.AlignLeft
+                                wrapMode: Text.Wrap
+                                color: Look.dim
+                                font.pixelSize: 15
+                                text: qsTr("Made by %1").arg(qsTr("Kutaiba Shikhani"))
+                            }
+                        }
+                    }
+                    Setting {
+                        id: standing
+
+                        readonly property bool restarts: panel.updates.replaced
+                        readonly property bool newer: panel.updates.newest !== ""
+
+                        text: {
+                            if (restarts)
+                                return qsTr("Another version was installed");
+                            if (newer)
+                                return qsTr("Seaglass %1 is out").arg(panel.updates.newest);
+                            return isNaN(panel.updates.asked.getTime()) ? qsTr("New versions") : qsTr("This is the newest version");
+                        }
+                        note: {
+                            if (panel.updates.problem !== "")
+                                return panel.updates.problem;
+                            if (restarts)
+                                return qsTr("It opens with a restart.") + (panel.workspace.keepRunning ? " " + qsTr("Your sessions go on.") : "");
+                            if (newer)
+                                return panel.updates.command() !== "" ? qsTr("The command that installs it is put at the prompt. Enter runs it.") : qsTr("Opens its page on GitHub");
+                            return isNaN(panel.updates.asked.getTime()) ? qsTr("Not asked yet") : qsTr("Asked: %1").arg(panel.updates.asked.toLocaleString(Qt.locale(), Locale.ShortFormat));
+                        }
+                        control: version
+
+                        Choice {
+                            id: version
+
+                            objectName: "checkVersion"
+                            activeFocusOnTab: false
+                            strong: standing.restarts || standing.newer
+                            text: panel.updates.asking ? qsTr("Asking…") : standing.restarts ? qsTr("Restart") : standing.newer ? qsTr("Get it") : qsTr("Check now")
+                            onClicked: {
+                                if (panel.updates.replaced)
+                                    panel.restartAsked();
+                                else if (panel.updates.newest !== "")
+                                    panel.versionAsked();
+                                else
+                                    panel.updates.ask();
+                            }
+                        }
+                    }
+                    Toggle {
+                        key: "check_updates"
+                        text: qsTr("Look for new versions once a day")
+                        note: qsTr("Asks GitHub, and sends nothing about you or your sessions. Nothing is installed by itself.")
+                        on: panel.workspace.checkUpdates
+                        onTurned: panel.change("check_updates", !on)
+                    }
+                    Setting {
+                        text: qsTr("What's new")
+                        note: qsTr("What changed in each version")
+                        control: changes
+
+                        Choice {
+                            id: changes
+
+                            objectName: "showChanges"
+                            activeFocusOnTab: false
+                            text: qsTr("Read")
+                            Accessible.name: qsTr("Read what changed in each version")
+                            onClicked: panel.pageAsked(panel.updates.newest !== "" ? panel.updates.news() : panel.updates.changes())
+                        }
+                    }
+                    Heading {
+                        text: qsTr("Help")
+                    }
+                    Setting {
+                        text: qsTr("Guide")
+                        note: qsTr("How to use Seaglass, beside the session")
+                        control: guide
+
+                        Choice {
+                            id: guide
+
+                            objectName: "showGuide"
+                            activeFocusOnTab: false
+                            text: qsTr("Read")
+                            Accessible.name: qsTr("Read the guide")
+                            onClicked: panel.pageAsked(panel.updates.guide())
+                        }
+                    }
+                    Setting {
+                        text: qsTr("Report a problem")
+                        note: qsTr("A form on GitHub, with the version and your system filled in. You see all of it before you send it.")
+                        control: report
+
+                        Choice {
+                            id: report
+
+                            objectName: "reportProblem"
+                            activeFocusOnTab: false
+                            text: qsTr("Open")
+                            Accessible.name: qsTr("Open the form for a problem")
+                            onClicked: Qt.openUrlExternally(panel.updates.form())
+                        }
+                    }
+                    Heading {
+                        text: qsTr("The program")
+                    }
+                    Setting {
+                        text: qsTr("Source code")
+                        note: "github.com/kutaibashi/seaglass"
+                        control: source
+
+                        Choice {
+                            id: source
+
+                            objectName: "openSource"
+                            activeFocusOnTab: false
+                            text: qsTr("Open")
+                            Accessible.name: qsTr("Open the source code on GitHub")
+                            onClicked: Qt.openUrlExternally("https://github.com/kutaibashi/seaglass")
+                        }
+                    }
+                    Setting {
+                        text: qsTr("License")
+                        note: qsTr("Apache 2.0 with the Commons Clause: use it, change it and share it, but don't sell it")
+                        control: license
+
+                        Choice {
+                            id: license
+
+                            objectName: "openLicense"
+                            activeFocusOnTab: false
+                            text: qsTr("Read")
+                            Accessible.name: qsTr("Read the license")
+                            onClicked: Qt.openUrlExternally("https://github.com/kutaibashi/seaglass/blob/main/LICENSE")
+                        }
+                    }
+                    Setting {
+                        visible: fits && panel.updates.hasNotices
+                        text: qsTr("Work of others")
+                        note: qsTr("The libraries and fonts inside, and their licenses")
+                        control: others
+
+                        Choice {
+                            id: others
+
+                            objectName: "openNotices"
+                            activeFocusOnTab: false
+                            text: qsTr("Read")
+                            Accessible.name: qsTr("Read the licenses of others")
+                            onClicked: panel.updates.openNotices()
+                        }
+                    }
+                }
             }
             Text {
                 objectName: "noSetting"
@@ -1510,6 +1751,23 @@ Item {
                 color: Look.dim
                 text: qsTr("No setting has these words.")
             }
+        }
+        SettingsFiles {
+            id: copies
+
+            workspace: panel.workspace
+            onAsked: (what, yes, then) => panel.asked(what, yes, then)
+            onTold: (words, undoes) => done_.say(words, 7000, undoes ? qsTr("Undo") : "")
+        }
+        Toast {
+            id: done_
+
+            objectName: "settingsToast"
+            z: 2
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 20 + note.room
+            x: side.width + (parent.width - side.width - width) / 2
+            onActed: copies.undo()
         }
         ShortcutsPage {
             id: keysPage

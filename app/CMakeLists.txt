@@ -50,6 +50,7 @@ qt_add_qml_module(terminal
     src/terminal_view.h src/terminal_view.cpp
     src/underlines.h src/underlines.cpp
     src/tally.h src/tally.cpp
+    src/updates.h src/updates.cpp
     src/recent.h src/recent.cpp
     src/window_keys.h src/window_keys.cpp
     src/command_line.h src/command_line.cpp
@@ -82,6 +83,7 @@ qt_add_qml_module(terminal
     qml/Look.qml
     qml/MessagesPanel.qml
     qml/Main.qml
+    qml/NewsCard.qml
     qml/Notice.qml
     qml/Offer.qml
     qml/OwnWindow.qml
@@ -108,6 +110,7 @@ qt_add_qml_module(terminal
     qml/ReadingPanel.qml
     qml/SessionPanel.qml
     qml/SettingPicture.qml
+    qml/SettingsFiles.qml
     qml/SettingsPanel.qml
     qml/ShortcutsPage.qml
     qml/Sidebar.qml
@@ -153,6 +156,14 @@ qt_add_resources(terminal words PREFIX /words BASE "${CMAKE_CURRENT_BINARY_DIR}"
 # The marks of the AIs, made by packaging/assistants/build.py.
 file(GLOB assistants CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assistants/*.png")
 qt_add_resources(terminal assistants PREFIX /assistants BASE "${CMAKE_CURRENT_SOURCE_DIR}/assistants" FILES ${assistants})
+
+# What the program tells of itself.
+set(about "${CMAKE_SOURCE_DIR}/CHANGELOG.md" "${CMAKE_SOURCE_DIR}/docs/guide.md" "${CMAKE_SOURCE_DIR}/packaging/logo/seaglass-256.png")
+foreach(file ${about})
+  get_filename_component(alias "${file}" NAME)
+  set_source_files_properties("${file}" PROPERTIES QT_RESOURCE_ALIAS "${alias}")
+endforeach()
+qt_add_resources(terminal about PREFIX /about FILES ${about})
 
 # The plugin of our own module is named here, so Qt need not search for others.
 function(add_window_program name)
@@ -216,6 +227,7 @@ endif()
 # The app in the middle of a day, for tools/hidden-screen.sh -p.
 add_window_program(scene tests/scene.cpp tests/desk.h)
 target_link_libraries(scene PRIVATE Qt6::Test)
+target_compile_definitions(scene PRIVATE APP_VERSION="${PROJECT_VERSION}")
 # The same on the first day of somebody new.
 add_window_program(beginner tests/beginner.cpp tests/desk.h)
 target_link_libraries(beginner PRIVATE Qt6::Test)
@@ -235,7 +247,7 @@ function(add_window_test name)
   add_test(NAME ${name} COMMAND dbus-run-session --config-file=${CMAKE_CURRENT_SOURCE_DIR}/tests/bus.conf
            -- $<TARGET_FILE:${name}>)
   set_tests_properties(${name} PROPERTIES ENVIRONMENT 
-    "QT_QPA_PLATFORM=offscreen;SEAGLASS_TEST_BUS=1;HOME=${CMAKE_CURRENT_BINARY_DIR}/home;XDG_DATA_HOME=${CMAKE_CURRENT_BINARY_DIR}/home/data;XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/home/config"
+    "QT_QPA_PLATFORM=offscreen;SEAGLASS_TEST_BUS=1;SEAGLASS_TEST_UPDATES=;HOME=${CMAKE_CURRENT_BINARY_DIR}/home;XDG_DATA_HOME=${CMAKE_CURRENT_BINARY_DIR}/home/data;XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/home/config"
     TIMEOUT 60)
 endfunction()
 
@@ -275,6 +287,8 @@ target_compile_definitions(tst_beginners PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE
 add_window_test(tst_many)
 target_compile_definitions(tst_many PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")
 add_window_test(tst_everyday)
+add_window_test(tst_updates)
+target_compile_definitions(tst_updates PRIVATE APP_VERSION="${PROJECT_VERSION}" STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")
 add_window_test(tst_lasting)
 add_dependencies(tst_lasting seaglass)
 target_compile_definitions(tst_lasting PRIVATE APP="$<TARGET_FILE:seaglass>" KEEPER="${keeper}"
@@ -299,6 +313,8 @@ target_compile_definitions(tst_restore PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_D
 target_compile_definitions(tst_find PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")
 target_compile_definitions(tst_command_box PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")
 target_sources(tst_helper PRIVATE tests/model.h)
+target_sources(tst_alerts PRIVATE tests/portal.h)
+target_sources(tst_updates PRIVATE tests/portal.h)
 target_compile_definitions(tst_spoken PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")
 target_compile_definitions(tst_helper PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")
 target_compile_definitions(tst_extras PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")

@@ -86,6 +86,7 @@ class Workspace : public QObject, public QQmlParserStatus
     Q_PROPERTY(bool stayAwake READ stayAwake NOTIFY settingsChanged)
     Q_PROPERTY(bool claudeLimits READ claudeLimits NOTIFY settingsChanged)
     Q_PROPERTY(bool tellAway READ tellAway NOTIFY settingsChanged)
+    Q_PROPERTY(bool checkUpdates READ checkUpdates NOTIFY settingsChanged)
     Q_PROPERTY(bool keepRunning READ keepRunning NOTIFY settingsChanged)
     /// The letters of everything but Arabic in sessions, and the height of a
     /// line as a share of their size.
@@ -215,6 +216,7 @@ public:
     Q_INVOKABLE void refreshLimits() { m_desk->refresh_limits(); }
     bool claudeLimits() const { return m_claudeLimits; }
     bool tellAway() const { return m_tellAway; }
+    bool checkUpdates() const { return m_checkUpdates; }
     bool keepRunning() const { return m_keepRunning; }
     QString latinFont() const { return m_latinFont; }
     double lineSpace() const { return m_lineSpace; }
@@ -278,6 +280,18 @@ public:
     Q_INVOKABLE bool changeKeys(Workspace::Act act, const QString &keys);
     Q_INVOKABLE static QString usualKeys(Workspace::Act act);
     Q_INVOKABLE bool changeSetting(const QString &name, const QString &value);
+    /// What it means to take another settings file over, see `core::Weight`.
+    enum class Weight { Wrong, Fine, Forgets };
+    Q_ENUM(Weight)
+    /// The settings as text, and those of the first day.
+    Q_INVOKABLE QString settingsText() const;
+    Q_INVOKABLE QString usualSettings() const;
+    /// The text of a file that may be one of settings.
+    Q_INVOKABLE static QString textOfFile(const QUrl &file);
+    Q_INVOKABLE Workspace::Weight weighSettings(const QString &text) const;
+    Q_INVOKABLE bool replaceSettings(const QString &text);
+    /// Writes a copy of the settings.
+    Q_INVOKABLE bool saveSettings(const QUrl &file) const;
     /// Takes the answer to the first question: "claude", "learn" or "known".
     Q_INVOKABLE void begin(const QString &answer);
     /// Claude Code is on this computer.
@@ -495,6 +509,7 @@ private:
     bool m_stayAwake = true;
     bool m_claudeLimits = true;
     bool m_tellAway = true;
+    bool m_checkUpdates = false;
     int m_sidebarWidth = 0;
     bool m_keepRunning = true;
     QString m_latinFont;

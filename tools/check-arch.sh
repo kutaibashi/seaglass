@@ -91,7 +91,7 @@ exec sleep 60
 SHELL
 cat > build/arch-inside.sh <<'INSIDE'
 #!/bin/sh
-SHELL=$PWD/build/arch-shell /usr/bin/seaglass "$PWD" &
+SEAGLASS_TEST_UPDATES="" SHELL=$PWD/build/arch-shell /usr/bin/seaglass "$PWD" &
 app=$!
 sleep 8
 grim build/arch.png

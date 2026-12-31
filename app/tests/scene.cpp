@@ -2,7 +2,7 @@
 // every state, and Arabic text. Run by tools/hidden-screen.sh with -p.
 //
 //   scene [english] [first] [split] [small] [question] [menu] [palette] [found] [writing] [reading]
-//         [peek] [away] [folded] [moving] [group0 to group6] [messages]
+//         [peek] [away] [folded] [moving] [group0 to group7] [newer] [fresh] [messages]
 //         [type=WORDS] [tab=TIMES] [down=TIMES]
 
 #include <QGuiApplication>
@@ -207,6 +207,12 @@ int main(int argc, char *argv[])
     }
     if (wishes.contains(QStringLiteral("moving")))
         home.write("config/kdeglobals", "[KDE]\nAnimationDurationFactor=1\n");
+    // As if GitHub had told it this morning.
+    if (wishes.contains(QStringLiteral("newer")))
+        home.write("data/seaglass/updates.json", "{\"seen\":\"" APP_VERSION "\",\"asked\":" + QByteArray::number(QDateTime::currentSecsSinceEpoch() - 7200)
+                       + ",\"newest\":\"0.4.0\",\"news\":\"- Tides\"}");
+    if (wishes.contains(QStringLiteral("fresh")))
+        home.write("data/seaglass/updates.json", "{\"seen\":\"0.2.2\"}");
     const Desk desk;
     if (wishes.contains(QStringLiteral("small")) || wishes.contains(QStringLiteral("narrow")))
         desk.window->resize(1000, 700);
@@ -323,7 +329,7 @@ int main(int argc, char *argv[])
         desk.click(desk.withId("groupName", 5));
     if (wishes.contains(QStringLiteral("shortcuts")))
         desk.click(desk.withId("groupName", 6));
-    for (int group = 0; group < 7; ++group) {
+    for (int group = 0; group < 8; ++group) {
         if (!wishes.contains(QStringLiteral("group%1").arg(group)))
             continue;
         desk.press(51, Both);

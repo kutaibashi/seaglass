@@ -99,7 +99,14 @@ void FolderChooser::open()
         qDBusRegisterMetaType<QList<Pattern>>();
         qDBusRegisterMetaType<Filter>();
         qDBusRegisterMetaType<QList<Filter>>();
-        const Filter filter{m_filter, {{0, QStringLiteral("*.[mM][dD]")}, {0, QStringLiteral("*.markdown")}}};
+        Filter filter{m_filter, {}};
+        for (const QString &ending : m_endings) {
+            // In small letters or capitals.
+            QString names = QStringLiteral("*.");
+            for (const QChar letter : ending)
+                names += u'[' + letter.toLower() + letter.toUpper() + u']';
+            filter.patterns += {0, names};
+        }
         wishes.insert(QStringLiteral("filters"), QVariant::fromValue(QList<Filter>{filter}));
     }
     if (!m_folder.isEmpty())

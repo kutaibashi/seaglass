@@ -185,6 +185,12 @@ output and every shortcut. Everything counts at once.
 "Practise" opens ten small lessons in `~/seaglass-practice`. "First steps with Claude Code" shows how to install and start it.
 What you have used five times is no longer explained; "Begin again" forgets that.
 
+**About** says which version you have and what each one changed. It opens this guide, and a form for problems where the version
+and your system are filled in; you see all of it before you send it. Once a day Seaglass asks GitHub whether a newer version is
+out, unless `check_updates` is off. A card in the sidebar then says so. "Get it" puts the command that installs it at the prompt,
+where it waits for your `Enter`; where there is no package for your system, it opens the page of the version. "Skip" keeps quiet
+until the version after that. Once another version is installed, "Restart" opens it, and your sessions go on.
+
 **Advanced** is a part of its own, and all of it is off until you turn it on:
 
 | Setting | What it does |
@@ -208,7 +214,8 @@ sent, and nothing it says runs by itself.
 
 The panel writes `~/.config/seaglass/settings.toml`, which has every setting explained in it. The program that opens files
 is changed there. It counts as soon as it is saved. The panel changes only the line it has to and keeps the rest of the file
-as you wrote it. A line that can't be used is named in the window and costs nothing else. Projects, sessions and old output
+as you wrote it. At the end of "Advanced" you can save a copy of it, bring one back, or have everything as on the first day; the
+last two can be undone for a few seconds. A line that can't be used is named in the window and costs nothing else. Projects, sessions and old output
 are in `~/.local/share/seaglass`, readable only by you.
 
 ## Screen readers

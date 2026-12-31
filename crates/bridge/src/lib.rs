@@ -1260,6 +1260,7 @@ mod ffi {
         claude_limits: bool,
         tell_away: bool,
         keep_running: bool,
+        check_updates: bool,
         /// About how many lines of output a session keeps.
         scrollback: u32,
         /// How many lines each session has in the sidebar.
@@ -1269,6 +1270,15 @@ mod ffi {
         editor: String,
         /// Where they stand.
         file: String,
+    }
+
+    /// What it would mean to take a settings file over.
+    enum Weight {
+        /// It is none.
+        Wrong,
+        Fine,
+        /// The output that was kept would be deleted.
+        Forgets,
     }
 
     /// How the window was the last time. 0 by 0 when it is the first.
@@ -1287,6 +1297,14 @@ mod ffi {
         fn settings(self: &Desk) -> SettingsData;
         /// Changes one setting, with a value as it stands in the file.
         fn change_setting(self: &mut Desk, name: &str, value: &str) -> bool;
+        /// The settings file as it stands.
+        fn settings_text(self: &Desk) -> String;
+        /// The one of the first day. What the person said about terminals stays,
+        /// so that they are not asked again.
+        fn usual_settings(self: &Desk) -> String;
+        /// What it would mean to take another settings file over.
+        fn weigh_settings(self: &Desk, text: &str) -> Weight;
+        fn replace_settings(self: &mut Desk, text: &str) -> bool;
         fn change_text_size(self: &mut Desk, points: f64);
         /// What a key does, by its place.
         fn act(self: &Desk, place: u32, shift: bool, ctrl: bool, alt: bool, meta: bool) -> ActKind;

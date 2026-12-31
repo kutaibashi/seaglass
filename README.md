@@ -326,6 +326,11 @@ All of it is optional. The first start asks what you came for and turns on what 
 - Fonts, text size and room between lines
 - Every shortcut can be changed
 - Settings that can be searched, and a file that explains itself and counts when saved
+- A copy of all settings can be saved and brought back, and everything can be as on the first day again
+- A quiet card in the sidebar says when a newer version is out, and what is new in it. The command that installs it waits at
+  the prompt for you
+- After an update, the window restarts with one press, and your sessions go on
+- The guide opens inside the program, and a problem is reported with the version and system filled in
 - A screen reader such as Orca reads sessions in reading order
 
 </details>
@@ -341,8 +346,9 @@ All of it is optional. The first start asks what you came for and turns on what 
 
 ## Privacy
 
-What Seaglass saves stays on your computer, readable only by you, in `~/.local/share/seaglass`. It asks nobody for updates and
-reports nothing. Claude Code itself is asked how much of your limits is used, which can be turned off. The helper is the only
+What Seaglass saves stays on your computer, readable only by you, in `~/.local/share/seaglass`. Once a day it asks GitHub
+whether there is a newer version. GitHub sees your internet address then, as with any page you open, and nothing about you or
+your sessions. One switch turns that off, and nothing is ever installed by itself. Seaglass reports nothing. Claude Code itself is asked how much of your limits is used, which can be turned off. The helper is the only
 part that sends text anywhere, and only after you turned it on and pressed send.
 
 ## Build

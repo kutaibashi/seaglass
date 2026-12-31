@@ -56,7 +56,7 @@ void choose(const Desk &desk, const char *name, int index)
 void goTo(const Desk &desk, const char *name)
 {
     desk.toSetting(name);
-    for (int step = 0; step < 50 && !part(desk, name)->hasActiveFocus(); ++step)
+    for (int step = 0; step < 80 && !part(desk, name)->hasActiveFocus(); ++step)
         key(desk, Qt::Key_Tab);
     QVERIFY2(part(desk, name)->hasActiveFocus(), qPrintable(desk.window->activeFocusItem()->objectName()));
     // Nobody presses what can't be seen.
@@ -218,6 +218,8 @@ private Q_SLOTS:
             desk.click(name);
             QCOMPARE(part(desk, "settingsCard")->mapRectToScene(part(desk, "settingsCard")->boundingRect()), card);
         }
+        QVERIFY(part(desk, "checkVersion")->isVisible() && !part(desk, "shortcutsPage")->isVisible());
+        desk.click(desk.withId("groupName", 6));
         QVERIFY(part(desk, "shortcutsPage")->isVisible());
         desk.click(part(desk, "closeSettings"));
         QVERIFY(!isOpen(desk));
@@ -448,7 +450,8 @@ private Q_SLOTS:
             for (const char *name : {"settingWanted", "theme", "tint", "colours", "solid", "rowLines", "language", "size", "space", "latin", "letters", "arrows", "alerts", "keepRunning",
                                      "output", "lines", "clearSearch", "awaySwitch", "limitsSwitch", "press_answers", "awake", "guide", "careful", "easy_copy", "tasks", "practise", "claudeSteps", "forgetLearned",
                                      "easy_width", "command_on_top", "fold_output", "copy_on_select", "hints", "command_box", "fixes", "more_windows", "drop_down", "tray", "sessions_from_inside", "ai",
-                                     "openSettingsFile", "openShortcuts", "closeSettings", "settingWanted"}) {
+                                     "openSettingsFile", "saveSettings", "bringSettingsBack", "resetSettings", "openShortcuts",
+                                     "checkVersion", "check_updates", "showChanges", "showGuide", "reportProblem", "openSource", "openLicense", "closeSettings", "settingWanted"}) {
                 QVERIFY2(part(desk, name)->hasActiveFocus(), name);
                 const bool above = QLatin1StringView(name) == QLatin1StringView("settingWanted") || QLatin1StringView(name) == QLatin1StringView("closeSettings");
                 const QQuickItem *page = part(desk, above ? "settingsCard" : "settingsPage");
@@ -689,8 +692,8 @@ private Q_SLOTS:
         QVERIFY(!isOpen(desk));
         QVERIFY(desk.item("palette")->isVisible());
         write(desk, QStringLiteral("settings"));
-        // The page itself, and the file of it.
-        QTRY_COMPARE(desk.all("found").size(), 2);
+        // The page itself, its file, and what is done with all of them.
+        QTRY_COMPARE(desk.all("found").size(), 5);
         desk.press(KeyEnter, {}, Qt::Key_Return, QStringLiteral("\r"));
         QVERIFY(isOpen(desk));
         QVERIFY(part(desk, "settingWanted")->hasActiveFocus());

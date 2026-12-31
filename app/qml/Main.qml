@@ -151,6 +151,41 @@ Window {
         changes.close();
         reading.showFile(file);
     }
+    /// What is new in the newest version, or in this one.
+    function showNews() {
+        const newer = updates.offers && !updates.fresh;
+        settings.close();
+        peeking = false;
+        showFile(newer ? updates.news() : updates.changes());
+        if (updates.fresh)
+            updates.seen();
+    }
+    /// Puts what installs the newest version at the prompt, or opens its page.
+    function getVersion() {
+        const line = updates.command();
+        if (line === "") {
+            Qt.openUrlExternally(updates.page);
+            return;
+        }
+        settings.close();
+        peeking = false;
+        workspace.putCommand(line);
+        giveFocus();
+        closed.say(qsTr("Enter installs it. Until then, nothing happens."), 7000);
+    }
+    /// The window begins again, with the program that is installed now.
+    function beginAgain() {
+        const names = workspace.stops(0);
+        const go = () => {
+            updates.beginAgain();
+            window.sure = true;
+            window.close();
+        };
+        if (names.length > 0)
+            question.ask(() => qsTr("Closing the window stops what runs in it:"), names, () => qsTr("Stop and restart"), go);
+        else
+            go();
+    }
     /// Shows the sessions, whatever lies over them.
     function uncover() {
         palette.close();
@@ -648,6 +683,10 @@ Window {
                     window.peeking = false;
                     settings.open();
                 }
+                updates: updates
+                onRestartAsked: window.beginAgain()
+                onNewsAsked: window.showNews()
+                onVersionAsked: window.getVersion()
                 onChosen: window.peeking = false
                 onFinished: {
                     window.peeking = false;
@@ -755,6 +794,13 @@ Window {
                 question.ask(what, [], yes, then);
             }
             onClaudeWanted: claudeStart.open()
+            updates: updates
+            onRestartAsked: window.beginAgain()
+            onVersionAsked: window.getVersion()
+            onPageAsked: file => {
+                close();
+                window.showFile(file);
+            }
         }
         SavedCommand {
             id: command
@@ -814,6 +860,11 @@ Window {
                 window.giveFocus();
             }
         }
+    }
+    Updates {
+        id: updates
+
+        wanted: workspace.checkUpdates
     }
     FolderChooser {
         id: folders

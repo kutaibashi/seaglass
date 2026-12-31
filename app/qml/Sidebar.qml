@@ -11,6 +11,7 @@ Rectangle {
 
     required property Workspace workspace
     required property Stage stage
+    required property Updates updates
     /// It lies over a session, for a moment.
     required property bool over
     /// The keys that go to a session are held down, all but its number.
@@ -20,6 +21,9 @@ Rectangle {
     signal settingsWanted
     signal folderWanted
     signal conversationsWanted
+    signal restartAsked
+    signal newsAsked
+    signal versionAsked
     /// The person is done here.
     signal finished
     signal chosen
@@ -773,7 +777,7 @@ Rectangle {
         objectName: "rows"
         anchors.fill: parent
         anchors.margins: side.over ? 8 : 0
-        anchors.bottomMargin: 44 + (limits.visible ? limits.height + 16 : 0)
+        anchors.bottomMargin: 44 + (limits.visible ? limits.height + 16 : 0) + (news.visible ? news.height + 16 : 0)
         clip: true
         model: side.workspace.rows
         spacing: 2
@@ -877,6 +881,22 @@ Rectangle {
             radius: 1
             color: Look.sideFocus
         }
+    }
+    NewsCard {
+        id: news
+
+        updates: side.updates
+        goesOn: side.workspace.keepRunning
+        // The sessions need the room more.
+        visible: kind !== NewsCard.Kind.None && side.height >= 420
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: limits.visible ? limits.top : foot.top
+        anchors.margins: side.over ? 8 : 0
+        anchors.bottomMargin: 12
+        onRestartAsked: side.restartAsked()
+        onNewsAsked: side.newsAsked()
+        onVersionAsked: side.versionAsked()
     }
     Limits {
         id: limits

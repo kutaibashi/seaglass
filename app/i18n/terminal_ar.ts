@@ -1181,6 +1181,14 @@ For programs in a session, if the settings allow it:
         <translation>تراجع</translation>
     </message>
     <message>
+        <source>Enter installs it. Until then, nothing happens.</source>
+        <translation>مفتاح Enter يبدأ التثبيت. لن يحدث شيء قبل ذلك.</translation>
+    </message>
+    <message>
+        <source>Stop and restart</source>
+        <translation>إيقاف وإعادة تشغيل</translation>
+    </message>
+    <message>
         <source>Bring a session down from the top, or hide it</source>
         <translation>إنزال جلسة من أعلى الشاشة أو إخفاؤها</translation>
     </message>
@@ -1246,6 +1254,57 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Nothing was asked here yet.</source>
         <translation>لم تطلب شيئًا هنا بعد.</translation>
+    </message>
+</context>
+<context>
+    <name>NewsCard</name>
+    <message>
+        <source>Another Seaglass was installed. It opens with a restart.</source>
+        <translation>ثُبّتت نسخة أخرى من Seaglass، وتظهر بعد إعادة التشغيل.</translation>
+    </message>
+    <message>
+        <source>Seaglass %1 was installed. It opens with a restart.</source>
+        <translation>ثُبّت الإصدار %1 من Seaglass، ويظهر بعد إعادة التشغيل.</translation>
+    </message>
+    <message>
+        <source>Your sessions go on.</source>
+        <translation>تستمر جلساتك في العمل.</translation>
+    </message>
+    <message>
+        <source>This is Seaglass %1 now.</source>
+        <translation>صار لديك الإصدار %1 من Seaglass.</translation>
+    </message>
+    <message>
+        <source>Seaglass %1 is out.</source>
+        <translation>صدر الإصدار %1 من Seaglass.</translation>
+    </message>
+    <message>
+        <source>Restart</source>
+        <translation>إعادة التشغيل</translation>
+    </message>
+    <message>
+        <source>Get it</source>
+        <translation>الحصول عليه</translation>
+    </message>
+    <message>
+        <source>What&apos;s new</source>
+        <translation>الجديد</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>تخطٍّ</translation>
+    </message>
+    <message>
+        <source>Skip this version</source>
+        <translation>تخطي هذا الإصدار</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>لاحقًا</translation>
     </message>
 </context>
 <context>
@@ -1777,6 +1836,57 @@ For programs in a session, if the settings allow it:
     </message>
 </context>
 <context>
+    <name>SettingsFiles</name>
+    <message>
+        <source>All settings and shortcuts become what they were on the first day. Projects, sessions and saved commands stay.</source>
+        <translation>تعود كل الإعدادات والاختصارات كما كانت في اليوم الأول. تبقى المشاريع والجلسات والأوامر المحفوظة.</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>إعادة الضبط</translation>
+    </message>
+    <message>
+        <source>The settings are as on the first day.</source>
+        <translation>عادت الإعدادات كما كانت في اليوم الأول.</translation>
+    </message>
+    <message>
+        <source>The output of all sessions that was kept is deleted. What is on the screen stays.</source>
+        <translation>تُحذف المخرجات المحفوظة لكل الجلسات، ويبقى ما على الشاشة.</translation>
+    </message>
+    <message>
+        <source>The settings are those of the file.</source>
+        <translation>أُخذت الإعدادات من الملف.</translation>
+    </message>
+    <message>
+        <source>This is no settings file of Seaglass. Nothing was changed.</source>
+        <translation>هذا ليس ملف إعدادات لـ Seaglass. لم يتغيّر شيء.</translation>
+    </message>
+    <message>
+        <source>Delete and take over</source>
+        <translation>حذف وأخذ الإعدادات</translation>
+    </message>
+    <message>
+        <source>The settings are saved.</source>
+        <translation>حُفظت الإعدادات.</translation>
+    </message>
+    <message>
+        <source>The settings could not be saved there.</source>
+        <translation>تعذّر حفظ الإعدادات هناك.</translation>
+    </message>
+    <message>
+        <source>Save a copy of the settings</source>
+        <translation>حفظ نسخة من الإعدادات</translation>
+    </message>
+    <message>
+        <source>Choose a copy of the settings</source>
+        <translation>اختيار نسخة من الإعدادات</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>الإعدادات</translation>
+    </message>
+</context>
+<context>
     <name>SettingsPanel</name>
     <message>
         <source>Letters on paths and links</source>
@@ -1883,6 +1993,10 @@ For programs in a session, if the settings allow it:
         <translation>من قائمة الجلسة في الشريط الجانبي</translation>
     </message>
     <message>
+        <source>All settings together</source>
+        <translation>الإعدادات كلها معًا</translation>
+    </message>
+    <message>
         <source>Everything here also stands there</source>
         <translation>فيه كل ما هنا</translation>
     </message>
@@ -1937,6 +2051,10 @@ For programs in a session, if the settings allow it:
     <message>
         <source>New to terminals</source>
         <translation>للمبتدئين</translation>
+    </message>
+    <message>
+        <source>About</source>
+        <translation>حول البرنامج</translation>
     </message>
     <message>
         <source>Groups of settings</source>
@@ -2127,10 +2245,6 @@ For programs in a session, if the settings allow it:
         <translation>يشرح الناتج ويجد الأوامر، بمفتاحك أو بنموذج على هذا الجهاز. ترى ما يُرسَل، ولا يشغّل شيئًا أبدًا.</translation>
     </message>
     <message>
-        <source>All of it as text</source>
-        <translation>الإعدادات كلها نصًا</translation>
-    </message>
-    <message>
         <source>Settings file</source>
         <translation>ملف الإعدادات</translation>
     </message>
@@ -2147,8 +2261,164 @@ For programs in a session, if the settings allow it:
         <translation>تغيير…</translation>
     </message>
     <message>
+        <source>Made by %1</source>
+        <translation>من صنع %1</translation>
+    </message>
+    <message>
+        <source>Kutaiba Shikhani</source>
+        <translation>قتيبة شيخاني</translation>
+    </message>
+    <message>
+        <source>Another version was installed</source>
+        <translation>ثُبّت إصدار آخر</translation>
+    </message>
+    <message>
+        <source>Seaglass %1 is out</source>
+        <translation>صدر الإصدار %1 من Seaglass</translation>
+    </message>
+    <message>
+        <source>New versions</source>
+        <translation>الإصدارات الجديدة</translation>
+    </message>
+    <message>
+        <source>This is the newest version</source>
+        <translation>هذا أحدث إصدار</translation>
+    </message>
+    <message>
+        <source>It opens with a restart.</source>
+        <translation>يظهر بعد إعادة التشغيل.</translation>
+    </message>
+    <message>
+        <source>Your sessions go on.</source>
+        <translation>تستمر جلساتك في العمل.</translation>
+    </message>
+    <message>
+        <source>The command that installs it is put at the prompt. Enter runs it.</source>
+        <translation>يوضع أمر التثبيت في سطر الأوامر، ومفتاح Enter يشغّله.</translation>
+    </message>
+    <message>
+        <source>Opens its page on GitHub</source>
+        <translation>يفتح صفحته على GitHub</translation>
+    </message>
+    <message>
+        <source>Not asked yet</source>
+        <translation>لم يُسأل عنها بعد</translation>
+    </message>
+    <message>
+        <source>Asked: %1</source>
+        <translation>آخر سؤال: %1</translation>
+    </message>
+    <message>
+        <source>Asking…</source>
+        <translation>يسأل…</translation>
+    </message>
+    <message>
+        <source>Restart</source>
+        <translation>إعادة التشغيل</translation>
+    </message>
+    <message>
+        <source>Get it</source>
+        <translation>الحصول عليه</translation>
+    </message>
+    <message>
+        <source>Check now</source>
+        <translation>تحقّق الآن</translation>
+    </message>
+    <message>
+        <source>Look for new versions once a day</source>
+        <translation>البحث عن إصدارات جديدة مرة في اليوم</translation>
+    </message>
+    <message>
+        <source>Asks GitHub, and sends nothing about you or your sessions. Nothing is installed by itself.</source>
+        <translation>يسأل GitHub، ولا يرسل شيئًا عنك أو عن جلساتك. لا يُثبَّت شيء من تلقاء نفسه.</translation>
+    </message>
+    <message>
+        <source>What&apos;s new</source>
+        <translation>الجديد</translation>
+    </message>
+    <message>
+        <source>What changed in each version</source>
+        <translation>ما تغيّر في كل إصدار (بالإنجليزية)</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>قراءة</translation>
+    </message>
+    <message>
+        <source>Read what changed in each version</source>
+        <translation>قراءة ما تغيّر في كل إصدار</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>المساعدة</translation>
+    </message>
+    <message>
+        <source>Guide</source>
+        <translation>الدليل</translation>
+    </message>
+    <message>
+        <source>How to use Seaglass, beside the session</source>
+        <translation>كيف تستخدم Seaglass، بجانب الجلسة (بالإنجليزية)</translation>
+    </message>
+    <message>
+        <source>Read the guide</source>
+        <translation>قراءة الدليل</translation>
+    </message>
+    <message>
+        <source>Report a problem</source>
+        <translation>الإبلاغ عن مشكلة</translation>
+    </message>
+    <message>
+        <source>A form on GitHub, with the version and your system filled in. You see all of it before you send it.</source>
+        <translation>نموذج على GitHub فيه الإصدار ونظامك. ترى كل ما فيه قبل أن ترسله.</translation>
+    </message>
+    <message>
+        <source>Open the form for a problem</source>
+        <translation>فتح نموذج المشكلة</translation>
+    </message>
+    <message>
+        <source>The program</source>
+        <translation>البرنامج</translation>
+    </message>
+    <message>
+        <source>Source code</source>
+        <translation>الشيفرة المصدرية</translation>
+    </message>
+    <message>
+        <source>Open the source code on GitHub</source>
+        <translation>فتح الشيفرة المصدرية على GitHub</translation>
+    </message>
+    <message>
+        <source>License</source>
+        <translation>الرخصة</translation>
+    </message>
+    <message>
+        <source>Apache 2.0 with the Commons Clause: use it, change it and share it, but don&apos;t sell it</source>
+        <translation>Apache 2.0 مع Commons Clause: استخدمه وعدّله وشاركه، لكن لا تبعه</translation>
+    </message>
+    <message>
+        <source>Read the license</source>
+        <translation>قراءة الرخصة</translation>
+    </message>
+    <message>
+        <source>Work of others</source>
+        <translation>أعمال الآخرين</translation>
+    </message>
+    <message>
+        <source>The libraries and fonts inside, and their licenses</source>
+        <translation>المكتبات والخطوط التي في داخله، ورخصها</translation>
+    </message>
+    <message>
+        <source>Read the licenses of others</source>
+        <translation>قراءة رخص الآخرين</translation>
+    </message>
+    <message>
         <source>No setting has these words.</source>
         <translation>لا إعداد فيه هذه الكلمات.</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>تراجع</translation>
     </message>
     <message>
         <source>Solid panels</source>
@@ -2221,6 +2491,54 @@ For programs in a session, if the settings allow it:
     <message>
         <source>In each session, about. Many lines take much memory.</source>
         <translation>تقريبًا في كل جلسة. الأسطر الكثيرة تستهلك ذاكرة كبيرة.</translation>
+    </message>
+    <message>
+        <source>Save a copy</source>
+        <translation>حفظ نسخة</translation>
+    </message>
+    <message>
+        <source>For another computer, or to come back to</source>
+        <translation>لحاسوب آخر، أو للعودة إليها لاحقًا</translation>
+    </message>
+    <message>
+        <source>Save…</source>
+        <translation>حفظ…</translation>
+    </message>
+    <message>
+        <source>Save a copy of the settings</source>
+        <translation>حفظ نسخة من الإعدادات</translation>
+    </message>
+    <message>
+        <source>Bring a copy back</source>
+        <translation>استعادة نسخة</translation>
+    </message>
+    <message>
+        <source>It replaces all settings and shortcuts</source>
+        <translation>تحل محل كل الإعدادات والاختصارات</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>اختيار…</translation>
+    </message>
+    <message>
+        <source>Choose a copy of the settings</source>
+        <translation>اختيار نسخة من الإعدادات</translation>
+    </message>
+    <message>
+        <source>As on the first day</source>
+        <translation>كما في اليوم الأول</translation>
+    </message>
+    <message>
+        <source>All settings and shortcuts. Projects and sessions stay.</source>
+        <translation>كل الإعدادات والاختصارات. تبقى المشاريع والجلسات.</translation>
+    </message>
+    <message>
+        <source>Reset…</source>
+        <translation>إعادة ضبط…</translation>
+    </message>
+    <message>
+        <source>Reset all settings</source>
+        <translation>إعادة ضبط كل الإعدادات</translation>
     </message>
     <message>
         <source>Change the shortcuts…</source>
@@ -2315,6 +2633,10 @@ For programs in a session, if the settings allow it:
     <message>
         <source>folded, sessions: %1</source>
         <translation>مطوي، عدد الجلسات: %1</translation>
+    </message>
+    <message>
+        <source>reply finished</source>
+        <translation>أنهى الرد</translation>
     </message>
     <message>
         <source>Menu of %1</source>
@@ -2564,6 +2886,25 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Close</source>
         <translation>إغلاق</translation>
+    </message>
+</context>
+<context>
+    <name>Updates</name>
+    <message>
+        <source>GitHub could not be reached. Are you online?</source>
+        <translation>تعذّر الوصول إلى GitHub. هل أنت متصل بالإنترنت؟</translation>
+    </message>
+    <message>
+        <source>GitHub gave no answer that helps. Try again later.</source>
+        <translation>لم يُجب GitHub بما يفيد. حاول لاحقًا.</translation>
+    </message>
+    <message>
+        <source>What&apos;s new</source>
+        <translation>الجديد</translation>
+    </message>
+    <message>
+        <source>Guide</source>
+        <translation>الدليل</translation>
     </message>
 </context>
 <context>

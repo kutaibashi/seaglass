@@ -4,6 +4,16 @@ What is new in each version, for people who use Seaglass.
 
 ## Not published yet
 
+- A quiet card in the sidebar says when a newer version is out. "What's new" shows what changed, "Get it" puts the command that
+  installs it at the prompt and does not run it, and "Skip" keeps quiet about it. For this, GitHub is asked once a day. Nothing
+  about you or your sessions is sent, and `check_updates` turns it off.
+- The settings have a page "About": the version, who made it, what each version changed, the guide, the license, and the licenses
+  of what is inside.
+- After an update, the card says once that this version is new. When another version was installed while the window is open, it
+  offers a restart, and the sessions go on.
+- "Report a problem" opens the form on GitHub with the version and your system filled in.
+- All settings can be saved as a copy, brought back, or made as on the first day.
+- A chat that is done keeps its check mark until it has something new to do, also when it ended while you looked at it.
 - The sidebar says what goes on in each session: the last words of Claude, what it does right now, or what it asks you.
 - The ring beside a session turns as long as it works.
 - The mark of an AI is in colour while it works, waits for you or has something new, and grey at rest.

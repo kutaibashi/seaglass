@@ -8,8 +8,10 @@ T.Button {
 
     property bool strong: false
     property string keys
+    /// The room at both sides of the word together.
+    property real around: 32
 
-    implicitWidth: words.implicitWidth + leftPadding + rightPadding + 32
+    implicitWidth: words.implicitWidth + leftPadding + rightPadding + around
     implicitHeight: 36
     Accessible.name: text
     Accessible.description: keys

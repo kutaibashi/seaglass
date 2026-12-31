@@ -2,10 +2,12 @@
 
 #include <QDesktopServices>
 #include <QDir>
+#include <QFile>
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QQmlEngine>
 #include <QRawFont>
+#include <QSaveFile>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimerEvent>
@@ -215,6 +217,7 @@ void Workspace::readSettings()
     m_stayAwake = settings.stay_awake;
     m_claudeLimits = settings.claude_limits;
     m_tellAway = settings.tell_away;
+    m_checkUpdates = settings.check_updates;
     m_keepRunning = settings.keep_running;
     m_scrollback = static_cast<int>(settings.scrollback);
     m_rowLines = settings.row_lines;
@@ -282,6 +285,40 @@ bool Workspace::changeSetting(const QString &name, const QString &value)
     readSettings();
     tick();
     return done;
+}
+
+QString Workspace::settingsText() const { return toQt(m_desk->settings_text()); }
+
+QString Workspace::usualSettings() const { return toQt(m_desk->usual_settings()); }
+
+QString Workspace::textOfFile(const QUrl &file)
+{
+    constexpr qint64 Most = 256 * 1024;
+    QFile from(file.toLocalFile());
+    if (!from.open(QFile::ReadOnly) || from.size() > Most)
+        return {};
+    return QString::fromUtf8(from.read(Most));
+}
+
+Workspace::Weight Workspace::weighSettings(const QString &text) const
+{
+    static_assert(static_cast<int>(Weight::Forgets) == static_cast<int>(core::Weight::Forgets));
+    return static_cast<Weight>(m_desk->weigh_settings(toRust(text.toUtf8())));
+}
+
+bool Workspace::replaceSettings(const QString &text)
+{
+    const bool done = m_desk->replace_settings(toRust(text.toUtf8()));
+    readSettings();
+    tick();
+    return done;
+}
+
+bool Workspace::saveSettings(const QUrl &file) const
+{
+    const QByteArray text = settingsText().toUtf8();
+    QSaveFile to(file.toLocalFile());
+    return to.open(QFile::WriteOnly) && to.write(text) == text.size() && to.commit();
 }
 
 void Workspace::begin(const QString &answer)
