@@ -55,7 +55,7 @@ tools/long-test.sh FOLDER                   # eight hours with six sessions, on 
 - **A test** that fails without it, named in `tests/features.txt`. `tools/everything.py` complains about tests that no feature
   names.
 - **Both languages.** Every word a person can see is in `app/i18n/terminal_ar.ts`, too, and the window works mirrored.
-- **No surprises.** An advanced feature is off until somebody turns it on. Nothing runs by itself, and nothing is sent anywhere.
+- **No surprises.** An advanced feature is off until somebody turns it on. Nothing runs by itself, and nothing about a person is sent anywhere.
 - **No `unsafe` code** in Rust, and no `unwrap` outside of tests.
 
 ## Licence of what you send

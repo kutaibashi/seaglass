@@ -8,6 +8,12 @@ a command in a session of its own, which closes if it went well and stays if it 
 `sudo apt remove seaglass` (`sudo dnf remove seaglass` on Fedora, `sudo pacman -R seaglass` on Arch) takes the program away and leaves your settings and sessions
 where they are.
 
+On Windows, Seaglass is one folder: delete it to remove the program. Your settings and sessions are in `%LOCALAPPDATA%\seaglass`. For a
+newer version, unpack it into a new folder beside the old one, because sessions that go on still use the old one.
+
+Where this guide names a file below `~/.config/seaglass` or `~/.local/share/seaglass`, look in `%LOCALAPPDATA%\seaglass` on Windows. Sessions
+run PowerShell there.
+
 ## Make it the default terminal
 
 In KDE, choose it in System Settings under Default Applications. `Ctrl+Alt+T` is set there too, under Shortcuts. Some programs

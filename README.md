@@ -5,7 +5,7 @@
 <h1 align="center">Seaglass</h1>
 
 <p align="center">
-  A terminal for Linux with native Arabic, and a home for Claude Code and other AI agents.
+  A terminal for Linux and Windows with native Arabic, and a home for Claude Code and other AI agents.
 </p>
 
 <p align="center">
@@ -22,12 +22,12 @@ Seaglass keeps your sessions in projects and shows which one is working, which o
 Sessions go on when you close the window, and after a restart everything is back where it was. It also draws Arabic the way
 it is read, in every program, without a plugin or a setting.
 
-It is written in Rust, C++ and QML for KDE Plasma, and uses the engine of [Ghostty](https://ghostty.org) to understand what
+It is written in Rust, C++ and QML, and uses the engine of [Ghostty](https://ghostty.org) to understand what
 programs print. There are no accounts and no telemetry.
 
 ## Install
 
-Seaglass is made for **KDE Plasma 6 on Wayland**, on 64-bit Intel and AMD computers. Download the file for your system from the
+Seaglass is made for **KDE Plasma 6 on Wayland** and for **Windows 11**, on 64-bit Intel and AMD computers. Download the file for your system from the
 [latest release](https://github.com/kutaibashi/seaglass/releases/latest), then:
 
 **Ubuntu 26.04**
@@ -51,7 +51,13 @@ sudo pacman -U ./seaglass-0.3.0-1-x86_64.pkg.tar.zst
 Arch renews its libraries all the time. If Seaglass no longer starts after an update, build it again: put
 [PKGBUILD](packaging/arch/PKGBUILD) into an empty folder and run `makepkg -si` there.
 
-It is then in the menu as "Seaglass". The [guide](docs/guide.md) explains how to make it your default terminal, and
+**Windows 11**
+
+Unpack `Seaglass-0.3.0-Windows.zip` where it can stay, such as a folder of your own, and open `seaglass.exe`. There is no installer.
+The program is not signed, so Windows may warn you the first time: "More info", then "Run anyway". A right click on its sign in the
+taskbar pins it there. The Windows version is new and has been tried on few computers.
+
+On Linux it is then in the menu as "Seaglass". The [guide](docs/guide.md) explains how to make it your default terminal, and
 [Build](#build) how to make the package yourself.
 
 ## Native Arabic support
@@ -346,7 +352,8 @@ All of it is optional. The first start asks what you came for and turns on what 
 
 ## Privacy
 
-What Seaglass saves stays on your computer, readable only by you, in `~/.local/share/seaglass`. Once a day it asks GitHub
+What Seaglass saves stays on your computer, readable only by you, in `~/.local/share/seaglass`
+(`%LOCALAPPDATA%\seaglass` on Windows). Once a day it asks GitHub
 whether there is a newer version. GitHub sees your internet address then, as with any page you open, and nothing about you or
 your sessions. One switch turns that off, and nothing is ever installed by itself. Seaglass reports nothing. Claude Code itself is asked how much of your limits is used, which can be turned off. The helper is the only
 part that sends text anywhere, and only after you turned it on and pressed send.
@@ -371,6 +378,9 @@ build/app/seaglass                          # try it without installing
 cmake --build build --target package        # build/seaglass_0.3.0_amd64.deb
 ```
 
+On Windows, `tools\windows\get.ps1 zig conpty fonts` and then `tools\windows\build.ps1 -Qt FOLDER-OF-QT` make the whole folder. It
+needs Visual Studio's C++ tools, Rust and Qt 6.10; [the workflow](.github/workflows/windows.yml) shows each step.
+
 On Fedora, [the workflow](.github/workflows/fedora.yml) names the packages it is built with. The rest is the same, and the last
 step makes an `.rpm`. On Arch, `makepkg -si` with [PKGBUILD](packaging/arch/PKGBUILD) does all of it.
 
@@ -379,12 +389,14 @@ step makes an `.rpm`. On Arch, `makepkg -si` with [PKGBUILD](packaging/arch/PKGB
 ## Known limits
 
 - It is used every day on Ubuntu 26.04 with KDE Plasma 6 on Wayland. On Fedora 44 and 45 and on Arch all tests pass and the window
-  opens, but so far only on computers without a screen. Other systems have not been tried.
-- Prompts and commands are recognised in Bash. Zsh and Fish run, without the features that need this.
+  opens, but so far only on computers without a screen. Other Linux systems have not been tried.
+- The Windows version is built and tested on Windows Server 2025, and has been used on Windows 11 only for a short time. The clear glass
+  needs Windows 11 22H2 or newer. Windows 10 has not been tried.
+- Prompts and commands are recognised in Bash, and in PowerShell on Windows. Zsh and Fish run, without the features that need this.
 - Codex and the other AI programs show what they report to the terminal. Their states were tested with stand-ins, not with every
   real program. The reading page, the writing box and the limits are for
   Claude Code.
-- This is the first version. Please [report](https://github.com/kutaibashi/seaglass/issues) what goes wrong, especially with Arabic.
+- Seaglass is young. Please [report](https://github.com/kutaibashi/seaglass/issues) what goes wrong, especially with Arabic.
 
 ## Licence
 

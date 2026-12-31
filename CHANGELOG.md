@@ -2,7 +2,15 @@
 
 What is new in each version, for people who use Seaglass.
 
-## Not published yet
+## 0.3.0, 31 December 2026
+
+**Where it runs**
+
+- A version for Windows 11: one folder to unpack, with everything it needs. Sessions run PowerShell, whose prompts and commands
+  are known as those of Bash are.
+- A package for Arch, and a PKGBUILD to build it yourself. The tasks and explanations know `pacman`.
+
+**New versions, and the program itself**
 
 - A quiet card in the sidebar says when a newer version is out. "What's new" shows what changed, "Get it" puts the command that
   installs it at the prompt and does not run it, and "Skip" keeps quiet about it. For this, GitHub is asked once a day. Nothing
@@ -13,6 +21,12 @@ What is new in each version, for people who use Seaglass.
   offers a restart, and the sessions go on.
 - "Report a problem" opens the form on GitHub with the version and your system filled in.
 - All settings can be saved as a copy, brought back, or made as on the first day.
+- The settings show what they do: a small picture of the window for each switch, day, night and glass to choose by their
+  look, and a line of text that changes with the font and its size. Their words are shorter, and what moves glides, unless
+  the desktop wants no animations.
+
+**The sidebar**
+
 - A chat that is done keeps its check mark until it has something new to do, also when it ended while you looked at it.
 - The sidebar says what goes on in each session: the last words of Claude, what it does right now, or what it asks you.
 - The ring beside a session turns as long as it works.
@@ -26,6 +40,17 @@ What is new in each version, for people who use Seaglass.
 - The mouse shows a hand over everything that can be pressed, and an arrow over panels.
 - What lies under the mouse answers softly everywhere, and signs give a little under a press, unless the desktop wants no
   animations.
+- `row_lines` gives each session one, two or three lines. It replaces `row_details`, which still counts as three.
+- Resting the mouse on a session in the sidebar shows what it is about: its whole name, your last message and the end of
+  Claude's reply, or the last lines of a shell.
+- When you come back to a session after a while, a strip above it says what happened meanwhile.
+- What ended while you looked elsewhere stands in bold letters in the sidebar, and `Ctrl+Shift+J` goes there, too, once
+  nobody waits for you.
+- The sidebar can be made wider, and the sessions of a project can be folded away.
+- After a session was closed, "Undo" brings it back.
+
+**The search**
+
 - The search opens in its own field at the top. Before you type, it offers who needs you, then the session you came from, so
   `Enter` goes back.
 - Beside the list of the search stands what the chosen one is: the last words of a conversation, how a command ended, the
@@ -35,32 +60,22 @@ What is new in each version, for people who use Seaglass.
 - Where the search finds nothing, Claude can begin with your words. They wait in the box until you send them.
 - What you often choose in the search comes first. That is kept on this computer only.
 - A conversation that is open stands once in the search, and days are named: "yesterday", "28 Dec".
+
+**A session and its conversation**
+
 - `Ctrl+Shift+M` lists what you asked in a conversation. A press opens that place in the reading page.
 - The head of a session shows how full its conversation is, and has buttons for your messages, the reply as a page, what
   changed, finding and the menu.
 - The limits stand there only once 75% of them are used, or while the sidebar is hidden.
 - `easy_width` keeps the text of a wide session to about 100 letters a line.
 - The warning that a conversation is nearly full comes in time for models with a lot of room, too.
-- `row_lines` gives each session one, two or three lines. It replaces `row_details`, which still counts as three.
+- The question before a command that can't be undone no longer covers that command.
+- Resting the mouse on `[Image #1]` shows that picture.
 
-## 0.3.0, 31 December 2026
+**Arabic**
 
 - Arabic inside a command or an English sentence has natural blanks instead of wide gaps, and a word that was cut at the edge is drawn whole in the
   next row.
-- The question before a command that can't be undone no longer covers that command.
-- "Add a project" and "Settings" have an icon.
-- Resting the mouse on a session in the sidebar shows what it is about: its whole name, your last message and the end of
-  Claude's reply, or the last lines of a shell.
-- When you come back to a session after a while, a strip above it says what happened meanwhile.
-- What ended while you looked elsewhere stands in bold letters in the sidebar, and `Ctrl+Shift+J` goes there, too, once
-  nobody waits for you.
-- The sidebar can be made wider, and the sessions of a project can be folded away.
-- After a session was closed, "Undo" brings it back.
-- Resting the mouse on `[Image #1]` shows that picture.
-- The settings show what they do: a small picture of the window for each switch, day, night and glass to choose by their
-  look, and a line of text that changes with the font and its size. Their words are shorter, and what moves glides, unless
-  the desktop wants no animations.
-- A package for Arch, and a PKGBUILD to build it yourself. The tasks and explanations know `pacman`.
 
 ## 0.2.2, 30 December 2026
 
