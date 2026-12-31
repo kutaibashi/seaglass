@@ -104,6 +104,42 @@ private Q_SLOTS:
         QTRY_VERIFY(isDrawn(row, "rowIcon"));
     }
 
+    void aChatThatIsDoneSaysSoUntilItWorksAgain()
+    {
+        const Home home;
+        prepare(home);
+        const Desk desk;
+        QVERIFY(ready(desk));
+        const int id = desk.workspace->focused();
+        type(desk, QStringLiteral("CLAUDE_CONFIG_DIR=~/.claude claude"));
+        QTRY_VERIFY(desk.workspace->runsClaude(id));
+        QQuickItem *row = desk.row(id);
+        const auto sign = [&] { return shows(row, "rowSign") ? Desk::in(row, "rowSign")->property("state_").toInt() : -1; };
+        const auto colour = [&] { return Desk::in(row, "rowSign")->property("colour").value<QColor>(); };
+        const auto is = [](Workspace::State state) { return static_cast<int>(state); };
+        // Nothing was asked yet.
+        QCOMPARE(sign(), -1);
+        type(desk, QStringLiteral("busy"));
+        QTRY_COMPARE(sign(), is(Workspace::State::Working));
+        // It ends before the eyes of the person.
+        type(desk, QStringLiteral("idle"));
+        QTRY_COMPARE(sign(), is(Workspace::State::Finished));
+        QCOMPARE(says(row, "rowSince"), QStringLiteral("now"));
+        QVERIFY(!row->property("unread").toBool());
+        const QColor green = colour();
+        // Elsewhere it stays, but quietly.
+        desk.workspace->act(Workspace::Act::NewSession);
+        QTRY_VERIFY(desk.workspace->focused() != id);
+        QCOMPARE(sign(), is(Workspace::State::Finished));
+        QTRY_VERIFY(colour() != green);
+        desk.workspace->show(id);
+        QTRY_COMPARE(colour(), green);
+        type(desk, QStringLiteral("busy"));
+        QTRY_COMPARE(sign(), is(Workspace::State::Working));
+        type(desk, QStringLiteral("quit"));
+        QTRY_COMPARE(sign(), -1);
+    }
+
     void whatNeedsYouIsSaidInWords()
     {
         const Home home;
@@ -133,7 +169,9 @@ private Q_SLOTS:
         QVERIFY(!shows(desk.panel(id), "panelSign"));
         QCOMPARE(says(desk.panel(id), "panelWord"), QStringLiteral("needs you"));
         type(desk, QStringLiteral("موقعي"));
-        QTRY_VERIFY(isQuiet());
+        QTRY_VERIFY(!shows(row, "rowWord"));
+        // It is done.
+        QTRY_COMPARE(Desk::in(row, "rowSign")->property("state_").toInt(), static_cast<int>(Workspace::State::Finished));
         QTRY_VERIFY(Desk::in(row, "rowIcon")->property("rests").toBool());
         QVERIFY(isDrawn(row, "rowIcon"));
     }

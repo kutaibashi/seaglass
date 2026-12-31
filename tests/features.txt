@@ -604,6 +604,7 @@ Every session shows how it stands: needs you, failed, working, finished
     core bridge desk::another_ai_tells_its_state_and_its_topic_by_the_status_signal
     window stage everyStateHasAWordAndAColour
     window rows whatNeedsYouIsSaidInWords
+    window rows aChatThatIsDoneSaysSoUntilItWorksAgain
     tour states
     claude Claude Code starts and says it is at rest
     claude it says it is working

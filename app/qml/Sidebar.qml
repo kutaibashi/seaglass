@@ -105,6 +105,7 @@ Rectangle {
         required property string profile
         required property string account
         required property bool unread
+        required property bool done
         required property bool folded
         required property int count
         /// There is more to say about it than its name and how it stands.
@@ -114,6 +115,8 @@ Rectangle {
         readonly property int lines: 1 + factLines + (line !== "" ? 1 : 0)
         readonly property bool needsYou: state_ === Workspace.State.NeedsYou
         /// It works, wants something or has something new. The mark of what rests is grey.
+        /// An AI is done here. That stays until it has something new to do.
+        readonly property bool isDone: done && (state_ === Workspace.State.Idle || state_ === Workspace.State.Finished)
         readonly property bool lives: needsYou || unread || state_ === Workspace.State.Working
         /// Its buttons are there, in the place of how it stands.
         readonly property bool showsButtons: isSession && hover.hovered && !renaming && !showsNumber && !drag.active
@@ -150,7 +153,7 @@ Rectangle {
         height: isSession ? 16 + lines * 20 : index === 0 ? 30 : 42
         opacity: drag.active ? 0.5 : 1
         Accessible.role: Accessible.ListItem
-        Accessible.name: [row.title, assistantName === row.title ? "" : assistantName, profile, row.word, row.since, words, branch, row.folded ? qsTr("folded, sessions: %1").arg(row.count) : ""].filter(part => part !== "").join(", ")
+        Accessible.name: [row.title, assistantName === row.title ? "" : assistantName, profile, isDone ? qsTr("reply finished") : row.word, row.since, words, branch, row.folded ? qsTr("folded, sessions: %1").arg(row.count) : ""].filter(part => part !== "").join(", ")
 
         onIsCurrentChanged: if (isCurrent)
             place.go(row)
@@ -275,8 +278,9 @@ Rectangle {
                 objectName: "rowSign"
                 anchors.verticalCenter: parent.verticalCenter
                 visible: path !== "" && !row.showsNumber && row.progress < 0
-                state_: row.state_
-                colour: Look.ofState(row.state_, true)
+                state_: row.isDone ? Workspace.State.Finished : row.state_
+                // One that was seen, and is not in sight now, keeps it in grey.
+                colour: row.isDone && !row.unread && !row.isShown ? Look.sideDim : Look.ofState(state_, true)
             }
         }
         Row {

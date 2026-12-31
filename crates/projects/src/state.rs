@@ -81,6 +81,7 @@ pub struct Tracker {
     failed: bool,
     finished: bool,
     reply: bool,
+    done: bool,
 }
 
 impl Tracker {
@@ -97,6 +98,7 @@ impl Tracker {
             failed: false,
             finished: false,
             reply: false,
+            done: false,
         }
     }
 
@@ -114,14 +116,21 @@ impl Tracker {
         let before = std::mem::replace(&mut self.phase, phase);
         let was_busy = matches!(before, Phase::Working | Phase::Waiting);
         match phase {
-            Phase::Working | Phase::Waiting => self.finished = false,
+            Phase::Working | Phase::Waiting => {
+                self.finished = false;
+                self.done = false;
+            }
             Phase::Done | Phase::Broken if was_busy && self.assistant => {
                 self.finished = true;
                 self.reply = true;
+                self.done = true;
                 alert = Some(Alert::ReplyFinished);
             }
             _ => {}
         }
+        // It says so itself, also to a window that was not there then.
+        self.done |= phase == Phase::Done && facts.report.is_some();
+        self.done &= self.assistant;
         if phase == Phase::Waiting && before != Phase::Waiting {
             alert = Some(Alert::NeedsYou);
         }
@@ -178,6 +187,13 @@ impl Tracker {
     #[must_use]
     pub fn unread(&self) -> bool {
         self.finished
+    }
+
+    /// Whether an AI has finished its reply and was asked nothing since, also if
+    /// the person has seen it.
+    #[must_use]
+    pub fn done(&self) -> bool {
+        self.done
     }
 
     /// Whether an AI is in front and says what it does.
@@ -354,6 +370,34 @@ mod tests {
         let mut told = Told::claude();
         told.says(grid::State::Working);
         assert_eq!(told.says(grid::State::Idle), (State::Idle, None));
+        assert!(!told.tracker.done());
+    }
+
+    #[test]
+    fn a_finished_reply_stays_so_until_the_next_work() {
+        for seen in [true, false] {
+            let mut told = Told::claude();
+            told.seen = seen;
+            assert_eq!(told.writes(Activity::Idle), (State::Idle, None));
+            assert!(!told.tracker.done(), "nothing was asked yet");
+            told.writes(Activity::Busy);
+            assert!(!told.tracker.done());
+            told.writes(Activity::Idle);
+            assert!(told.tracker.done());
+            told.seen = true;
+            assert_eq!(told.look(), (State::Idle, None));
+            assert!(told.tracker.done() && !told.tracker.unread());
+            told.writes(Activity::Busy);
+            assert!(!told.tracker.done());
+        }
+        // A window that comes later knows it from the report.
+        let mut told = Told::claude();
+        told.seen = true;
+        assert_eq!(told.says(grid::State::Done), (State::Idle, None));
+        assert!(told.tracker.done());
+        told.claude = None;
+        told.look();
+        assert!(!told.tracker.done(), "the AI has gone");
     }
 
     #[test]

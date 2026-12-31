@@ -1200,6 +1200,7 @@ impl Desk {
             },
             reply: live.is_some_and(|live| live.tracker.reply()),
             unread: live.is_some_and(|live| live.tracker.unread()),
+            done: live.is_some_and(|live| live.tracker.done()),
             away: live.is_some_and(|live| live.away.is_some()),
             claude: live.is_some_and(Live::speaks_as_claude),
             account: live
@@ -1247,7 +1248,9 @@ impl Desk {
             Some((_, at)) => age(*at),
             None => live.and_then(|live| live.ended_at).map_or(0, minutes),
         };
-        if age == 0 { -1 } else { whole(age) }
+        // Of what has just finished, that is news.
+        let done = live.is_some_and(|live| live.tracker.done());
+        if age == 0 && !done { -1 } else { whole(age) }
     }
 
     /// The last conversations that are not open.

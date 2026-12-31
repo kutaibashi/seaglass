@@ -34,6 +34,7 @@ enum Role {
     AccountRole,
     FullRole,
     UnreadRole,
+    DoneRole,
     AwayRole,
     FoldedRole,
     CountRole,
@@ -113,6 +114,8 @@ QVariant RowsModel::data(const QModelIndex &index, int role) const
         return row.full;
     case UnreadRole:
         return row.unread;
+    case DoneRole:
+        return row.done;
     case AwayRole:
         return row.away;
     case FoldedRole:
@@ -155,6 +158,7 @@ QHash<int, QByteArray> RowsModel::roleNames() const
         {AccountRole, "account"},
         {FullRole, "full"},
         {UnreadRole, "unread"},
+        {DoneRole, "done"},
         {AwayRole, "away"},
         {FoldedRole, "folded"},
         {CountRole, "count"},

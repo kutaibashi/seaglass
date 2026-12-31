@@ -490,6 +490,8 @@ mod ffi {
         reply: bool,
         /// Something ended there that nobody has seen yet.
         unread: bool,
+        /// An AI has finished its reply here and was asked nothing since.
+        done: bool,
         /// Something happened while the person was away, see `away`.
         away: bool,
         /// Claude Code runs in it.

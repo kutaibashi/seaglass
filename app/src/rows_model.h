@@ -33,6 +33,8 @@ public:
         QString word;
         /// Something ended there that nobody has seen yet.
         bool unread = false;
+        /// An AI has finished its reply here and was asked nothing since.
+        bool done = false;
         /// Something happened there while the person was away.
         bool away = false;
         /// Of a project: its sessions are not listed, and how many it has. Its

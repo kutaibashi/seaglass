@@ -670,6 +670,7 @@ void Workspace::look()
             row.state = static_cast<int>(session.state);
             row.word = wordFor(session.state, session.reply);
             row.unread = session.unread;
+            row.done = session.done;
             row.away = session.away;
             // How far it is says more than that it works.
             if (session.state == core::StateKind::Working && session.progress >= 0) {
