@@ -113,6 +113,18 @@ impl Beginning {
     }
 }
 
+/// Which language is spoken.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Speech {
+    /// Either. It is found out each time.
+    #[default]
+    Both,
+    /// Always English.
+    English,
+    /// Always Arabic.
+    Arabic,
+}
+
 /// The letters of Arabic text.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ArabicFont {
@@ -122,6 +134,9 @@ pub enum ArabicFont {
     /// Noto Naskh Arabic, as in books.
     Naskh,
 }
+
+/// So long the words for voice typing may be, in bytes.
+const MOST_WORDS: usize = 4000;
 
 /// The usual place where the helper asks, and the usual model.
 const AI_ADDRESS: &str = "https://api.anthropic.com";
@@ -182,6 +197,11 @@ pub struct Settings {
     /// Where the helper asks, and which model.
     pub ai_address: String,
     pub ai_model: String,
+    /// The language of voice typing.
+    pub voice_language: Speech,
+    /// Names and words that it should know, with commas between them. "heard =
+    /// written" replaces one by another.
+    pub voice_words: String,
     /// The command that opens a file, with `{file}` and `{line}`. Empty for the
     /// program of the desktop.
     pub editor: String,
@@ -224,6 +244,8 @@ impl Default for Settings {
             extras: BTreeSet::new(),
             ai_address: AI_ADDRESS.to_owned(),
             ai_model: AI_MODEL.to_owned(),
+            voice_language: Speech::Both,
+            voice_words: String::new(),
             editor: EDITOR.to_owned(),
             keys: Keys::default(),
         }
@@ -380,6 +402,22 @@ impl Settings {
                 };
                 true
             }
+            ("voice_language", Value::String(word)) => {
+                self.voice_language = match word.as_str() {
+                    "both" => Speech::Both,
+                    "en" => Speech::English,
+                    "ar" => Speech::Arabic,
+                    _ => return false,
+                };
+                true
+            }
+            ("voice_words", Value::String(words)) => {
+                let good = words.len() <= MOST_WORDS && !words.contains(char::is_control);
+                if good {
+                    self.voice_words.clone_from(words);
+                }
+                good
+            }
             ("editor", Value::String(command)) => {
                 self.editor.clone_from(command);
                 true
@@ -460,6 +498,11 @@ mod tests {
                 "ai_address = \"http://127.0.0.1:11434\"",
             ),
             ("solid_panels = false", "solid_panels = true"),
+            ("voice_language = \"both\"", "voice_language = \"ar\""),
+            (
+                "voice_words = \"\"",
+                "voice_words = \"Itqan, red me = README\"",
+            ),
             ("alerts = true", "alerts = false"),
             ("arrows_follow_text = true", "arrows_follow_text = false"),
             ("keep_output = true", "keep_output = false"),
@@ -516,6 +559,8 @@ mod tests {
             "line_space = 0.9",
             "line_space = 3",
             "line_space = nan",
+            "voice_language = \"fr\"",
+            "voice_words = \"a\\nb\"",
         ] {
             assert_eq!(
                 Settings::read(wrong),

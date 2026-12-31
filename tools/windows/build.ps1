@@ -27,6 +27,8 @@ if (Test-Path build\seaglass-windows) { Remove-Item -Recurse build\seaglass-wind
 New-Item -ItemType Directory $whole | Out-Null
 Copy-Item build\windows\seaglass.exe, build\windows\seaglass-keeper.exe, tools\conpty\* $whole
 Copy-Item tools\fonts $whole\fonts -Recurse
+New-Item -ItemType Directory $whole\voice | Out-Null
+Copy-Item third-party\voices\*.gz $whole\voice
 Copy-Item packaging\logo\seaglass-256.png $whole\seaglass.png
 Copy-Item LICENSE $whole\LICENSE.txt
 python -I tools\notices.py "$PWD\$whole\OTHERS.txt" "$PWD\build\windows\names.txt"

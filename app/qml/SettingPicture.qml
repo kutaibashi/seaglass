@@ -76,6 +76,11 @@ Item {
                 from: 0,
                 asIs: true
             },
+            voice: {
+                base: [...room(), words(30, 14, 5, "focus")],
+                new: [words(38, 14, 34, "text"), ...[4, 9, 15, 7, 18, 11, 16, 6, 10, 4].map((tall, at) => box(38 + at * 4, 36 - tall / 2, 2, tall, "focus", 1))],
+                from: 0
+            },
             alerts: {
                 base: [...room(), ...text],
                 new: [box(50, 3, 43, 17, "notice", 3, "rim"), box(54, 8.5, 6, 6, "waits", 3), words(64, 7, 22, "text"), words(64, 13, 15)],

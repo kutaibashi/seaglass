@@ -2,6 +2,13 @@
 
 What is new in each version, for people who use Seaglass.
 
+## Next
+
+- You can type by speaking, in English or Arabic. Turn it on in the settings under "Text and language". A microphone then stands
+  at the top of each session: press it to begin and to end, or hold it while you speak. `Ctrl+Shift+Space` does the same.
+- The words show while you speak, `Esc` throws them away, and the text is put where you were typing. Nothing is sent by it.
+- It works without the internet, and what you say never leaves your computer. For this, the packages are about 70 MB larger.
+
 ## 0.3.0, 31 December 2026
 
 **Where it runs**

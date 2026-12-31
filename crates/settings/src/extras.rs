@@ -38,11 +38,13 @@ pub enum Extra {
     PressAnswers,
     /// A helper that knows commands, with the person's own key or model.
     Ai,
+    /// One key writes down what is said.
+    Voice,
 }
 
 impl Extra {
     /// All of them, in the order of the settings.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Guide,
         Self::Careful,
         Self::EasyCopy,
@@ -60,6 +62,7 @@ impl Extra {
         Self::CommandBox,
         Self::PressAnswers,
         Self::Ai,
+        Self::Voice,
     ];
 
     /// What it is called in the settings file.
@@ -83,6 +86,7 @@ impl Extra {
             Self::CommandBox => "command_box",
             Self::PressAnswers => "press_answers",
             Self::Ai => "ai",
+            Self::Voice => "voice",
         }
     }
 

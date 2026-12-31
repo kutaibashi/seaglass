@@ -102,6 +102,14 @@ picture, once it was sent. This works in Claude Code's fullscreen mode
 `env CLAUDE_CODE_IMAGE_THUMBNAILS=1 CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1 claude`. Inside tmux and screen it stays off, because
 often only empty boxes would come through.
 
+**Speaking instead of typing:** turn it on in the settings, under "Text and language". A microphone then stands at the top of
+each session, and in the boxes for long messages and commands. Press it to begin and once more when you are done, or hold it while you
+speak. `Ctrl+Shift+Space` does the same. The words show while you speak, `Esc` throws them away, and the text is put where you
+were typing. You read it there, and `Enter` stays yours: nothing is sent by it. It understands English and Arabic and finds out
+which one you speak. Arabic is best in فصحى; a dialect gives more mistakes, and so do both languages in one sentence. Names it keeps
+getting wrong go into the settings, such as `Itqan, red me = README`. It all happens on this computer: what you say is neither
+sent nor kept. It ends by itself after 30 seconds without words, and after 10 minutes in all.
+
 **Long replies:** `Ctrl+Shift+L` shows Claude's newest reply as a page beside the session: every paragraph from its own
 side, real tables, code with a copy button. `Alt+Left` and `Alt+Right` go through the replies. Links show where they lead.
 
@@ -151,6 +159,7 @@ also with patterns, and says which other sessions have it.
 | `Ctrl+Shift+K` | Go to a session or project |
 | `Ctrl+Shift+F` | Find in the session |
 | `Ctrl+Shift+E` | Write a long message to Claude |
+| `Ctrl+Shift+Space` | Type by speaking, when it is turned on: held, or pressed once and once more |
 | `Ctrl+Shift+L` | Read Claude's reply as a page |
 | `Ctrl+Shift+G` | Show what changed in the files |
 | `Ctrl+Shift+M` | Your messages in this conversation |

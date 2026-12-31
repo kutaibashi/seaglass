@@ -788,6 +788,38 @@ Drafts stay, for each session, also over a restart
     window writing closingAsksAboutAMessageNotSent
     tour restart-draft
 
+## Typing by speaking
+English and Arabic are written down on this computer, and it finds out which one is spoken
+    core voice::speech it_finds_the_language_and_writes_it_down
+    core voice::speech words_can_be_seen_while_somebody_speaks
+    core voice::speech silence_and_a_short_press_give_nothing
+    window voice pressedOnceItGoesOnUntilTheKeysArePressedAgain
+What is said goes where one types, and is never sent by itself
+    window voice whatIsSaidWhileTheKeysAreHeldIsTypedAndNotSent
+    window voice itGoesIntoTheFieldWhereOneWrites
+    window voice withoutItsPlaceTheTextIsCopied
+Escape throws it away, and Enter ends it
+    window voice escapeThrowsItAwayAndEnterEndsIt
+    core voice::speech what_is_given_up_ends_by_itself
+A button does the same as the keys, pressed or held
+    window voice aButtonDoesTheSameAsTheKeys
+    window voice theBoxForCommandsHasItsOwnButton
+At the prompt of a shell it is a command, without a full stop
+    core voice fixes::a_shell_gets_no_sentence
+    core voice::speech a_named_language_a_shell_and_own_words_are_respected
+Words that are heard wrong are put right, those of the person first
+    core voice fixes::what_is_often_heard_wrong_is_put_right
+    core voice fixes::the_words_of_the_person_come_first
+It hears nothing until it is turned on, and says why when it can't hear
+    window voice itHearsNothingUntilItIsTurnedOn
+    window voice itSaysWhyItHearsNothing
+    window voice withoutItsModelsItSaysSo
+    window voice itsSettingsAreThereWhenItIsOn
+    core voice::speech a_missing_model_is_said
+    core voice models::a_missing_or_broken_file_is_named
+    core bridge speaking::without_models_it_says_so_and_can_begin_again
+    package what understands speech is there
+
 ## Reading Claude's replies
 What you said to Claude stands on a band of its own
     window row_layout theWordsOfThePersonAreToldFromWhatClaudeDid

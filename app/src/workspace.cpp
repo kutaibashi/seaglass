@@ -79,7 +79,7 @@ Workspace::Workspace(QObject *parent)
     , m_desk(openDesk())
 {
     static_assert(static_cast<int>(State::Failed) == static_cast<int>(core::StateKind::Failed));
-    static_assert(static_cast<int>(Act::Messages) == static_cast<int>(core::ActKind::Messages));
+    static_assert(static_cast<int>(Act::Speak) == static_cast<int>(core::ActKind::Speak));
     static_assert(static_cast<int>(Act::Go1) == static_cast<int>(core::ActKind::Go1));
     readSettings();
     // Whoever starts it in a folder wants to work there.
@@ -243,6 +243,8 @@ void Workspace::readSettings()
         m_extras += toQt(extra);
     m_aiAddress = toQt(settings.ai_address);
     m_aiModel = toQt(settings.ai_model);
+    m_voiceLanguage = settings.voice_english ? QStringLiteral("en") : settings.voice_arabic ? QStringLiteral("ar") : QStringLiteral("both");
+    m_voiceWords = toQt(settings.voice_words);
     m_theme = settings.day ? Theme::Day : settings.night ? Theme::Night : Theme::Desktop;
     m_solidPanels = settings.solid_panels;
     m_arrowsFollowText = settings.arrows_follow_text;

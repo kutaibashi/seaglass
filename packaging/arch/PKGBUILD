@@ -17,6 +17,7 @@ license=(LicenseRef-Apache-2.0-with-Commons-Clause)
 depends=(bash glibc hicolor-icon-theme kwindowsystem libgcc libstdc++ qt6-base qt6-declarative ttf-ibm-plex)
 makedepends=(cargo cmake ninja python qt6-tools)
 optdepends=('layer-shell-qt: the window that drops down from the edge'
+            'libpulse: typing by speaking'
             'noto-fonts: Arabic letters as in books')
 # Each compiler does this for its own part only, and they don't fit together.
 options=(!debug !lto)
@@ -28,6 +29,8 @@ prepare() {
   cd "$pkgname-$pkgver"
   # The engine wants exactly this version of its compiler. Its sum is checked.
   sh tools/get-zig.sh
+  # What understands speech, compared with its sums as well.
+  cmake -P tools/get-voices.cmake
   # Rust may come from Arch or from rustup, which needs the version named here.
   if command -v rustup > /dev/null; then rustup toolchain install; fi
   cargo fetch --locked

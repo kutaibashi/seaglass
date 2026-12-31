@@ -34,15 +34,55 @@ bool WindowKeys::eventFilter(QObject *, QEvent *event)
     case QEvent::KeyRelease: {
         const auto &key = *static_cast<QKeyEvent *>(event);
         watchHeld(key);
+        if (speaks(key))
+            return true;
         return m_enter.isValid() && swallows(key);
     }
     case QEvent::FocusOut:
         // The keys are let go somewhere else.
         showNumbers(false);
+        m_endKey = 0;
+        if (std::exchange(m_speakKey, 0) != 0)
+            Q_EMIT speakEnded();
         return false;
     default:
         return false;
     }
+}
+
+bool WindowKeys::speaks(const QKeyEvent &key)
+{
+    const core::KeyPress press = keyPress(key);
+    const quint32 place = press.position;
+    if (key.type() == QEvent::KeyRelease) {
+        if (place == 0 || (place != m_speakKey && place != m_endKey))
+            return false;
+        // Held down, some systems let it go again and again.
+        if (key.isAutoRepeat())
+            return true;
+        if (place == std::exchange(m_endKey, place == m_endKey ? 0 : m_endKey))
+            return true;
+        m_speakKey = 0;
+        Q_EMIT speakReleased();
+        return true;
+    }
+    if (key.isAutoRepeat() && place != 0 && (place == m_speakKey || place == m_endKey))
+        return true;
+    const bool ends = key.key() == Qt::Key_Return || key.key() == Qt::Key_Enter;
+    if (m_speaking && (ends || key.key() == Qt::Key_Escape)) {
+        m_endKey = place;
+        ends ? Q_EMIT speakEnded() : Q_EMIT speakDropped();
+        return true;
+    }
+    // In the settings, the same keys are heard to be chosen.
+    const bool catches = window() && qobject_cast<KeyCatcher *>(window()->activeFocusItem());
+    if (catches || !m_workspace || actOf(press, &m_workspace->desk()) != core::ActKind::Speak)
+        return false;
+    if (!key.isAutoRepeat()) {
+        m_speakKey = place;
+        Q_EMIT speakPressed();
+    }
+    return true;
 }
 
 bool WindowKeys::swallows(const QKeyEvent &key)

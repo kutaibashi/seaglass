@@ -19,7 +19,9 @@ use projects::{
     Alert, Closed, Conversation, Facts, Layout, Piece, Place, ProjectId, Saving, SessionId, State,
     Store, TextKind, Tracker,
 };
-use settings::{Act, ArabicFont, Beginning, Extra, Glass, Held, Keys, Language, Settings, Theme};
+use settings::{
+    Act, ArabicFont, Beginning, Extra, Glass, Held, Keys, Language, Settings, Speech, Theme,
+};
 use term::{
     Command, Ending, FoundSession, Keep, Lasting, Program, SessionError, SessionOptions,
     end_lasting, find_lasting, is_below,
@@ -620,6 +622,9 @@ impl Desk {
             line_space: settings.line_space,
             ai_address: settings.ai_address.clone(),
             ai_model: settings.ai_model.clone(),
+            voice_english: settings.voice_language == Speech::English,
+            voice_arabic: settings.voice_language == Speech::Arabic,
+            voice_words: settings.voice_words.clone(),
             night_colours: settings.night_colours.clone(),
             day_colours: settings.day_colours.clone(),
             extras: settings.extras().map(str::to_owned).collect(),
@@ -2940,6 +2945,7 @@ fn act_kind(act: Act) -> ActKind {
         Act::Fold => ActKind::Fold,
         Act::Hints => ActKind::Hints,
         Act::Messages => ActKind::Messages,
+        Act::Speak => ActKind::Speak,
         Act::GoTo(place) => match place {
             1 => ActKind::Go1,
             2 => ActKind::Go2,

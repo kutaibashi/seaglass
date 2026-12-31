@@ -447,7 +447,7 @@ private Q_SLOTS:
             desk.window->resize(size);
             QTRY_VERIFY(part(desk, "settingsCard")->width() <= size.width());
             open(desk);
-            for (const char *name : {"settingWanted", "theme", "tint", "colours", "solid", "rowLines", "language", "size", "space", "latin", "letters", "arrows", "alerts", "keepRunning",
+            for (const char *name : {"settingWanted", "theme", "tint", "colours", "solid", "rowLines", "language", "size", "space", "latin", "letters", "arrows", "voice", "alerts", "keepRunning",
                                      "output", "lines", "clearSearch", "awaySwitch", "limitsSwitch", "press_answers", "awake", "guide", "careful", "easy_copy", "tasks", "practise", "claudeSteps", "forgetLearned",
                                      "easy_width", "command_on_top", "fold_output", "copy_on_select", "hints", "command_box", "fixes", "more_windows", "drop_down", "tray", "sessions_from_inside", "ai",
                                      "openSettingsFile", "saveSettings", "bringSettingsBack", "resetSettings", "openShortcuts",
@@ -535,7 +535,7 @@ private Q_SLOTS:
             QVERIFY2(!picture->property("drawing").isNull(), qPrintable(picture->property("of").toString()));
             ++count;
         }
-        QCOMPARE(count, 26);
+        QCOMPARE(count, 27);
         // In a narrow window the words need the room.
         desk.window->resize(420, 600);
         QTRY_VERIFY(desk.all("settingPicture").isEmpty());

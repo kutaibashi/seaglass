@@ -1,4 +1,4 @@
-set_source_files_properties(qml/Look.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Look.qml qml/Speaking.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 # What each system does its own way. The files of both have the same names.
 if(WIN32)
@@ -52,6 +52,8 @@ qt_add_qml_module(terminal
     src/tally.h src/tally.cpp
     src/updates.h src/updates.cpp
     src/recent.h src/recent.cpp
+    src/microphone.h src/microphone.cpp
+    src/voice.h src/voice.cpp
     src/window_keys.h src/window_keys.cpp
     src/command_line.h src/command_line.cpp
     src/words.h
@@ -114,6 +116,9 @@ qt_add_qml_module(terminal
     qml/SettingsPanel.qml
     qml/ShortcutsPage.qml
     qml/Sidebar.qml
+    qml/SpeakBox.qml
+    qml/SpeakButton.qml
+    qml/Speaking.qml
     qml/Stage.qml
     qml/StateSign.qml
     qml/Stepper.qml
@@ -125,6 +130,7 @@ qt_add_qml_module(terminal
     qml/WindowPicture.qml
     qml/WritingBox.qml)
 target_include_directories(terminal PUBLIC src src/${system})
+target_include_directories(terminal SYSTEM PRIVATE "${CMAKE_SOURCE_DIR}/third-party/miniaudio")
 if(MSVC)
   set(strict /W4 /permissive- /utf-8)
 else()
@@ -132,7 +138,8 @@ else()
 endif()
 target_compile_options(terminal PRIVATE ${strict})
 target_compile_definitions(terminal PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_CAST_TO_ASCII APP_VERSION="${PROJECT_VERSION}")
-target_link_libraries(terminal PUBLIC Qt6::Quick Qt6::Network core)
+find_package(Threads REQUIRED)
+target_link_libraries(terminal PUBLIC Qt6::Quick Qt6::Network core Threads::Threads ${CMAKE_DL_LIBS})
 if(WIN32)
   target_compile_definitions(terminal PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _WIN32_WINNT=0x0A00)
   target_link_libraries(terminal PUBLIC advapi32 dwmapi ole32 runtimeobject shell32 user32)
@@ -200,6 +207,7 @@ install(CODE "
     execute_process(COMMAND \"${CMAKE_STRIP}\" \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBEXECDIR}/seaglass-keeper\"
       COMMAND_ERROR_IS_FATAL ANY)
   endif()")
+install(FILES ${voice_files} DESTINATION "${CMAKE_INSTALL_DATADIR}/seaglass/voice")
 install(FILES "${CMAKE_SOURCE_DIR}/packaging/seaglass.desktop" DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
 install(FILES "${CMAKE_SOURCE_DIR}/packaging/logo/seaglass.svg"
   DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")
@@ -227,7 +235,7 @@ endif()
 # The app in the middle of a day, for tools/hidden-screen.sh -p.
 add_window_program(scene tests/scene.cpp tests/desk.h)
 target_link_libraries(scene PRIVATE Qt6::Test)
-target_compile_definitions(scene PRIVATE APP_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(scene PRIVATE APP_VERSION="${PROJECT_VERSION}" SPEECH="${CMAKE_SOURCE_DIR}/tests/speech")
 # The same on the first day of somebody new.
 add_window_program(beginner tests/beginner.cpp tests/desk.h)
 target_link_libraries(beginner PRIVATE Qt6::Test)
@@ -278,6 +286,9 @@ add_window_test(tst_extras)
 add_window_test(tst_command_box)
 add_window_test(tst_helper)
 add_window_test(tst_spoken)
+add_window_test(tst_voice)
+target_compile_definitions(tst_voice PRIVATE SPEECH="${CMAKE_SOURCE_DIR}/tests/speech"
+                                             STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")
 add_window_test(tst_writing)
 add_window_test(tst_reading)
 add_window_test(tst_language)

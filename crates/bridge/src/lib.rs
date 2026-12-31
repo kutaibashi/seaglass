@@ -32,6 +32,7 @@ mod post;
 mod reading;
 mod recent;
 mod rows;
+mod speaking;
 mod view;
 mod watcher;
 
@@ -41,6 +42,7 @@ use library::{fit, starts_right};
 use page::page;
 use reading::{Reader, open_reader};
 use recent::{Recent, open_recent};
+use speaking::{Voice, open_voice};
 
 #[allow(
     unsafe_code,
@@ -1219,6 +1221,7 @@ mod ffi {
         Fold,
         Hints,
         Messages,
+        Speak,
         /// To a session, by its place in the sidebar. The first stands for all.
         Go1,
         Go2,
@@ -1250,6 +1253,10 @@ mod ffi {
         /// Where the helper asks, and which model.
         ai_address: String,
         ai_model: String,
+        /// Voice typing: always one language, and the person's own words.
+        voice_english: bool,
+        voice_arabic: bool,
+        voice_words: String,
         night_colours: String,
         day_colours: String,
         solid_panels: bool,
@@ -1563,6 +1570,49 @@ mod ffi {
         /// Where a link on a page leads. `text` is what it says, `folder` the
         /// one its files are in.
         fn follow(address: &str, text: &str, folder: &str) -> Link;
+    }
+
+    /// What there is to say about speech.
+    enum HeardKind {
+        /// Nothing new.
+        Nothing,
+        /// Words while the person speaks.
+        Live,
+        /// The whole text, perhaps empty.
+        Done,
+        /// The models aren't there, or can't be used.
+        Missing,
+        Broken,
+    }
+
+    struct HeardData {
+        kind: HeardKind,
+        arabic: bool,
+        /// What stays, or the whole text.
+        sure: String,
+        /// What may still change.
+        open: String,
+    }
+
+    extern "Rust" {
+        type Voice;
+
+        /// Understands speech with the models of a folder. They are read when they
+        /// are needed, and shared by all.
+        fn open_voice(folder: &str) -> Box<Voice>;
+        /// Begins to listen. Neither language means that it is found out.
+        /// `command` says that a shell gets the text.
+        fn begin(self: &mut Voice, english: bool, arabic: bool, words: &str, command: bool);
+        /// Takes sound: 16000 values a second.
+        fn sound(self: &Voice, sound: &[f32]);
+        /// That was all. The text comes with `take`.
+        fn end(self: &Voice);
+        /// As if nothing was said.
+        fn give_up(self: &mut Voice);
+        /// Gives back the memory of the models.
+        fn forget(self: &Voice);
+        /// The next that is known by now.
+        fn take(self: &mut Voice) -> HeardData;
     }
 
     extern "Rust" {

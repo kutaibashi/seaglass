@@ -153,6 +153,19 @@ ai = false
 ai_address = "https://api.anthropic.com"
 ai_model = "claude-opus-5-6"
 
+# Type by speaking. Hold the keys of "speak" and let go when you are done, or press
+# them once to begin and once more to end. It understands English and Arabic, on
+# this computer: nothing you say is sent or kept. The text is put where you type,
+# and Enter stays yours.
+voice = false
+
+# What you speak: "both" finds it out each time. "en" and "ar" are for one of them
+voice_language = "both"
+
+# Names and words it should know, with commas between them. "heard = written"
+# replaces what it keeps getting wrong: "Seaglass, red me = README"
+voice_words = ""
+
 # Empty text takes the keys away. Letters are places on an English keyboard.
 [keys]
 new_session = "Ctrl+Shift+T"
@@ -187,5 +200,6 @@ changes = "Ctrl+Shift+G"
 fold = "Ctrl+Shift+Y"
 show_hints = "Ctrl+Shift+H"
 messages = "Ctrl+Shift+M"
+speak = "Ctrl+Shift+Space"
 # Goes to the first session in the sidebar. 2 to 9 with the same keys go to the others
 go_to = "Ctrl+Shift+1"

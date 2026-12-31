@@ -279,6 +279,8 @@ All of it is optional. The first start asks what you came for and turns on what 
 <summary><b>Writing, selecting, copying</b></summary>
 
 - A click puts the cursor into the command you are typing
+- Type by speaking, in English or Arabic, with a button or a key. It works without the internet, and what you say stays on
+  your computer *(optional)*
 - `Ctrl+Shift+O` copies the last output, or Claude's last reply
 - `Alt` and a drag select a rectangle, such as a column of a table
 - The middle button pastes the selection, the right one opens a menu
@@ -355,7 +357,8 @@ All of it is optional. The first start asks what you came for and turns on what 
 What Seaglass saves stays on your computer, readable only by you, in `~/.local/share/seaglass`
 (`%LOCALAPPDATA%\seaglass` on Windows). Once a day it asks GitHub
 whether there is a newer version. GitHub sees your internet address then, as with any page you open, and nothing about you or
-your sessions. One switch turns that off, and nothing is ever installed by itself. Seaglass reports nothing. Claude Code itself is asked how much of your limits is used, which can be turned off. The helper is the only
+your sessions. One switch turns that off, and nothing is ever installed by itself. Seaglass reports nothing. Claude Code itself is asked how much of your limits is used, which can be turned off. Speech is understood on
+your computer and never saved, and the microphone is on only from your press until you end it. The helper is the only
 part that sends text anywhere, and only after you turned it on and pressed send.
 
 ## Build
@@ -372,7 +375,7 @@ Rust comes from [rustup](https://rustup.rs). Then, in the project's folder:
 ```sh
 rustup toolchain install                    # once: the version named in rust-toolchain.toml
 tools/get-zig.sh                            # once: the compiler for Ghostty's engine
-cmake -B build -G Ninja
+cmake -B build -G Ninja                     # the first time, it also fetches what understands speech, 70 MB
 cmake --build build
 build/app/seaglass                          # try it without installing
 cmake --build build --target package        # build/seaglass_0.3.0_amd64.deb
@@ -412,7 +415,8 @@ selling is not allowed, it is called "source-available" and not "open source" in
 ## Thanks
 
 To [Ghostty](https://ghostty.org) for its engine, to IBM for [Plex](https://github.com/IBM/plex) with its Arabic, to
-[KDE](https://kde.org) and [Qt](https://www.qt.io), and to [Lobe Icons](https://github.com/lobehub/lobe-icons).
+[KDE](https://kde.org) and [Qt](https://www.qt.io), to [Lobe Icons](https://github.com/lobehub/lobe-icons),
+and to [TinyASR](https://github.com/dkaraush/tinyasr), which understands speech.
 
 Seaglass is made by [Kutaiba Shikhani](https://github.com/kutaibashi). It is not connected to Anthropic, OpenAI, Google or
 the other companies whose programs it shows.

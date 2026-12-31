@@ -22,6 +22,7 @@ projects.workspace = true
 pulldown-cmark.workspace = true
 settings.workspace = true
 term.workspace = true
+voice.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

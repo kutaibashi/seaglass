@@ -18,9 +18,11 @@ For a new feature, please open an issue before you write it, so that no work is 
 | `crates/find` | How Arabic is matched, and the small file with everything that can be found |
 | `crates/projects` | Projects, sessions, their order and states, and how they are saved |
 | `crates/settings` | The settings file and the keys |
+| `crates/voice` | Writes down speech. The models come from `tools/get-voices.cmake` |
 | `crates/bridge` | Joins the Rust core to the window. `desk.rs` holds all sessions |
 | `app` | The window: Qt 6, C++ and QML. Its words are in `app/i18n` |
 | `shell` | What Bash tells the terminal about prompts and commands |
+| `third-party` | The work of others that is built in |
 | `packaging` | The icon, the entry in the menu and what the package is made of |
 | `tests/features.txt` | Every feature, and the tests that prove it |
 
@@ -31,6 +33,7 @@ For a new feature, please open an issue before you write it, so that no work is 
 The [README](README.md#build) says how to build. Then:
 
 ```sh
+cmake -P tools/get-voices.cmake             # once, if nothing was built yet
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked
 cargo nextest run --workspace --locked      # the core

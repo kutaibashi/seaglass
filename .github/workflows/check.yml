@@ -29,10 +29,12 @@ jobs:
           path: |
             ~/.cargo/registry
             tools/zig
+            third-party/voices
             target
-          key: core-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'tools/get-zig.sh') }}
+          key: core-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'tools/get-*') }}
       - run: rustup toolchain install
       - run: tools/get-zig.sh
+      - run: cmake -P tools/get-voices.cmake
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked
         env:
@@ -56,8 +58,9 @@ jobs:
           path: |
             ~/.cargo/registry
             tools/zig
+            third-party/voices
             target
-          key: window-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'tools/get-zig.sh') }}
+          key: window-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'tools/get-*') }}
       - name: Qt, KDE and the fonts
         run: |
           sudo apt-get update

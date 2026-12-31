@@ -697,6 +697,14 @@ For programs in a session, if the settings allow it:
         <translation>مربّع يتسع لأسطر كثيرة وصور. ترسل الرسالة حين تكتمل.</translation>
     </message>
     <message>
+        <source>Type by speaking</source>
+        <translation>الكتابة بالكلام</translation>
+    </message>
+    <message>
+        <source>English or Arabic. Press its keys again when you are done.</source>
+        <translation>بالعربية أو الإنجليزية. اضغط مفاتيحها مرة أخرى حين تنتهي.</translation>
+    </message>
+    <message>
         <source>Read Claude&apos;s reply as a page</source>
         <translation>قراءة رد Claude في صفحة</translation>
     </message>
@@ -1791,6 +1799,10 @@ For programs in a session, if the settings allow it:
         <translation>الصعود إلى هذا الأمر: %1</translation>
     </message>
     <message>
+        <source>Type by speaking. Press once to begin and once more to end, or hold it while you speak.</source>
+        <translation>الكتابة بالكلام. اضغط مرة لتبدأ ومرة لتنتهي، أو أبقه مضغوطًا وأنت تتكلم.</translation>
+    </message>
+    <message>
         <source>At 100%, Claude Code shortens the conversation by itself, and details get lost. /compact does it now, at a moment you choose. /clear begins a new one.</source>
         <translation>عند 100% يختصر Claude Code المحادثة من تلقاء نفسه فتضيع منها تفاصيل. الأمر /compact يختصرها الآن في وقت تختاره أنت، والأمر /clear يبدأ محادثة جديدة.</translation>
     </message>
@@ -2175,6 +2187,38 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Large</source>
         <translation>كبيرة</translation>
+    </message>
+    <message>
+        <source>Speaking</source>
+        <translation>الكلام</translation>
+    </message>
+    <message>
+        <source>Type by speaking</source>
+        <translation>الكتابة بالكلام</translation>
+    </message>
+    <message>
+        <source>Hold the keys while you speak, or press them once and once more. Nothing you say leaves this computer.</source>
+        <translation>أبقِ المفاتيح مضغوطة وأنت تتكلم، أو اضغطها مرة لتبدأ ومرة لتنتهي. لا يخرج شيء مما تقوله من هذا الجهاز.</translation>
+    </message>
+    <message>
+        <source>What you speak</source>
+        <translation>لغة الكلام</translation>
+    </message>
+    <message>
+        <source>Arabic is best as it is written, not in dialect</source>
+        <translation>العربية الفصحى أدق من اللهجات</translation>
+    </message>
+    <message>
+        <source>Both</source>
+        <translation>كلتاهما</translation>
+    </message>
+    <message>
+        <source>Words it should know, with commas between them. &quot;heard = written&quot; corrects one.</source>
+        <translation>كلمات عليه أن يعرفها، بينها فواصل. واكتب «المسموع = المكتوب» لتصحيح كلمة.</translation>
+    </message>
+    <message>
+        <source>Seaglass, red me = README</source>
+        <translation>Seaglass، ريد مي = README</translation>
     </message>
     <message>
         <source>Ask before what can&apos;t be undone</source>
@@ -2768,6 +2812,52 @@ For programs in a session, if the settings allow it:
     </message>
 </context>
 <context>
+    <name>SpeakBox</name>
+    <message>
+        <source>Its place is gone, so the text is copied. You can paste it.</source>
+        <translation>لم يعد موضعه موجودًا، فنُسخ النص. يمكنك لصقه.</translation>
+    </message>
+    <message>
+        <source>%1 ends it, Esc throws it away</source>
+        <translation>ينهيه %1، ويلغيه Esc</translation>
+    </message>
+    <message>
+        <source>Let go to end it, Esc throws it away</source>
+        <translation>ارفع يدك لينتهي، ويلغيه Esc</translation>
+    </message>
+    <message>
+        <source>Writing it down…</source>
+        <translation>يكتب ما قلته…</translation>
+    </message>
+    <message>
+        <source>Arabic</source>
+        <translation>العربية</translation>
+    </message>
+    <message>
+        <source>English</source>
+        <translation>الإنجليزية</translation>
+    </message>
+    <message>
+        <source>Throw it away</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Stop and write it down</source>
+        <translation>إنهاء وكتابة ما قلته</translation>
+    </message>
+</context>
+<context>
+    <name>SpeakButton</name>
+    <message>
+        <source>Stop and write it down</source>
+        <translation>إنهاء وكتابة ما قلته</translation>
+    </message>
+    <message>
+        <source>Type by speaking</source>
+        <translation>الكتابة بالكلام</translation>
+    </message>
+</context>
+<context>
     <name>Stepper</name>
     <message>
         <source>Smaller</source>
@@ -2905,6 +2995,45 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Guide</source>
         <translation>الدليل</translation>
+    </message>
+</context>
+<context>
+    <name>Voice</name>
+    <message>
+        <source>There is no microphone that works.</source>
+        <translation>لا يوجد ميكروفون يعمل.</translation>
+    </message>
+    <message>
+        <source>The system doesn&apos;t let Seaglass use the microphone. Its privacy settings can change that.</source>
+        <translation>لا يسمح النظام لـ Seaglass باستخدام الميكروفون. يمكنك تغيير ذلك من إعدادات الخصوصية فيه.</translation>
+    </message>
+    <message>
+        <source>The microphone is gone.</source>
+        <translation>انقطع الميكروفون.</translation>
+    </message>
+    <message>
+        <source>The microphone gives no sound. It may be muted, or another one is chosen in the sound settings.</source>
+        <translation>لا يصل صوت من الميكروفون. قد يكون مكتومًا، أو اختير غيره في إعدادات الصوت.</translation>
+    </message>
+    <message>
+        <source>It stopped, because there were no words for 30 seconds.</source>
+        <translation>توقف الاستماع، لأنه لم يسمع كلامًا منذ 30 ثانية.</translation>
+    </message>
+    <message>
+        <source>It stopped after 10 minutes. Press the keys to go on.</source>
+        <translation>توقف الاستماع بعد 10 دقائق. اضغط المفاتيح لتكمل.</translation>
+    </message>
+    <message>
+        <source>There were no words in it.</source>
+        <translation>لم يُسمع فيه كلام.</translation>
+    </message>
+    <message>
+        <source>What understands speech is missing. Installing Seaglass again brings it back.</source>
+        <translation>ملفات فهم الكلام غير موجودة. أعد تثبيت Seaglass لتعود.</translation>
+    </message>
+    <message>
+        <source>What understands speech is damaged. Installing Seaglass again repairs it.</source>
+        <translation>ملفات فهم الكلام تالفة. أعد تثبيت Seaglass لإصلاحها.</translation>
     </message>
 </context>
 <context>

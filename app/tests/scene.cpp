@@ -10,6 +10,7 @@
 #include <QTimer>
 
 #include "desk.h"
+#include "recording.h"
 #include "interface.h"
 
 namespace {
@@ -368,6 +369,13 @@ int main(int argc, char *argv[])
             desk.press(23, {}, Qt::Key_Tab);
         for (int time = 0; wish.startsWith(QStringLiteral("down=")) && time < word.toInt(); ++time)
             desk.press(116, {}, Qt::Key_Down);
+    }
+    // What is said here comes from a recording.
+    for (const char *language : {"english", "arabic"}) {
+        if (!wishes.contains(QStringLiteral("speak=") + QLatin1StringView(language)))
+            continue;
+        Voice::source = [sound = recorded((QByteArray(language) + ".wav").constData())] { return std::make_unique<Recording>(sound); };
+        desk.press(57, Both, Qt::Key_Space);
     }
     return QGuiApplication::exec();
 }

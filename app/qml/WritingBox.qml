@@ -388,6 +388,13 @@ Rectangle {
                 keys: "Ctrl+Enter"
                 onClicked: writing.send()
             }
+            SpeakButton {
+                objectName: "writingSpeak"
+                anchors.verticalCenter: parent.verticalCenter
+                visible: wanted && !writing.sending
+                workspace: box.workspace
+                into: field
+            }
             IconButton {
                 id: savedButton
 

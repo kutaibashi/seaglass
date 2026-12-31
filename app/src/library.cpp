@@ -56,6 +56,8 @@ constexpr std::array Actions{
            QT_TRANSLATE_NOOP("Library", "Its sessions stand together in the sidebar then.")},
     Action{Workspace::Act::Write, QT_TRANSLATE_NOOP("Library", "Write a long message"),
            QT_TRANSLATE_NOOP("Library", "A box with room for many lines and for pictures. You send it when it is ready.")},
+    Action{Workspace::Act::Speak, QT_TRANSLATE_NOOP("Library", "Type by speaking"),
+           QT_TRANSLATE_NOOP("Library", "English or Arabic. Press its keys again when you are done.")},
     Action{Workspace::Act::Read, QT_TRANSLATE_NOOP("Library", "Read Claude's reply as a page"),
            QT_TRANSLATE_NOOP("Library", "Opens the newest reply beside the session, with real tables and code you can copy.")},
     Action{Workspace::Act::ReadFile, QT_TRANSLATE_NOOP("Library", "Read a Markdown file as a page"),

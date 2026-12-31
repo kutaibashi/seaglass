@@ -107,6 +107,9 @@ class Workspace : public QObject, public QQmlParserStatus
     Q_PROPERTY(QString beginning READ beginning NOTIFY settingsChanged)
     /// Where the helper asks, and which model.
     Q_PROPERTY(QString aiAddress READ aiAddress NOTIFY settingsChanged)
+    /// "both", "en" or "ar", and words that voice typing should know.
+    Q_PROPERTY(QString voiceLanguage READ voiceLanguage NOTIFY settingsChanged)
+    Q_PROPERTY(QString voiceWords READ voiceWords NOTIFY settingsChanged)
     Q_PROPERTY(QString aiModel READ aiModel NOTIFY settingsChanged)
     Q_PROPERTY(bool arrowsFollowText READ arrowsFollowText NOTIFY settingsChanged)
     Q_PROPERTY(QString settingsFile READ settingsFile NOTIFY settingsChanged)
@@ -157,6 +160,7 @@ public:
         Fold,
         Hints,
         Messages,
+        Speak,
         /// To a session, by its place in the sidebar. The first stands for all.
         Go1,
         Go9 = Go1 + 8,
@@ -235,6 +239,8 @@ public:
     bool first() const { return m_desk->is_first(); }
     QString beginning() const;
     QString aiAddress() const { return m_aiAddress; }
+    QString voiceLanguage() const { return m_voiceLanguage; }
+    QString voiceWords() const { return m_voiceWords; }
     QString aiModel() const { return m_aiModel; }
     bool has(QLatin1StringView extra) const { return m_extras.contains(extra); }
     /// Asks the other sessions how often a text is in them.
@@ -524,6 +530,8 @@ private:
     bool m_earlierFolded = false;
     QStringList m_extras;
     QString m_aiAddress;
+    QString m_voiceLanguage;
+    QString m_voiceWords;
     QString m_aiModel;
     QList<AccountLimits> m_limits;
     QString m_editor;

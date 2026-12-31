@@ -60,8 +60,9 @@ string(JOIN ", " CPACK_DEBIAN_PACKAGE_DEPENDS
 # What it was called before. The one replaces the other.
 set(CPACK_DEBIAN_PACKAGE_CONFLICTS arabic-terminal)
 set(CPACK_DEBIAN_PACKAGE_REPLACES arabic-terminal)
-# Without the second, the window that drops down is a window like others.
-set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "fonts-noto-core, qml6-module-org-kde-layershell")
+# Without the second, the window that drops down is a window like others, and
+# without the third nobody hears the microphone. It is looked for only then.
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "fonts-noto-core, qml6-module-org-kde-layershell, libpulse0")
 
 # Fedora. The libraries are found by themselves here, too.
 set(CPACK_RPM_FILE_NAME RPM-DEFAULT)
@@ -78,7 +79,7 @@ string(JOIN ", " CPACK_RPM_PACKAGE_REQUIRES
   ibm-plex-sans-arabic-fonts
   qt6-qtdeclarative
   qt6-qtwayland)
-set(CPACK_RPM_SPEC_MORE_DEFINE "Recommends: google-noto-naskh-arabic-fonts, layer-shell-qt")
+set(CPACK_RPM_SPEC_MORE_DEFINE "Recommends: google-noto-naskh-arabic-fonts, layer-shell-qt, pulseaudio-libs")
 # These folders belong to the system.
 set(CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION
   /usr/libexec /usr/share/applications /usr/share/metainfo /usr/share/licenses /usr/share/icons /usr/share/icons/hicolor

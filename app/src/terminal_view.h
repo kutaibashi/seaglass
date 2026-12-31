@@ -196,6 +196,10 @@ public:
     Q_INVOKABLE bool holdsLine(const QString &line);
     /// Does an act of a session. Returns whether it is one.
     Q_INVOKABLE bool perform(int act);
+    /// A shell is at its prompt, so what comes is a command.
+    Q_INVOKABLE bool waitsForCommand() const;
+    /// Puts there what the person said, as if it was pasted.
+    Q_INVOKABLE void putSpoken(const QString &text);
     /// Opens a file in the editor, and anything else as the desktop does.
     Q_INVOKABLE void open(const QUrl &address, int line) const;
     /// Whether it is a text to read as a page.

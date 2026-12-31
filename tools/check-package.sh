@@ -81,6 +81,11 @@ for size in 16 22 24 32 48 64 72 96 128 192 256 512; do
 done > "$said"
 [ ! -s "$said" ]
 result "its icon is sharp at every size"
+for voice in english.tzf.gz arabic.tzf.gz tongues.bin.gz pauses.onnx.gz; do
+    cmp "third-party/voices/$voice" "build/package-check/root/usr/share/seaglass/voice/$voice" 2>&1
+done > "$said"
+[ ! -s "$said" ]
+result "what understands speech is there"
 
 sed -n 's/^== //p' build/package-check/root/usr/share/doc/seaglass/copyright | sed 's/ (.*//; s/ standard library//' \
     > build/package-check/licences

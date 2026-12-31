@@ -889,6 +889,14 @@ void TerminalView::pasteText(const QString &text)
     (*m_session)->paste(toRust(text.toUtf8()));
 }
 
+bool TerminalView::waitsForCommand() const { return !m_claude && (m_prompt >= 0 || m_typedRow >= 0); }
+
+void TerminalView::putSpoken(const QString &text)
+{
+    // What is said next begins a new word.
+    pasteText(text + u' ');
+}
+
 bool TerminalView::pastePictures()
 {
     const QMimeData *data = QGuiApplication::clipboard()->mimeData();

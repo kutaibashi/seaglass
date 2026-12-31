@@ -61,6 +61,11 @@ desktop-file-validate /usr/share/applications/seaglass.desktop > "$said" 2>&1
 result "the entry in the menu"
 appstreamcli validate --no-net /usr/share/metainfo/io.github.kutaibashi.Seaglass.metainfo.xml > "$said" 2>&1
 result "the description for software centres"
+for voice in english.tzf.gz arabic.tzf.gz tongues.bin.gz pauses.onnx.gz; do
+    cmp "third-party/voices/$voice" "/usr/share/seaglass/voice/$voice" 2>&1
+done > "$said"
+[ ! -s "$said" ]
+result "what understands speech is there"
 sed -n 's/^== //p' /usr/share/licenses/seaglass/copyright | sed 's/ (.*//; s/ standard library//' > build/rpm-licences
 sed 's/ standard library//' build/copyright-names | grep -vxFf build/rpm-licences > "$said"
 [ ! -s "$said" ] && [ -s build/copyright-names ]

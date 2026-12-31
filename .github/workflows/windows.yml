@@ -41,6 +41,7 @@ jobs:
           New-Item -ItemType Directory -Force target\debug\deps | Out-Null
           Copy-Item tools\conpty\* target\debug
           Copy-Item tools\conpty\* target\debug\deps
+          cmake -P tools/get-voices.cmake
       - uses: taiki-e/install-action@v2
         with:
           tool: nextest

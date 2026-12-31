@@ -1185,6 +1185,99 @@ Item {
                         on: panel.workspace.arrowsFollowText
                         onTurned: panel.change("arrows_follow_text", !on)
                     }
+                    Heading {
+                        text: qsTr("Speaking")
+                    }
+                    Extra {
+                        id: voice
+
+                        key: "voice"
+                        picture: "voice"
+                        text: qsTr("Type by speaking")
+                        keys: panel.workspace.keysOf(Workspace.Act.Speak)
+                        note: qsTr("Hold the keys while you speak, or press them once and once more. Nothing you say leaves this computer.")
+                    }
+                    Setting {
+                        text: qsTr("What you speak")
+                        note: qsTr("Arabic is best as it is written, not in dialect")
+                        control: speech
+                        visible: fits && (voice.on || panel.wanted !== "")
+
+                        Picker {
+                            id: speech
+
+                            objectName: "voiceLanguage"
+                            name: qsTr("What you speak")
+                            choices: [
+                                {
+                                    value: "both",
+                                    text: qsTr("Both")
+                                },
+                                {
+                                    value: "ar",
+                                    text: "العربية"
+                                },
+                                {
+                                    value: "en",
+                                    text: "English"
+                                }
+                            ]
+                            value: panel.workspace.voiceLanguage
+                            onPicked: value => panel.change("voice_language", value)
+                        }
+                    }
+                    Setting {
+                        id: spokenRow
+
+                        text: qsTr("Words it should know, with commas between them. \"heard = written\" corrects one.")
+                        below: true
+                        control: spoken
+                        visible: fits && (voice.on || panel.wanted !== "")
+
+                        Rectangle {
+                            width: spokenRow.width
+                            height: 38
+                            radius: Look.control
+                            color: Look.button
+                            border.width: spoken.activeFocus ? 2 : 1
+                            border.color: spoken.activeFocus ? Look.focus : Look.edge
+
+                            TextInput {
+                                id: spoken
+
+                                function keep() {
+                                    if (text !== panel.workspace.voiceWords)
+                                        panel.change("voice_words", text);
+                                }
+
+                                objectName: "voiceWords"
+                                anchors.fill: parent
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 12
+                                verticalAlignment: TextInput.AlignVCenter
+                                clip: true
+                                selectByMouse: true
+                                maximumLength: 1000
+                                color: Look.text
+                                selectionColor: Look.focus
+                                selectedTextColor: Look.inkOnFocus
+                                text: panel.workspace.voiceWords
+                                Accessible.name: spokenRow.text
+                                onEditingFinished: keep()
+                                onActiveFocusChanged: if (!activeFocus)
+                                    keep()
+                            }
+                            Text {
+                                anchors.fill: spoken
+                                visible: spoken.text === "" && spoken.preeditText === ""
+                                horizontalAlignment: Text.AlignLeft
+                                verticalAlignment: Text.AlignVCenter
+                                elide: Text.ElideRight
+                                color: Look.dim
+                                text: qsTr("Seaglass, red me = README")
+                            }
+                        }
+                    }
                 }
                 Group {
                     itemId: 2

@@ -44,6 +44,9 @@ Window {
         case Workspace.Act.Messages:
             panel?.toggleMessages();
             break;
+        case Workspace.Act.Speak:
+            speaking.begin(false, null);
+            break;
         case Workspace.Act.Close:
             closeRequested();
             break;
@@ -82,6 +85,8 @@ Window {
     }
 
     WindowKeys {
+        id: keys
+
         anchors.fill: parent
         focus: true
         workspace: own.workspace
@@ -109,6 +114,15 @@ Window {
 
             anchors.fill: parent
             anchors.margins: Look.gap
+        }
+        SpeakBox {
+            id: speaking
+
+            LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
+            LayoutMirroring.childrenInherit: true
+            workspace: own.workspace
+            keys: keys
+            session: own.panel?.view ?? null
         }
     }
 }

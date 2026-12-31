@@ -20,6 +20,9 @@ endif()
 qt_standard_project_setup(REQUIRES 6.10)
 set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
 
+# What understands speech.
+include(tools/get-voices.cmake)
+
 # The Rust core. Cargo knows best whether anything changed, so it always runs.
 find_program(CARGO cargo HINTS "$ENV{HOME}/.cargo/bin" "$ENV{USERPROFILE}/.cargo/bin" REQUIRED)
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")

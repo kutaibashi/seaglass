@@ -417,6 +417,18 @@ Rectangle {
                 height: 30
                 spacing: 2
 
+                // Where a box is open for writing, it has one of its own.
+                SpeakButton {
+                    id: speaks
+
+                    objectName: "pageSpeak"
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: wanted && !writing.visible && !commands.visible
+                    implicitWidth: 30
+                    implicitHeight: 30
+                    workspace: panel.workspace
+                    into: view
+                }
                 Tool {
                     objectName: "pageMessages"
                     visible: panel.claude && panel.wide
@@ -811,6 +823,20 @@ Rectangle {
         anchors.bottom: holder.bottom
         anchors.bottomMargin: panel.raised
         view: view
+    }
+    Tip {
+        objectName: "speakTip"
+        visible: speaks.hovered && speaks.visible && !speaks.listens
+        z: 5
+        anchors.right: parent.right
+        anchors.rightMargin: 12
+        anchors.top: header.bottom
+        longest: Math.min(420, panel.width - 24)
+        text: {
+            const keys = panel.workspace.keysOf(Workspace.Act.Speak);
+            const how = qsTr("Type by speaking. Press once to begin and once more to end, or hold it while you speak.");
+            return keys === "" ? how : how + " " + panel.workspace.isolated(keys);
+        }
     }
     Tip {
         objectName: "fullTip"

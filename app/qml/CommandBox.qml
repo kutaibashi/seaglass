@@ -128,7 +128,7 @@ Rectangle {
         anchors.topMargin: 10
         anchors.bottomMargin: 10
         anchors.leftMargin: 34
-        anchors.rightMargin: 8
+        anchors.rightMargin: speaks.visible ? 44 : 8
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         contentWidth: width
@@ -147,6 +147,10 @@ Rectangle {
             /// It is not the person who writes.
             property bool own: false
 
+            /// What is said here is a command.
+            function waitsForCommand(): bool {
+                return true;
+            }
             function write(words: string) {
                 own = true;
                 text = words;
@@ -247,6 +251,17 @@ Rectangle {
             color: Look.dim
             text: qsTr("Command for Bash. Esc goes on in Bash itself.")
         }
+    }
+    SpeakButton {
+        id: speaks
+
+        objectName: "commandSpeak"
+        anchors.right: parent.right
+        anchors.rightMargin: 6
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 5
+        workspace: box.workspace
+        into: field
     }
     Rectangle {
         id: found

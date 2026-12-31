@@ -114,6 +114,12 @@ def main():
     text += part("Lobe Icons", "https://github.com/lobehub/lobe-icons\nThe marks of the AIs. They belong to those who make "
                  "the programs, and only say which one runs.", [ROOT / "packaging/assistants/LICENSE"])
     text += part("tldr-pages", "https://github.com/tldr-pages/tldr", [ROOT / "packaging/tldr/LICENSE"])
+    text += part("miniaudio", "https://github.com/mackron/miniaudio", [ROOT / "third-party/miniaudio/LICENSE"])
+    text += part("The voices of TinyASR", "https://github.com/dkaraush/tinyasr\nWhat understands speech, under the licence of "
+                 "TinyASR. It learned from YODAS (https://huggingface.co/datasets/espnet/yodas), CC BY 3.0.",
+                 [ROOT / "third-party/tinyasr/LICENSE"])
+    text += part("Silero VAD", "https://github.com/snakers4/silero-vad\nIt hears where speech begins and ends.",
+                 [ROOT / "packaging/voices/Silero-LICENSE"])
     rust = pathlib.Path(tool("rustc", "--print", "sysroot").strip())
     # From rustup they lie in the first, from Arch in the second.
     places = [rust / "share/doc" / name / "licenses" for name in ("rust", "rustc")]
@@ -132,7 +138,8 @@ def main():
                      "https://download.qt.io/archive/qt/. You may put your own build of them in their place.",
                      [licences / "LGPL-3.0.txt", licences / "GPL-3.0.txt"])
     pathlib.Path(sys.argv[1]).write_text(text, encoding="utf-8")
-    names = ["Ghostty", "uucode", "simdutf", "highway", "wuffs", "Zig", "Lobe Icons", "tldr-pages", "Rust standard library"]
+    names = ["Ghostty", "uucode", "simdutf", "highway", "wuffs", "Zig", "Lobe Icons", "tldr-pages", "miniaudio",
+             "The voices of TinyASR", "Silero VAD", "Rust standard library"]
     names += [library["name"] for library in libraries]
     pathlib.Path(sys.argv[2]).write_text("\n".join(names) + "\n", encoding="utf-8")
 

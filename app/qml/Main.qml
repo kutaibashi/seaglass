@@ -100,6 +100,10 @@ Window {
             if (stage.current)
                 stage.current.view.perform(act);
             break;
+        case Workspace.Act.Speak:
+            // From the search, which gives the keyboard back first.
+            Qt.callLater(() => speaking.begin(false, null));
+            break;
         case Workspace.Act.Rename:
         case Workspace.Act.Projects:
             if (!sidebar.visible)
@@ -859,6 +863,15 @@ Window {
                 keys.holdEnter();
                 window.giveFocus();
             }
+        }
+        SpeakBox {
+            id: speaking
+
+            LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
+            LayoutMirroring.childrenInherit: true
+            workspace: workspace
+            keys: keys
+            session: stage.current?.view ?? null
         }
     }
     Updates {
