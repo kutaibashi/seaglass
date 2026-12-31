@@ -32,9 +32,11 @@ mod post;
 mod reading;
 mod recent;
 mod rows;
+mod servers;
 mod speaking;
 mod view;
 mod watcher;
+mod ways;
 
 use desk::{Desk, Keeping, can_have_keys, key_name, plain, usual_act, usual_keys};
 use differ::{Differ, open_differ};
@@ -352,6 +354,8 @@ mod ffi {
         fresh: bool,
         /// Hidden signs are the reason; otherwise the lines are.
         hidden_controls: bool,
+        /// It would run something that can't be read in it.
+        runs_unseen: bool,
         shown: String,
         text: String,
     }
@@ -519,6 +523,9 @@ mod ffi {
         words: String,
         /// Where it serves pages on this computer, or empty.
         address: String,
+        /// It is on a server, and which one, if its command says so.
+        on_server: bool,
+        server: String,
         /// The command that ran last, where the person writes commands.
         last: String,
         /// How long it has stood like this, or -1 when that says nothing. At rest,
@@ -646,6 +653,8 @@ mod ffi {
     #[derive(Debug)]
     enum AlertKind {
         NeedsYou,
+        /// It was told before, and nobody has looked.
+        StillNeedsYou,
         ReplyFinished,
         CommandFinished,
         CommandFailed,
@@ -672,6 +681,35 @@ mod ffi {
         /// The settings file was changed.
         settings: bool,
         alerts: Vec<AlertData>,
+        /// There is a shorter way for what was done.
+        ways: Vec<LongWay>,
+    }
+
+    /// What can be done the long way.
+    #[derive(Debug)]
+    enum LongWay {
+        None,
+        /// Copying and pasting by the menu.
+        Copy,
+        Paste,
+        /// Going to other sessions with the mouse.
+        Sessions,
+        /// Turning the wheel for a long way up.
+        Scroll,
+        /// Finding an earlier conversation with Claude Code itself.
+        Resume,
+        /// Looking at changes as text.
+        Changes,
+        /// Typing the same long command again.
+        Saved,
+    }
+
+    /// A server of the person, by the name they gave it.
+    #[derive(Debug, PartialEq, Eq)]
+    struct ServerData {
+        name: String,
+        /// Who one is there and its address, as far as that is known.
+        place: String,
     }
 
     #[derive(Debug)]
@@ -1261,6 +1299,9 @@ mod ffi {
         day_colours: String,
         solid_panels: bool,
         alerts: bool,
+        remind: bool,
+        clean_copy: bool,
+        shorter_ways: bool,
         arrows_follow_text: bool,
         keep_output: bool,
         stay_awake: bool,
@@ -1319,6 +1360,12 @@ mod ffi {
         fn usual_act(place: u32, shift: bool, ctrl: bool, alt: bool, meta: bool) -> ActKind;
         /// The keys of an act, as people write them.
         fn keys_of(self: &Desk, act: ActKind) -> String;
+        /// Something was done the long way. Returns whether to tell of the short one.
+        fn went_long(self: &mut Desk, way: LongWay) -> bool;
+        /// Keys did it, so the person knows them.
+        fn went_short(self: &mut Desk, act: ActKind);
+        /// The servers with a name. None while the person doesn't want them.
+        fn servers(self: &mut Desk) -> Vec<ServerData>;
         fn usual_keys(act: ActKind) -> String;
         /// The commands of the AIs that a session can be known by.
         fn assistants() -> Vec<String>;
@@ -2061,7 +2108,12 @@ impl Session {
     }
 
     fn paste(&self, text: &str) {
-        self.session.send(Command::Paste(text.to_owned()));
+        let paste = if explain::pasted::runs_unseen(text) {
+            Command::PasteUnseen
+        } else {
+            Command::Paste
+        };
+        self.session.send(paste(text.to_owned()));
     }
 
     fn paste_anyway(&self, text: &str) {
@@ -2074,6 +2126,7 @@ impl Session {
             .map_or_else(ffi::Question::default, |question| ffi::Question {
                 fresh: true,
                 hidden_controls: question.reason == Reason::HiddenControls,
+                runs_unseen: question.reason == Reason::RunsUnseen,
                 shown: question.shown,
                 text: question.text,
             })

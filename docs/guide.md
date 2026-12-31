@@ -178,6 +178,16 @@ A click in the command you are typing puts the cursor there. The middle button p
 opens a menu. Drop a file on a session to get its path. Rest on a link to see where it leads. Drag the gap between two
 sessions to give one of them more room; two clicks make them equal again.
 
+What you copy from Claude comes as whole paragraphs, without the margin and the lines broken at the edge of the window, and a
+table goes into a spreadsheet as cells. With `Alt` held while you select, you copy exactly what you see. A code line that Claude
+Code itself has cut off with "…" stays cut off.
+
+A command that downloads something and runs it at once, such as `curl … | sh`, is shown before it is pasted. "Paste anyway" puts
+it at the prompt, where it waits for your `Enter`.
+
+Once you have done something the long way several times, such as pasting with the menu, a line says once that there is a key for
+it. "Tell me of shorter ways" in the settings turns that off.
+
 The keys work with the Arabic layout too. The strip at the top moves the window, its edges resize it, and a double
 click makes it fill the screen.
 
@@ -215,6 +225,8 @@ until the version after that. Once another version is installed, "Restart" opens
 | `fold_output` | `Ctrl+Shift+Y` folds the output by commands and shows only lines with your words |
 | `hints` | `Ctrl+Shift+H` puts letters on paths and links: a letter copies one, with `Shift` it opens |
 | `tray` | A sign beside the clock says who waits |
+| `alert_sound` | A message about a session can be heard. It stands with the alerts |
+| `servers` | The search has the servers from `~/.ssh/config` and puts `ssh NAME` at the prompt. A session on a server has a sign |
 | `more_windows` | A session can have a window of its own |
 | `drop_down` | One key brings a session down from the upper edge. The desktop asks you for the key |
 | `fixes` | After a common mistake, a line below the prompt says what helps. `Tab` puts it there |

@@ -100,6 +100,31 @@ private Q_SLOTS:
         QTRY_COMPARE(textRows(desk.view).last(), QStringLiteral("me>"));
     }
 
+    void aShorterWayIsToldOnce()
+    {
+        const Home home;
+        prepare(home);
+        QGuiApplication::clipboard()->setText(QStringLiteral("a"));
+        const Desk desk;
+        QVERIFY(ready(desk));
+        const auto paste = [&](const QString &all) {
+            QTest::mouseClick(desk.window, Qt::RightButton, {}, Desk::centre(desk.view));
+            QTRY_VERIFY(menuItem(desk, QStringLiteral("Paste")));
+            desk.click(menuItem(desk, QStringLiteral("Paste")));
+            QTRY_COMPARE(textRows(desk.view).last(), QStringLiteral("me> ") + all);
+            QTRY_VERIFY(!menuItem(desk, QStringLiteral("Paste")));
+        };
+        paste(QStringLiteral("a"));
+        paste(QStringLiteral("aa"));
+        QVERIFY(!part(desk, "toastText"));
+        paste(QStringLiteral("aaa"));
+        QTRY_COMPARE(textOf(desk, "toastText"), QStringLiteral("\u2068Ctrl+Shift+V\u2069 pastes, too."));
+        QTRY_VERIFY_WITH_TIMEOUT(!part(desk, "toastText"), 9000);
+        paste(QStringLiteral("aaaa"));
+        QTest::qWait(200);
+        QVERIFY(!part(desk, "toastText"));
+    }
+
     void oneKeyCopiesTheLastOutput()
     {
         const Home home;

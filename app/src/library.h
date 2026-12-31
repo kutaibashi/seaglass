@@ -54,7 +54,7 @@ public:
     /// Every act that keys can do: `act`, `text` and `keys`.
     Q_INVOKABLE QVariantList shortcuts() const;
     /// Those from conversations on are found by another thread, a moment later.
-    enum class Group { Tasks, Places, Actions, Settings, Saved, Talks, Commands, Files, Start };
+    enum class Group { Tasks, Places, Actions, Settings, Saved, Talks, Commands, Files, Start, Servers };
     Q_ENUM(Group)
     enum class Kind { All, Sessions, Actions, Settings, Talks, Commands, Files };
     Q_ENUM(Kind)
@@ -145,6 +145,8 @@ private:
         int state = -1;
         /// The AI in a session.
         QString assistant;
+        /// A server, or a session on one.
+        bool onServer = false;
         bool isCode = false;
         bool failed = false;
         /// Of a session, a project or an act. Of a conversation, the session
@@ -179,6 +181,7 @@ private:
     Rows saved() const;
     /// What a beginner may want to do, in plain words.
     Rows tasks() const;
+    Rows servers() const;
     /// Conversations, without those whose session is listed.
     Rows talks(const Rows &places) const;
     Rows files() const;

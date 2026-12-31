@@ -86,6 +86,32 @@ Item {
                 new: [box(50, 3, 43, 17, "notice", 3, "rim"), box(54, 8.5, 6, 6, "waits", 3), words(64, 7, 22, "text"), words(64, 13, 15)],
                 from: -8
             },
+            remind: {
+                base: [...room(), ...text, box(50, 3, 43, 17, "notice", 3, "rim", 0.5), words(64, 10, 18)],
+                new: [box(44, 24, 43, 17, "notice", 3, "rim"), box(48, 29.5, 6, 6, "waits", 3), words(58, 28, 22, "text"), words(58, 34, 15)],
+                from: -8
+            },
+            sound: {
+                base: [...room(), box(34, 14, 48, 32, "notice", 3, "rim"), path("M42 27h4l6-5v16l-6-5h-4z", "dim", 0, "text")],
+                new: [path("M58 25a7 7 0 0 1 0 10M63 21a13 13 0 0 1 0 18", "focus", 2)],
+                from: 0
+            },
+            clean: {
+                base: room(),
+                old: [words(36, 14, 40), words(36, 21, 34), words(36, 28, 40), words(36, 35, 26)],
+                new: [words(28, 14, 60, "text"), words(28, 21, 60, "text"), words(28, 28, 22, "text"), box(28, 37, 16, 7, "", 1, "focus"), box(46, 37, 16, 7, "", 1, "focus"), box(64, 37, 16, 7, "", 1, "focus")],
+                from: 0
+            },
+            shorter: {
+                base: [...room(), ...text],
+                new: [box(34, 42, 50, 11, "notice", 5, "rim"), box(38, 44.5, 14, 6, "focus"), words(56, 46, 22, "text")],
+                from: 5
+            },
+            servers: {
+                base: room(),
+                new: [box(30, 11, 56, 38, "notice", 3, "rim"), path("M35 17h9v5h-9zM35 24h9v5h-9z", "focus", 1.2), words(49, 21, 24, "text"), path("M35 34h9v5h-9zM35 41h9v5h-9z", "dim", 1.2), words(49, 38, 30)],
+                from: 5
+            },
             keepRunning: {
                 base: [box(20, 4, 72, 38, "side", 4, "rim", 0.5), path("M82 9l5 5m0-5-5 5", "dim")],
                 new: [box(4, 26, 58, 30, "session", 4, "focus"), words(11, 34, 30, "text"), words(11, 42, 22), path("M50 44a5 5 0 1 1-5-5", "finished")],

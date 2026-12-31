@@ -40,11 +40,15 @@ pub enum Extra {
     Ai,
     /// One key writes down what is said.
     Voice,
+    /// Alerts of the desktop can be heard.
+    AlertSound,
+    /// The servers of the person, in the search.
+    Servers,
 }
 
 impl Extra {
     /// All of them, in the order of the settings.
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 20] = [
         Self::Guide,
         Self::Careful,
         Self::EasyCopy,
@@ -63,6 +67,8 @@ impl Extra {
         Self::PressAnswers,
         Self::Ai,
         Self::Voice,
+        Self::AlertSound,
+        Self::Servers,
     ];
 
     /// What it is called in the settings file.
@@ -87,6 +93,8 @@ impl Extra {
             Self::PressAnswers => "press_answers",
             Self::Ai => "ai",
             Self::Voice => "voice",
+            Self::AlertSound => "alert_sound",
+            Self::Servers => "servers",
         }
     }
 

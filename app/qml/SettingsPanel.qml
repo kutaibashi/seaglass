@@ -1291,6 +1291,22 @@ Item {
                         onTurned: panel.change("alerts", !on)
                     }
                     Toggle {
+                        key: "remind"
+                        picture: "remind"
+                        visible: panel.workspace.alerts
+                        text: qsTr("Remind me of a question")
+                        note: qsTr("Once more, when nobody has looked at it for three minutes")
+                        on: panel.workspace.remind
+                        onTurned: panel.change("remind", !on)
+                    }
+                    Extra {
+                        key: "alert_sound"
+                        picture: "sound"
+                        visible: panel.workspace.alerts
+                        text: qsTr("A sound with the message")
+                        note: qsTr("The one your desktop has for new messages")
+                    }
+                    Toggle {
                         key: "keepRunning"
                         picture: "keepRunning"
                         text: qsTr("Go on when the window closes")
@@ -1374,6 +1390,14 @@ Item {
                         note: qsTr("Press an answer instead of typing its number")
                     }
                     Toggle {
+                        key: "clean_copy"
+                        picture: "clean"
+                        text: qsTr("Copy whole paragraphs from Claude")
+                        note: qsTr("Without the margin and the broken lines. Tables go into a spreadsheet. With Alt held, you copy exactly what you see.")
+                        on: panel.workspace.cleanCopy
+                        onTurned: panel.change("clean_copy", !on)
+                    }
+                    Toggle {
                         key: "awake"
                         picture: "awake"
                         text: qsTr("Stay awake while Claude works")
@@ -1390,6 +1414,14 @@ Item {
                         picture: "guide"
                         text: qsTr("Explain what is going on")
                         note: qsTr("A line at the foot explains commands and errors, until you know them")
+                    }
+                    Toggle {
+                        key: "shorter_ways"
+                        picture: "shorter"
+                        text: qsTr("Tell me of shorter ways")
+                        note: qsTr("One line, once, after you did something the long way several times")
+                        on: panel.workspace.shorterWays
+                        onTurned: panel.change("shorter_ways", !on)
                     }
                     Extra {
                         key: "careful"
@@ -1520,6 +1552,12 @@ Item {
                     }
                     Heading {
                         text: qsTr("Windows and sidebar")
+                    }
+                    Extra {
+                        key: "servers"
+                        picture: "servers"
+                        text: qsTr("My servers in the search")
+                        note: qsTr("Those in ~/.ssh/config. The command is put at the prompt, and a session on a server has a sign.")
                     }
                     Extra {
                         key: "more_windows"

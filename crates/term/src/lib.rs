@@ -31,6 +31,7 @@ mod session;
 mod shell;
 pub mod signals;
 pub mod status;
+mod tidy;
 mod wire;
 
 pub use bell::Bell;

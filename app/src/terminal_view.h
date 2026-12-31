@@ -124,6 +124,8 @@ public:
         SeveralLines,
         /// Hidden signs change the order of the letters in a paste.
         HiddenInPaste,
+        /// A paste would run something that can't be read in it.
+        RunsUnseen,
         /// The same, in a text that is on the clipboard already.
         HiddenInCopy,
         /// A link names another address than the one it leads to.
@@ -365,6 +367,7 @@ private:
     /// Whether the session has a use for this when it is dropped.
     bool takes(const QMimeData &data) const;
     /// Asks where the link under the mouse leads.
+    void noteTurn(int lines);
     void lookForLink();
     void setPointed(const QString &address);
     void takeMatches();
@@ -486,6 +489,8 @@ private:
     quint32 m_turn = 0;
     /// How far the wheel turned without filling a line.
     int m_turned = 0;
+    /// How many lines it was turned up without a way down.
+    int m_turnedUp = 0;
     std::vector<core::Selected> m_selected;
     std::vector<core::FoundCells> m_found;
     core::Matches m_matches{};

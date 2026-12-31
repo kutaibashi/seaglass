@@ -27,14 +27,19 @@ void Alerts::listen()
     listen(QStringLiteral("NotificationClosed"), SLOT(closed(uint)));
 }
 
-void Alerts::show(int session, const QString &head, const QString &body, bool stays)
+void Alerts::show(int session, const QString &head, const QString &body, bool stays, bool heard)
 {
     QDBusMessage message = call(QStringLiteral("Notify"));
+    QVariantMap hints{{QStringLiteral("desktop-entry"), QStringLiteral("seaglass")}};
+    if (heard)
+        // A name that every desktop has a sound for.
+        hints.insert(QStringLiteral("sound-name"), QStringLiteral("message-new-instant"));
+    else
+        hints.insert(QStringLiteral("suppress-sound"), true);
     message << QStringLiteral("Seaglass") << m_shown.value(session).id << QStringLiteral("utilities-terminal") << head
             // The desktop reads the body as a kind of HTML, and programs wrote it.
             << body.toHtmlEscaped() << QStringList{QStringLiteral("default"), tr("Show")}
-            << QVariantMap{{QStringLiteral("suppress-sound"), true},
-                           {QStringLiteral("desktop-entry"), QStringLiteral("seaglass")}}
+            << hints
             << (stays ? 0 : -1);
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, session] {

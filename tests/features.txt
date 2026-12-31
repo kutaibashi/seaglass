@@ -177,6 +177,9 @@ Copying gives the text as it was received, and warns of hidden signs
     claude a drag with Shift over the reply copies it
     core term::session copying_nothing_never_interrupts_a_program
     window mouse fixedShapesAreCopiedAsLetters
+What is copied from an AI is whole paragraphs without a margin, and its tables go into a spreadsheet
+    core term tidy
+    core bridge desk::what_is_copied_from_an_ai_has_no_margin
 Ctrl+Shift+O copies the last output, or Claude's last reply
     core term::bash the_last_output_is_copied_whole_and_marked
     core term::bash a_command_that_said_nothing_is_passed_over
@@ -199,13 +202,16 @@ The middle button pastes what was selected, the right one opens a menu
 A file dropped on a session gives its path
     window everyday aDroppedFileGivesItsPath
     window everyday aBackslashNeverStandsInQuotes
-Pasting goes straight in, unless it would run at once or hides something
+Pasting goes straight in, unless it would run at once, hides something or starts what nobody can read
     core term paste
     core term::session a_paste_is_marked_for_programs_that_want_it
     core term::session a_doubtful_paste_waits_for_a_word
     core term::bash lines_that_would_run_at_once_are_shown_first
     window notice anOrdinaryPasteGoesStraightIn
     window notice aDoubtfulPasteIsShownFirst
+    core explain pasted
+    core term::bash what_runs_unseen_waits_at_the_prompt
+    window notice aCommandThatRunsWhatNobodySeesIsShownFirst
     window notice everyLineOfALongPasteCanBeRead
     tour paste
     tour paste-that-asks
@@ -643,6 +649,9 @@ The desktop tells you about a session out of sight, once, and takes it back
     claude looking at it takes that back
     claude its question, out of sight, is told by the desktop
 
+A question that nobody has looked at is told once more, and can be heard, if wanted
+    core bridge desk::a_question_nobody_looked_at_is_told_once_more
+    window alerts aQuestionNobodyLooksAtIsToldOnceMore
 The answers below a question of Claude can be pressed, if wanted: the number is typed and nothing more
     core claude choices
     core bridge view::the_answers_of_claude_are_told_while_the_end_is_in_sight
@@ -931,6 +940,12 @@ Arabic is found however it is spelled
 Ctrl+Shift+K goes to a session or project
     window palette theKeyForSwitchingFindsSessionsAndProjectsOnly
     tour switch-to
+The servers of the person are in the search, and a session on one has a sign, if wanted
+    core bridge servers
+    window palette aServerIsFoundAndItsSessionHasASign
+Somebody who takes the long way several times is told once of a shorter one
+    core bridge ways
+    window everyday aShorterWayIsToldOnce
 Ctrl+Shift+F finds in the session, counts and marks
     core term::search
     window find placesAreCountedAndMarked

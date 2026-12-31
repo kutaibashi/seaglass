@@ -206,6 +206,7 @@ All of it is optional. The first start asks what you came for and turns on what 
 - A Claude account for each project
 - Other programs can run a command in it (`seaglass -e COMMAND`), so it can be the default terminal
 - A second start uses the open window
+- Your servers from `~/.ssh/config` in the search, and a sign on each session that is on one *(optional)*
 - The last printed line below each session *(optional)*
 - A session in a window of its own *(optional)*
 - A session that comes down from the upper edge with one key *(optional)*
@@ -219,6 +220,7 @@ All of it is optional. The first start asks what you came for and turns on what 
 - Every session shows whether it needs you, works, failed or finished
 - The bar at the top turns amber and leads to the one that waits
 - The desktop tells you about sessions out of sight, once, and takes the message back
+- A question that nobody has looked at for three minutes is told once more, with a sound if you like
 - The progress that a program reports, in the sidebar and above its session
 - Messages from any program, if you can't see it and not too often
 - A sign beside the clock that says who waits *(optional)*
@@ -284,7 +286,8 @@ All of it is optional. The first start asks what you came for and turns on what 
 - `Ctrl+Shift+O` copies the last output, or Claude's last reply
 - `Alt` and a drag select a rectangle, such as a column of a table
 - The middle button pastes the selection, the right one opens a menu
-- A paste that would run at once or hides something is shown first
+- What you copy from Claude is whole paragraphs, without its margin and broken lines, and its tables go into a spreadsheet
+- A paste that would run at once, hides something, or downloads and runs something is shown first
 - A file dropped on a session gives its path, and Claude gets a dropped picture
 - `Ctrl` and a click open links and files, at their line in your editor
 - A link says where it leads, also when its text says something else
@@ -295,6 +298,7 @@ All of it is optional. The first start asks what you came for and turns on what 
 - Letters on paths and links, to copy or open them without the mouse *(optional)*
 - A box with suggestions for writing commands *(optional)*
 - After a common mistake, a line that says what could help *(optional)*
+- Once you have done something the long way several times, a line tells you the key for it, once
 
 </details>
 

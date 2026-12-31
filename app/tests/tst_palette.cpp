@@ -368,6 +368,43 @@ private Q_SLOTS:
         QTRY_COMPARE(home.read("home/ran"), "x\nx\n");
     }
 
+    void aServerIsFoundAndItsSessionHasASign()
+    {
+        const Home home;
+        prepare(home);
+        home.write("home/.ssh/config", "Host web\n  HostName web.example.org\n  User me\nHost *\n  User x\n");
+        home.write("home/bin/ssh", "#!/bin/bash\necho \"at $1\" >> ~/went\nread -r line\n");
+        QFile::setPermissions(home.path("home/bin/ssh"), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        const Desk desk;
+        QVERIFY(ready(desk));
+        // Not everybody has some, so nobody sees them unasked.
+        look(desk, QStringLiteral("example.org"));
+        QTest::qWait(300);
+        QVERIFY(!rowOf(desk, QStringLiteral("web")));
+        desk.press(1, {}, Qt::Key_Escape, QStringLiteral("\x1b"));
+        QVERIFY(desk.workspace->changeSetting(QStringLiteral("servers"), QStringLiteral("true")));
+        QTRY_VERIFY(desk.workspace->extras().contains(QStringLiteral("servers")));
+        look(desk, QStringLiteral("example.org"));
+        QTRY_COMPARE(chosen(desk), QStringLiteral("web"));
+        go(desk);
+        QTRY_COMPARE(textRows(desk.view).last(), QStringLiteral("me> ssh web"));
+        QVERIFY(!QFile::exists(home.path("home/went")));
+        const auto sign = [&] { return desk.in(desk.row(desk.workspace->focused()), "rowIcon")->property("onServer").toBool(); };
+        QVERIFY(!sign());
+        // An Enter right after it would be the second press of an unsure finger.
+        QTest::qWait(500);
+        go(desk);
+        QTRY_COMPARE(home.read("home/went"), "at web\n");
+        QTRY_VERIFY(sign());
+        look(desk, QStringLiteral("ssh web"));
+        QTRY_VERIFY(!found(desk).isEmpty() && desk.in(found(desk).constFirst(), "foundIcon")->property("onServer").toBool());
+        desk.press(1, {}, Qt::Key_Escape, QStringLiteral("\x1b"));
+        QTRY_VERIFY(!isOpen(desk) && hasKeyboard(desk));
+        QTest::qWait(600);
+        go(desk);
+        QTRY_VERIFY(!sign());
+    }
+
     void actionsAreFoundInBothLanguagesAndDone()
     {
         const Home home;

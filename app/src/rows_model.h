@@ -53,6 +53,8 @@ public:
         bool keeps = true;
         /// Of a session: only if it is another one than that of its project.
         QString branch;
+        /// It is on a server, which then stands in the place of the branch.
+        bool onServer = false;
         /// What was said there last, or what the AI does or asks.
         QString words;
         /// Where it serves pages on this computer, or empty.

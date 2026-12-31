@@ -45,6 +45,11 @@ void Alerts::tell(int session, int kind, int code, const QString &text)
     case core::AlertKind::NeedsYou:
         head = m_workspace->needsYou(session);
         break;
+    case core::AlertKind::StillNeedsYou:
+        // The desktop shows it anew only when the one before is gone.
+        takeBack(session);
+        head = m_workspace->stillNeedsYou(session);
+        break;
     case core::AlertKind::ReplyFinished:
         head = m_workspace->finishedReply(session);
         break;
@@ -62,9 +67,10 @@ void Alerts::tell(int session, int kind, int code, const QString &text)
         break;
     }
     // A question stays until it is seen.
-    const bool stays = static_cast<core::AlertKind>(kind) == core::AlertKind::NeedsYou;
+    const auto what = static_cast<core::AlertKind>(kind);
+    const bool stays = what == core::AlertKind::NeedsYou || what == core::AlertKind::StillNeedsYou;
     m_shown[session].over = false;
-    show(session, head, body, stays);
+    show(session, head, body, stays, m_workspace->has(QLatin1StringView("alert_sound")));
 }
 
 void Alerts::takeBack(int session)

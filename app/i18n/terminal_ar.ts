@@ -925,6 +925,10 @@ For programs in a session, if the settings allow it:
         <translation>ملفات المشروع</translation>
     </message>
     <message>
+        <source>Servers</source>
+        <translation>الخوادم</translation>
+    </message>
+    <message>
         <source>on</source>
         <translation>مفعّل</translation>
     </message>
@@ -1027,6 +1031,10 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Open</source>
         <translation>فتح</translation>
+    </message>
+    <message>
+        <source>The command waits at the prompt. You run it with Enter.</source>
+        <translation>ينتظر الأمر في سطر الأوامر، وتشغّله أنت بـ Enter.</translation>
     </message>
     <message>
         <source>A new session in this folder. Your words stand in its box, and you send them.</source>
@@ -1326,6 +1334,10 @@ For programs in a session, if the settings allow it:
         <translation>في هذا النص رموز خفيّة تغيّر ترتيب حروفه. تراها هنا مكتوبة.</translation>
     </message>
     <message>
+        <source>This command runs something you can&apos;t read here. Paste it only if you trust where it comes from.</source>
+        <translation>يشغّل هذا الأمر شيئًا لا يمكنك قراءته هنا. الصقه فقط إن كنت تثق بمصدره.</translation>
+    </message>
+    <message>
         <source>The copied text has hidden signs that change the order of its letters.</source>
         <translation>في النص المنسوخ رموز خفيّة تغيّر ترتيب حروفه.</translation>
     </message>
@@ -1356,6 +1368,10 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Run it anyway</source>
         <translation>شغّله رغم ذلك</translation>
+    </message>
+    <message>
+        <source>Paste anyway</source>
+        <translation>لصق مع ذلك</translation>
     </message>
     <message>
         <source>Paste safe copy</source>
@@ -2221,6 +2237,38 @@ For programs in a session, if the settings allow it:
         <translation>Seaglass، ريد مي = README</translation>
     </message>
     <message>
+        <source>Remind me of a question</source>
+        <translation>تذكيري بسؤال ينتظر</translation>
+    </message>
+    <message>
+        <source>Once more, when nobody has looked at it for three minutes</source>
+        <translation>مرة أخرى، إن لم ينظر إليه أحد ثلاث دقائق</translation>
+    </message>
+    <message>
+        <source>A sound with the message</source>
+        <translation>صوت مع الرسالة</translation>
+    </message>
+    <message>
+        <source>The one your desktop has for new messages</source>
+        <translation>صوت الرسائل الجديدة في سطح المكتب</translation>
+    </message>
+    <message>
+        <source>Copy whole paragraphs from Claude</source>
+        <translation>نسخ فقرات كاملة من Claude</translation>
+    </message>
+    <message>
+        <source>Without the margin and the broken lines. Tables go into a spreadsheet. With Alt held, you copy exactly what you see.</source>
+        <translation>بلا هامش ولا أسطر مقطوعة، والجداول تُلصق في جدول بيانات. ومع إبقاء Alt مضغوطًا تنسخ ما تراه تمامًا.</translation>
+    </message>
+    <message>
+        <source>Tell me of shorter ways</source>
+        <translation>تنبيهي إلى الطرق الأقصر</translation>
+    </message>
+    <message>
+        <source>One line, once, after you did something the long way several times</source>
+        <translation>سطر واحد، مرة واحدة، بعد أن تسلك الطريق الأطول عدة مرات</translation>
+    </message>
+    <message>
         <source>Ask before what can&apos;t be undone</source>
         <translation>اسأل قبل ما لا يمكن الرجوع عنه</translation>
     </message>
@@ -2263,6 +2311,14 @@ For programs in a session, if the settings allow it:
     <message>
         <source>On a wide screen, the text keeps to about 100 letters a line, in the middle</source>
         <translation>على الشاشة العريضة يبقى النص في الوسط، بنحو 100 حرف في السطر</translation>
+    </message>
+    <message>
+        <source>My servers in the search</source>
+        <translation>خوادمي في البحث</translation>
+    </message>
+    <message>
+        <source>Those in ~/.ssh/config. The command is put at the prompt, and a session on a server has a sign.</source>
+        <translation>الخوادم المكتوبة في ⁦~/.ssh/config⁩. يوضع الأمر في سطر الأوامر، وتحمل الجلسة المفتوحة على خادم علامة.</translation>
     </message>
     <message>
         <source>Bring a session down with one key</source>
@@ -2683,6 +2739,10 @@ For programs in a session, if the settings allow it:
         <translation>أنهى الرد</translation>
     </message>
     <message>
+        <source>on a server</source>
+        <translation>على خادم</translation>
+    </message>
+    <message>
         <source>Menu of %1</source>
         <translation>قائمة %1</translation>
     </message>
@@ -3096,6 +3156,22 @@ For programs in a session, if the settings allow it:
         <translation>انتهى</translation>
     </message>
     <message>
+        <source>A program still waits for you</source>
+        <translation>برنامج ما زال ينتظرك</translation>
+    </message>
+    <message>
+        <source>A program still waits for you in %1</source>
+        <translation>برنامج ما زال ينتظرك في %1</translation>
+    </message>
+    <message>
+        <source>%1 still waits for you</source>
+        <translation>‏%1 ما زال ينتظرك</translation>
+    </message>
+    <message>
+        <source>%1 still waits for you in %2</source>
+        <translation>‏%1 ما زال ينتظرك في %2</translation>
+    </message>
+    <message>
         <source>A program needs you</source>
         <translation>برنامج ينتظرك</translation>
     </message>
@@ -3262,6 +3338,34 @@ For programs in a session, if the settings allow it:
     <message>
         <source>No session was closed since the window opened.</source>
         <translation>لم تُغلق أي جلسة منذ فتح النافذة.</translation>
+    </message>
+    <message>
+        <source>%1 copies, too.</source>
+        <translation>يمكنك النسخ أيضًا بـ %1.</translation>
+    </message>
+    <message>
+        <source>%1 pastes, too.</source>
+        <translation>يمكنك اللصق أيضًا بـ %1.</translation>
+    </message>
+    <message>
+        <source>%1 goes to any session by its name.</source>
+        <translation>للانتقال إلى أي جلسة باسمها: %1.</translation>
+    </message>
+    <message>
+        <source>%1 goes up to the command before.</source>
+        <translation>للصعود إلى الأمر السابق: %1.</translation>
+    </message>
+    <message>
+        <source>%1 finds your earlier conversations, too.</source>
+        <translation>تجد محادثاتك السابقة أيضًا بـ %1.</translation>
+    </message>
+    <message>
+        <source>%1 shows what changed, beside the session.</source>
+        <translation>لعرض ما تغيّر بجانب الجلسة: %1.</translation>
+    </message>
+    <message>
+        <source>You run this often. %1 finds it, and Ctrl+S saves it there.</source>
+        <translation>تشغّل هذا الأمر كثيرًا. تجده بـ %1، وتحفظه هناك بـ Ctrl+S.</translation>
     </message>
     <message>
         <source>This text is too long to be saved.</source>

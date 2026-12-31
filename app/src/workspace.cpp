@@ -195,6 +195,8 @@ void Workspace::take(const core::News &news)
         look();
     for (const core::AlertData &alert : news.alerts)
         Q_EMIT alerted(static_cast<int>(alert.session), static_cast<int>(alert.kind), alert.code, toQt(alert.text));
+    for (const core::LongWay way : news.ways)
+        tellShortWay(static_cast<Way>(way));
     if (isActive()) {
         for (const int session : m_shown + m_apart) {
             if (session != m_hidden)
@@ -213,6 +215,9 @@ void Workspace::readSettings()
     m_editor = toQt(settings.editor);
     m_language = settings.arabic ? QStringLiteral("ar") : settings.english ? QStringLiteral("en") : QStringLiteral("system");
     m_alerts = settings.alerts;
+    m_remind = settings.remind;
+    m_cleanCopy = settings.clean_copy;
+    m_shorterWays = settings.shorter_ways;
     m_keepOutput = settings.keep_output;
     m_stayAwake = settings.stay_awake;
     m_claudeLimits = settings.claude_limits;
@@ -507,6 +512,16 @@ QString Workspace::folderOf(int session) const
     return row == m_panes.rows().end() ? QString() : row->folder;
 }
 
+QString Workspace::stillNeedsYou(int session) const
+{
+    const auto row = std::ranges::find(m_panes.rows(), session, &RowsModel::Row::id);
+    const QString speaker = row == m_panes.rows().end() ? QString() : speakerOf(*row);
+    const QString place = placeOf(session);
+    if (speaker.isEmpty())
+        return place.isEmpty() ? tr("A program still waits for you") : tr("A program still waits for you in %1").arg(::isolated(place));
+    return place.isEmpty() ? tr("%1 still waits for you").arg(speaker) : tr("%1 still waits for you in %2").arg(speaker, ::isolated(place));
+}
+
 QString Workspace::needsYou(int session) const
 {
     const auto row = std::ranges::find(m_panes.rows(), session, &RowsModel::Row::id);
@@ -723,6 +738,13 @@ void Workspace::look()
             row.branch = toQt(session.branch);
             if (row.branch == project.branch)
                 row.branch.clear();
+            if (session.on_server) {
+                row.onServer = true;
+                // The name often says it already.
+                row.branch = toQt(session.server);
+                if (row.title.contains(row.branch))
+                    row.branch.clear();
+            }
             row.words = wordsOf(session);
             row.address = toQt(session.address);
             row.line = toQt(session.line);
@@ -871,6 +893,44 @@ bool Workspace::act(Act act)
 QString Workspace::isolated(const QString &text) const
 {
     return ::isolated(text);
+}
+
+void Workspace::wentLong(Way way)
+{
+    if (m_desk->went_long(static_cast<core::LongWay>(way)))
+        tellShortWay(way);
+}
+
+void Workspace::wentShort(Act act)
+{
+    m_desk->went_short(static_cast<core::ActKind>(act));
+}
+
+void Workspace::tellShortWay(Way way)
+{
+    const auto tell = [&](Act act, const QString &words) {
+        // Somebody may have taken its keys away.
+        if (const QString keys = keysOf(act); !keys.isEmpty())
+            Q_EMIT tipped(words.arg(::isolated(keys)));
+    };
+    switch (way) {
+    case Way::Copy:
+        return tell(Act::Copy, tr("%1 copies, too."));
+    case Way::Paste:
+        return tell(Act::Paste, tr("%1 pastes, too."));
+    case Way::Sessions:
+        return tell(Act::Switch, tr("%1 goes to any session by its name."));
+    case Way::Scroll:
+        return tell(Act::CommandBefore, tr("%1 goes up to the command before."));
+    case Way::Resume:
+        return tell(Act::Palette, tr("%1 finds your earlier conversations, too."));
+    case Way::Changes:
+        return tell(Act::Changes, tr("%1 shows what changed, beside the session."));
+    case Way::Saved:
+        return tell(Act::Palette, tr("You run this often. %1 finds it, and Ctrl+S saves it there."));
+    case Way::None:
+        break;
+    }
 }
 
 QString Workspace::keysOf(Act act) const

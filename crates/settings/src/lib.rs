@@ -173,6 +173,8 @@ pub struct Settings {
     pub solid_panels: bool,
     /// Desktop alerts for sessions out of sight.
     pub alerts: bool,
+    /// A question that nobody has seen for a while is told once more.
+    pub remind: bool,
     /// Left and Right follow the text on the screen.
     pub arrows_follow_text: bool,
     /// The output of sessions is kept for the next time.
@@ -188,6 +190,10 @@ pub struct Settings {
     pub keep_running: bool,
     /// Look once a day whether there is a newer version.
     pub check_updates: bool,
+    /// What is copied from an AI has no margin and no broken lines.
+    pub clean_copy: bool,
+    /// Say once that there is a shorter way.
+    pub shorter_ways: bool,
     /// About how many lines of output a session keeps.
     pub scrollback: u32,
     /// How many lines each session has in the sidebar.
@@ -232,6 +238,9 @@ impl Default for Settings {
             day_colours: COLOURS.to_owned(),
             solid_panels: false,
             alerts: true,
+            remind: true,
+            clean_copy: true,
+            shorter_ways: true,
             arrows_follow_text: true,
             keep_output: true,
             stay_awake: true,
@@ -352,6 +361,9 @@ impl Settings {
         let switch = match name {
             "solid_panels" => Some(&mut self.solid_panels),
             "alerts" => Some(&mut self.alerts),
+            "remind" => Some(&mut self.remind),
+            "clean_copy" => Some(&mut self.clean_copy),
+            "shorter_ways" => Some(&mut self.shorter_ways),
             "arrows_follow_text" => Some(&mut self.arrows_follow_text),
             "keep_output" => Some(&mut self.keep_output),
             "stay_awake" => Some(&mut self.stay_awake),
@@ -504,6 +516,9 @@ mod tests {
                 "voice_words = \"Itqan, red me = README\"",
             ),
             ("alerts = true", "alerts = false"),
+            ("remind = true", "remind = false"),
+            ("clean_copy = true", "clean_copy = false"),
+            ("shorter_ways = true", "shorter_ways = false"),
             ("arrows_follow_text = true", "arrows_follow_text = false"),
             ("keep_output = true", "keep_output = false"),
             ("stay_awake = true", "stay_awake = false"),

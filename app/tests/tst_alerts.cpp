@@ -27,6 +27,7 @@ private Q_SLOTS:
     }
     void init()
     {
+        qunsetenv("SEAGLASS_TEST_REMINDER");
         m_desktop.told.clear();
         m_desktop.takenBack.clear();
     }
@@ -54,6 +55,26 @@ private Q_SLOTS:
         QTRY_COMPARE(desk.workspace->focused(), id);
         QTRY_VERIFY(!desk.item("settings")->isVisible());
         QTRY_COMPARE(m_desktop.takenBack, QList<uint>{told.id});
+    }
+
+    void aQuestionNobodyLooksAtIsToldOnceMore()
+    {
+        const Home home(Asker);
+        home.write("config/seaglass/settings.toml", "alert_sound = true\n");
+        qputenv("SEAGLASS_TEST_REMINDER", "2");
+        const Desk desk;
+        desk.workspace->act(Workspace::Act::NewSession);
+        QTRY_COMPARE(m_desktop.told.size(), 1);
+        const Notifications::Told first = m_desktop.told.constFirst();
+        // It can be heard.
+        QVERIFY(!first.hints.contains(QStringLiteral("suppress-sound")));
+        QCOMPARE(first.hints.value(QStringLiteral("sound-name")).toString(), QStringLiteral("message-new-instant"));
+        QTRY_COMPARE_WITH_TIMEOUT(m_desktop.told.size(), 2, 8000);
+        QCOMPARE(m_desktop.told.constLast().head, QStringLiteral("Claude still waits for you"));
+        // The first one went, so that the desktop shows the second.
+        QCOMPARE(m_desktop.takenBack, QList<uint>{first.id});
+        QTest::qWait(2500);
+        QCOMPARE(m_desktop.told.size(), 2);
     }
 
     void anyProgramCanSaySomethingAndHowFarItIs()

@@ -10,6 +10,7 @@ pub mod errors;
 pub mod lessons;
 pub mod line;
 pub mod meaning;
+pub mod pasted;
 pub mod power;
 pub mod programs;
 pub mod tasks;

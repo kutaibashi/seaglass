@@ -2,7 +2,7 @@
 // every state, and Arabic text. Run by tools/hidden-screen.sh with -p.
 //
 //   scene [english] [first] [split] [small] [question] [menu] [palette] [found] [writing] [reading]
-//         [peek] [away] [folded] [moving] [group0 to group7] [newer] [fresh] [messages]
+//         [peek] [away] [folded] [moving] [group0 to group7] [newer] [fresh] [messages] [servers]
 //         [type=WORDS] [tab=TIMES] [down=TIMES]
 
 #include <QGuiApplication>
@@ -16,7 +16,7 @@
 namespace {
 
 /// Each session that begins plays the next part.
-constexpr const char *Play = R"(case ${0##*/} in claude|codex|agy) n=$1 ;; esac
+constexpr const char *Play = R"(case ${0##*/} in claude|codex|agy) n=$1 ;; ssh) printf 'me@web:~$ '; sleep 600 ;; esac
 if [ -z "$n" ]; then
     n=$(($(cat "$SCENE/turn" 2>/dev/null || echo 0) + 1))
     echo $n > "$SCENE/turn"
@@ -57,7 +57,12 @@ case $n in
    printf '● أصلحت الملفين، ونجحت الاختبارات كلها.\n\n❯ ' ;;
 6) printf '\033]2;⠹ Notes\033\\' ;;
 7) printf '\033]2;Antigravity\033\\' ;;
-*) printf '$ ' ;;
+*) printf '$ '
+   if [ -e "$SCENE/.ssh/config" ]; then
+       cp "$0" "$SCENE/ssh"
+       printf '\033]133;C;cmdline_url=ssh%%20web\033\\'
+       exec "$SCENE/ssh"
+   fi ;;
 esac
 # In a group of its own, so that closing the window asks about it.
 [ -z "$BUSY" ] || set -m
@@ -206,6 +211,8 @@ int main(int argc, char *argv[])
         talk('3', home.path(site.constData()).toUtf8(), "Astro يبني الصفحات ببطء", "السبب ضغط الصور. نقلته إلى خطوة مستقلة، وحُفظت الملفات الناتجة.");
         talk('4', home.path("Notes").toUtf8(), "write the release notes", "أضفت الملف CHANGELOG.md إلى المستودع.");
     }
+    if (wishes.contains(QStringLiteral("servers")))
+        home.write("home/.ssh/config", "Host web\n  HostName web.example.org\n  User me\nHost staging\n  HostName staging.example.org\nHost backup\n  HostName 10.0.0.7\n  User root\n");
     if (wishes.contains(QStringLiteral("moving")))
         home.write("config/kdeglobals", "[KDE]\nAnimationDurationFactor=1\n");
     // As if GitHub had told it this morning.

@@ -97,13 +97,15 @@ ComPtr<Toasts::IToastNotifier> notifier()
     return found;
 }
 
-ComPtr<Toasts::IToastNotification> made(const QString &head, const QString &body, bool stays)
+ComPtr<Toasts::IToastNotification> made(const QString &head, const QString &body, bool stays, bool heard)
 {
     // Programs wrote the words, so none of them may be a sign of this language.
     // All at once: a word may look like the place of the next one.
     const QString text = QStringLiteral("<toast%1><visual><binding template=\"ToastGeneric\"><text>%2</text><text>%3</text></binding>"
-                                        "</visual><audio silent=\"true\"/></toast>")
-                             .arg(stays ? QStringLiteral(" duration=\"long\"") : QString(), head.toHtmlEscaped(), body.toHtmlEscaped());
+                                        "</visual>%4</toast>")
+                             .arg(stays ? QStringLiteral(" duration=\"long\"") : QString(), head.toHtmlEscaped(), body.toHtmlEscaped(),
+                                  // Without a word about it, Windows plays its own.
+                                  heard ? QString() : QStringLiteral("<audio silent=\"true\"/>"));
     ComPtr<IInspectable> plain;
     ComPtr<Xml::IXmlDocument> document;
     ComPtr<Xml::IXmlDocumentIO> reader;
@@ -130,13 +132,13 @@ void Alerts::listen()
 {
 }
 
-void Alerts::show(int session, const QString &head, const QString &body, bool stays)
+void Alerts::show(int session, const QString &head, const QString &body, bool stays, bool heard)
 {
     static uint last = 0;
     if (const uint before = m_shown.value(session).id)
         close(before);
     const auto shows = notifier();
-    const auto toast = shows ? made(cleaned(head), cleaned(body), stays) : nullptr;
+    const auto toast = shows ? made(cleaned(head), cleaned(body), stays, heard) : nullptr;
     if (!toast) {
         m_shown.remove(session);
         return;

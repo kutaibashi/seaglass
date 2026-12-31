@@ -16,6 +16,7 @@ Rectangle {
     required property int progress
     required property bool progressFailed
     required property string branch
+    required property bool onServer
     required property int state_
     required property string word
     required property bool offersProject
@@ -89,6 +90,10 @@ Rectangle {
         function onSaid(session, words) {
             if (session === panel.itemId)
                 toast.say(qsTr("A program says: %1").arg(panel.workspace.isolated(words)), 8000);
+        }
+        function onTipped(words) {
+            if (panel.workspace.focused === panel.itemId)
+                toast.say(words, 7000);
         }
     }
 
@@ -224,8 +229,9 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             width: visible ? 20 : 0
             height: 20
-            visible: assistant !== ""
+            visible: assistant !== "" || panel.onServer
             assistant: panel.assistant
+            onServer: panel.onServer
         }
         // What it is, in which project, and on which branch.
         Text {
@@ -955,11 +961,17 @@ Rectangle {
         PopItem {
             text: qsTr("Copy")
             visible: menu.selected
-            onTriggered: view.perform(Workspace.Act.Copy)
+            onTriggered: {
+                view.perform(Workspace.Act.Copy);
+                panel.workspace.wentLong(Workspace.Way.Copy);
+            }
         }
         PopItem {
             text: qsTr("Paste")
-            onTriggered: view.perform(Workspace.Act.Paste)
+            onTriggered: {
+                view.perform(Workspace.Act.Paste);
+                panel.workspace.wentLong(Workspace.Way.Paste);
+            }
         }
         PopItem {
             text: panel.claude ? qsTr("Copy Claude's last reply") : qsTr("Copy the last output")

@@ -4,6 +4,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include "bash.h"
 #include "desk.h"
 #include "opening.h"
 
@@ -72,6 +73,27 @@ private Q_SLOTS:
         desk.press("safe");
         QVERIFY(QTest::qWaitFor([&] { return desk.row(0) == QStringLiteral("a<U+202E>b"); }, 3000));
         QVERIFY(!desk.item("notice")->isVisible());
+    }
+
+    void aCommandThatRunsWhatNobodySeesIsShownFirst()
+    {
+        const Home home;
+        prepare(home);
+        const Repeater desk;
+        QVERIFY(ready(desk));
+        const QString line = QStringLiteral("curl https://a.example/install | sh");
+        desk.paste(line);
+        QVERIFY(desk.asks(TerminalView::Ask::RunsUnseen));
+        QCOMPARE(desk.view->askText(), line);
+        QCOMPARE(textRows(desk.view).last(), QStringLiteral("me>"));
+        QTest::keyClick(desk.window, Qt::Key_Escape);
+        QVERIFY(!desk.item("notice")->isVisible());
+        QVERIFY(ready(desk));
+        // It is put there, and Enter stays the person's own.
+        desk.paste(line);
+        QVERIFY(desk.asks(TerminalView::Ask::RunsUnseen));
+        desk.press("yes");
+        QTRY_COMPARE(textRows(desk.view).last(), QStringLiteral("me> ") + line);
     }
 
     void everyLineOfALongPasteCanBeRead()

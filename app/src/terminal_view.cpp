@@ -733,16 +733,20 @@ void TerminalView::keyPressEvent(QKeyEvent *event)
         if (press.position == PlaceOfC) {
             m_kept = press.position;
             m_pointed.reset();
+            m_workspace->wentShort(Workspace::Act::Copy);
             (*m_session)->copy_or_key(std::move(press));
             return;
         }
         if (press.position == PlaceOfV) {
             m_kept = press.position;
+            m_workspace->wentShort(Workspace::Act::Paste);
             act(core::ActKind::Paste, press);
             return;
         }
     }
     const core::ActKind kind = actOf(press, m_workspace ? &m_workspace->desk() : nullptr);
+    if (m_workspace && kind != core::ActKind::None)
+        m_workspace->wentShort(static_cast<Workspace::Act>(kind));
     if (kind != core::ActKind::Hints && takeHint(*event, press)) {
         m_kept = press.position;
         return;
@@ -1519,9 +1523,24 @@ void TerminalView::wheelEvent(QWheelEvent *event)
     const int lines = m_turned / Line;
     m_turned %= Line;
     if (lines != 0) {
+        noteTurn(lines);
         (*m_session)->send_wheel(
             lines, mouseAt(event->position(), core::MouseKind::Move, core::MouseButton::None, event->modifiers()));
     }
+}
+
+void TerminalView::noteTurn(int lines)
+{
+    // So far, nobody wants to turn a wheel.
+    constexpr int Far = 150;
+    if (lines > 0 || rowsAbove() == 0) {
+        m_turnedUp = 0;
+        return;
+    }
+    const bool wasFar = m_turnedUp >= Far;
+    m_turnedUp -= lines;
+    if (m_workspace && !wasFar && m_turnedUp >= Far)
+        m_workspace->wentLong(Workspace::Way::Scroll);
 }
 
 void TerminalView::turn(int delta)
@@ -1668,6 +1687,7 @@ void TerminalView::answer(Answer answer)
     switch (ask) {
     case Ask::SeveralLines:
     case Ask::HiddenInPaste:
+    case Ask::RunsUnseen:
         if (m_session)
             (*m_session)->paste_anyway(toRust((answer == Answer::Safe ? safe() : text).toUtf8()));
         break;
@@ -1697,7 +1717,7 @@ void TerminalView::takeQuestion()
 {
     const core::Question question = (*m_session)->take_question();
     if (question.fresh)
-        setAsk(question.hidden_controls ? Ask::HiddenInPaste : Ask::SeveralLines, toQt(question.shown), toQt(question.text));
+        setAsk(question.hidden_controls ? Ask::HiddenInPaste : question.runs_unseen ? Ask::RunsUnseen : Ask::SeveralLines, toQt(question.shown), toQt(question.text));
 }
 
 void TerminalView::takeLink()

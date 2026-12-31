@@ -22,6 +22,7 @@ enum Role {
     OffersProjectRole,
     KeepsRole,
     BranchRole,
+    OnServerRole,
     WordsRole,
     AddressRole,
     LineRole,
@@ -90,6 +91,8 @@ QVariant RowsModel::data(const QModelIndex &index, int role) const
         return row.keeps;
     case BranchRole:
         return row.branch;
+    case OnServerRole:
+        return row.onServer;
     case WordsRole:
         return row.words;
     case AddressRole:
@@ -146,6 +149,7 @@ QHash<int, QByteArray> RowsModel::roleNames() const
         {OffersProjectRole, "offersProject"},
         {KeepsRole, "keeps"},
         {BranchRole, "branch"},
+        {OnServerRole, "onServer"},
         {WordsRole, "words"},
         {AddressRole, "address"},
         {LineRole, "line"},

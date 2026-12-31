@@ -34,9 +34,9 @@ use crate::errand::line_of;
 use crate::ffi::{
     ActKind, AlertData, AlertKind, AwayData, ChosenData, ConversationData, DeskView, EarlierData,
     Elsewhere, FileData, FoundData, GuessData, GuessesData, GuideData, HeldCommand, InTheBox,
-    LimitData, MaySend, News, NoticeData, NoticeKind, Offer, OfferKind, ProjectData, RanData,
-    Sending, SendingState, SessionData, SettingsData, StateKind, TalkData, TaskData, TextData,
-    Tint, WaitingData, Weight, WishData, WishKind, WordsKind,
+    LimitData, LongWay, MaySend, News, NoticeData, NoticeKind, Offer, OfferKind, ProjectData,
+    RanData, Sending, SendingState, ServerData, SessionData, SettingsData, StateKind, TalkData,
+    TaskData, TextData, Tint, WaitingData, Weight, WishData, WishKind, WordsKind,
 };
 use crate::fixes::{Fix, FixKind, fix_for};
 use crate::guide::{Outcome, guide, lessons_of};
@@ -45,7 +45,9 @@ use crate::library::{Library, Sought, Typed, spans};
 use crate::message::{InputBox, Message, Next, Why};
 use crate::moving::{Places, sockets};
 use crate::rows::words;
+use crate::servers::{Server, server_of, servers};
 use crate::watcher::{Known, Talk, Watcher};
+use crate::ways::Ways;
 use crate::{Session, usual_shell};
 
 /// A shell that ends sooner than this never worked, and its words matter.
@@ -117,11 +119,16 @@ pub struct Desk {
     counting: (u32, u32),
     /// What the person knows by now.
     learned: Learned,
+    ways: Ways,
+    /// The servers of the person, and when they were read.
+    servers: Option<(Instant, Vec<Server>)>,
     chosen: Chosen,
     /// This program was never used here.
     first: bool,
     /// For tests: the person is always gone for so much longer.
     gone_longer: Duration,
+    /// After how long a question is told once more.
+    reminder: Duration,
 }
 
 /// What lets sessions go on without the window.
@@ -175,6 +182,8 @@ struct Gone {
     draft: [String; 3],
 }
 
+/// A question that nobody has looked at for so long is told once more.
+const REMINDER: Duration = Duration::from_secs(180);
 /// Programs can tell the person something only so often.
 const BETWEEN_MESSAGES: Duration = Duration::from_secs(5);
 /// Programs can open this many sessions in such a time.
@@ -224,6 +233,10 @@ struct Live {
     message: Option<Message>,
     /// What the window knows about it.
     told: Option<SessionData>,
+    /// Since when it asks where nobody looks. Nothing once that was told again.
+    asks: Asks,
+    /// What is copied of it is tidied.
+    tidies: bool,
     /// When a message of a program was passed on.
     message_at: Option<Instant>,
     /// Since when the person has not seen it.
@@ -232,6 +245,24 @@ struct Live {
     happened: Option<Happened>,
     /// The same, once they are back and have not begun to work here.
     away: Option<Away>,
+}
+
+/// A time that a test has set, in seconds.
+fn for_tests(name: &str) -> Option<Duration> {
+    let seconds = std::env::var(name).ok()?.parse().ok()?;
+    Some(Duration::from_secs(seconds))
+}
+
+/// How long a question waits.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Asks {
+    /// There is none.
+    #[default]
+    Nothing,
+    /// Nobody has looked since then.
+    Unseen(Instant),
+    /// The person knows of it: they look, or were told twice.
+    Known,
 }
 
 /// The moment the person looked away.
@@ -386,13 +417,11 @@ impl Desk {
             over: false,
             counting: (0, 0),
             learned: Learned::open(data.join("learned")),
+            ways: Ways::default(),
+            servers: None,
             chosen: Chosen::open(data.join("chosen")),
-            gone_longer: Duration::from_secs(
-                std::env::var("SEAGLASS_TEST_AWAY")
-                    .ok()
-                    .and_then(|seconds| seconds.parse().ok())
-                    .unwrap_or_default(),
-            ),
+            gone_longer: for_tests("SEAGLASS_TEST_AWAY").unwrap_or_default(),
+            reminder: for_tests("SEAGLASS_TEST_REMINDER").unwrap_or(REMINDER),
             first: false,
         };
         if !settings_file.exists() {
@@ -473,6 +502,8 @@ impl Desk {
             fix: None,
             outcome: None,
             guided: None,
+            asks: Asks::Nothing,
+            tidies: false,
             message_at: None,
             left: None,
             happened: None,
@@ -609,6 +640,9 @@ impl Desk {
             naskh: settings.arabic_font == ArabicFont::Naskh,
             solid_panels: settings.solid_panels,
             alerts: settings.alerts,
+            remind: settings.remind,
+            clean_copy: settings.clean_copy,
+            shorter_ways: settings.shorter_ways,
             arrows_follow_text: settings.arrows_follow_text,
             keep_output: settings.keep_output,
             stay_awake: settings.stay_awake,
@@ -667,6 +701,48 @@ impl Desk {
     pub(crate) fn keys_of(&self, kind: ActKind) -> String {
         let act = act_of(kind);
         act.map_or_else(String::new, |act| self.settings.keys.name(act))
+    }
+
+    pub(crate) fn went_long(&mut self, way: LongWay) -> bool {
+        self.settings.shorter_ways && self.ways.long(way, &mut self.learned)
+    }
+
+    pub(crate) fn went_short(&mut self, act: ActKind) {
+        let way = match act {
+            ActKind::Copy => LongWay::Copy,
+            ActKind::Paste => LongWay::Paste,
+            ActKind::Next | ActKind::Previous | ActKind::Switch | ActKind::NextWaiting => {
+                LongWay::Sessions
+            }
+            ActKind::CommandBefore | ActKind::CommandAfter => LongWay::Scroll,
+            ActKind::Changes => LongWay::Changes,
+            _ => return,
+        };
+        Ways::short(way, &mut self.learned);
+    }
+
+    pub(crate) fn servers(&mut self) -> Vec<ServerData> {
+        /// A search asks with every letter.
+        const SOON: Duration = Duration::from_secs(5);
+        if !self.settings.has(Extra::Servers) {
+            return Vec::new();
+        }
+        let known = self.servers.take();
+        let known = known.filter(|(at, _)| at.elapsed() < SOON);
+        let known = known.unwrap_or_else(|| (Instant::now(), servers(&self.home)));
+        let (_, all) = self.servers.insert(known);
+        let data = all.iter().map(|server| {
+            let place = match (server.user.as_str(), server.address.as_str()) {
+                ("", address) => address.to_owned(),
+                (user, "") => format!("{user}@{}", server.name),
+                (user, address) => format!("{user}@{address}"),
+            };
+            ServerData {
+                name: server.name.clone(),
+                place: plain(&place, 200),
+            }
+        });
+        data.collect()
     }
 
     /// Gives an act other keys, or none. The act that had them loses them.
@@ -904,6 +980,10 @@ impl Desk {
                 live.failed = Some((run.line.clone(), run.code));
                 live.session.send(Command::TakeFailure);
             }
+            if !comes_back && self.settings.shorter_ways {
+                news.ways
+                    .extend(self.ways.ran(&run.line, &mut self.learned));
+            }
             let at = run.at.duration_since(UNIX_EPOCH).unwrap_or_default();
             // A quick one was never seen running.
             if !running && !run.line.is_empty() {
@@ -927,6 +1007,11 @@ impl Desk {
             if !address.is_empty() {
                 live.address.0 = address;
             }
+        }
+        let tidies = running && live.assistant.is_some() && self.settings.clean_copy;
+        if tidies != live.tidies {
+            live.tidies = tidies;
+            live.session.send(Command::TidyCopies(tidies));
         }
         let report = live.session.status();
         let claude = live.claude.as_ref().filter(|_| running);
@@ -990,6 +1075,7 @@ impl Desk {
             live.talk.clone_from(&conversation);
         }
         let is_claude = claude.is_some();
+        let again = live.asks_again(seen, self.reminder);
         live.notice_the_person(seen, self.gone_longer);
         live.away.take_if(|_| !self.settings.tell_away);
         // What an AI is seen to do is told already.
@@ -1024,6 +1110,10 @@ impl Desk {
         }
         if let Some(alert) = alert.filter(|_| self.settings.alerts) {
             news.alerts.push(self.alert(id, alert, report));
+        } else if again && self.settings.alerts && self.settings.remind {
+            let mut alert = self.alert(id, Alert::NeedsYou, report);
+            alert.kind = AlertKind::StillNeedsYou;
+            news.alerts.push(alert);
         }
         let data = self.session_data(id);
         if let Some(live) = self.live.get_mut(&id)
@@ -1223,6 +1313,9 @@ impl Desk {
         });
         // A conversation says more in its own words.
         let line = line.filter(|_| assistant.is_none());
+        let server = live
+            .filter(|_| self.settings.has(Extra::Servers))
+            .and_then(Live::server);
         Some(SessionData {
             id: id.0,
             project: place.project.map_or(0, |project| project.0),
@@ -1261,6 +1354,8 @@ impl Desk {
             words_kind,
             words,
             address: live.map_or_else(String::new, |live| plain(&live.address.0, 200)),
+            on_server: server.is_some(),
+            server: plain(&server.unwrap_or_default(), 60),
             minutes: self.minutes(place, live),
             progress: progress.map_or(-1, |progress| progress.share.into()),
             progress_failed: progress.is_some_and(|progress| progress.failed),
@@ -2559,6 +2654,27 @@ impl Desk {
 }
 
 impl Live {
+    /// Whether it still asks after some time, and nobody has looked. True only once
+    /// for each question.
+    fn asks_again(&mut self, seen: bool, after: Duration) -> bool {
+        if self.tracker.state() != State::NeedsYou {
+            self.asks = Asks::Nothing;
+        } else if self.asks == Asks::Nothing || (seen && self.asks != Asks::Known) {
+            // Whoever looks and goes away again is told once, too.
+            self.asks = if seen {
+                Asks::Nothing
+            } else {
+                Asks::Unseen(Instant::now())
+            };
+        } else if let Asks::Unseen(since) = self.asks
+            && since.elapsed() >= after
+        {
+            self.asks = Asks::Known;
+            return true;
+        }
+        false
+    }
+
     /// Follows whether the person looks at it, and what they missed.
     fn notice_the_person(&mut self, seen: bool, longer: Duration) {
         if !seen {
@@ -2647,6 +2763,13 @@ impl Live {
     }
 
     /// The AI in front, or a moment ago.
+    /// The server it is on, by its name or without one.
+    fn server(&self) -> Option<String> {
+        let front = self.front.as_ref()?;
+        let line = self.session.shell().running;
+        server_of(&front.name, &line.unwrap_or_default())
+    }
+
     fn shown_assistant(&self) -> Option<&Front> {
         let front = self.assistant.as_ref()?;
         self.session.shell().running.is_some().then_some(front)
@@ -2978,7 +3101,7 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
-    use crate::ffi::{GuideKind, WayKind};
+    use crate::ffi::GuideKind;
     use crate::moving::{as_before, bring};
 
     const LIMIT: Duration = Duration::from_secs(8);
@@ -3594,6 +3717,87 @@ mod tests {
             assert!(begin.elapsed() < LIMIT, "no alert");
             std::thread::sleep(Duration::from_millis(10));
         }
+    }
+
+    #[test]
+    fn what_is_copied_from_an_ai_has_no_margin() {
+        let mut room = Room::new();
+        let says = r"printf 'says:\n  one\n  two\n'; read -r line";
+        room.program("codex", says);
+        let id = room.open("موقعي");
+        room.type_in(id, "codex\n");
+        let copied = |room: &mut Room| {
+            room.until("both lines", |room| room.shows(id, "two"));
+            let screen = room.live(id).session.take_screen();
+            let _shown = screen;
+            let at = |row, cell| term::At { row, cell };
+            let mouse = |kind, at| {
+                Command::Mouse(term::MouseEvent {
+                    kind,
+                    button: Some(term::MouseButton::Left),
+                    clicks: 1,
+                    at,
+                    ..term::MouseEvent::default()
+                })
+            };
+            let session = &room.live(id).session;
+            session.send(mouse(term::MouseKind::Press, at(2, 0)));
+            session.send(mouse(term::MouseKind::Move, at(3, 5)));
+            session.send(mouse(term::MouseKind::Release, at(3, 5)));
+            session.send(Command::Copy(term::KeyPress::default()));
+            let begin = Instant::now();
+            loop {
+                if let Some(copied) = room.live(id).session.take_copied() {
+                    return copied.text;
+                }
+                assert!(begin.elapsed() < LIMIT);
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        room.until("Codex", |room| room.live(id).tidies);
+        assert_eq!(copied(&mut room), "one\ntwo");
+        // Who wants it as it is on the screen gets that.
+        let file = room.desk.settings_file.clone();
+        std::fs::write(file, "clean_copy = false\n").expect("written");
+        room.until("the settings", |room| !room.live(id).tidies);
+        assert_eq!(copied(&mut room), "  one\n  two");
+    }
+
+    #[test]
+    fn a_question_nobody_looked_at_is_told_once_more() {
+        let mut room = Room::new();
+        room.desk.reminder = Duration::from_millis(300);
+        let id = room.open("موقعي");
+        room.run_claude(id);
+        let other = room.open("");
+        let kinds = |alerts: Vec<AlertData>| -> Vec<_> {
+            alerts.into_iter().map(|alert| alert.kind).collect()
+        };
+        let wait = |room: &mut Room| {
+            let begin = Instant::now();
+            room.until("some time", |_| {
+                begin.elapsed() > Duration::from_millis(700)
+            })
+        };
+        let mut told = room.claude_does(id, "waiting", StateKind::NeedsYou);
+        told.extend(wait(&mut room));
+        assert_eq!(kinds(told), [AlertKind::NeedsYou, AlertKind::StillNeedsYou]);
+        // Another question is another matter.
+        room.claude_does(id, "busy", StateKind::Working);
+        let told = room.claude_does(id, "waiting", StateKind::NeedsYou);
+        assert_eq!(kinds(told), [AlertKind::NeedsYou]);
+        // They look at it, and go away without an answer.
+        room.desk.show(id);
+        assert_eq!(kinds(wait(&mut room)), []);
+        room.desk.show(other);
+        assert_eq!(kinds(wait(&mut room)), [AlertKind::StillNeedsYou]);
+        // Nobody who doesn't want that is told.
+        let file = room.desk.settings_file.clone();
+        std::fs::write(file, "remind = false\n").expect("written");
+        room.claude_does(id, "busy", StateKind::Working);
+        let mut told = room.claude_does(id, "waiting", StateKind::NeedsYou);
+        told.extend(wait(&mut room));
+        assert_eq!(kinds(told), [AlertKind::NeedsYou]);
     }
 
     #[test]
@@ -5597,7 +5801,7 @@ mod tests {
         room.start(id);
         room.until("the folder", |room| room.desk.is_at_home(id));
         let asked = WishData::default();
-        assert!(room.desk.guide(id, "", false, &asked, false).way == WayKind::Claude);
+        assert!(room.desk.guide(id, "", false, &asked, false).way == crate::ffi::WayKind::Claude);
         let folder = room.desk.make_folder("مشروعي الأول");
         assert!(Path::new(&folder).is_dir());
         assert_eq!(room.desk.make_folder("مشروعي الأول"), folder);

@@ -480,6 +480,25 @@ fn other_shells_run_as_they_are() {
 }
 
 #[test]
+fn what_runs_unseen_waits_at_the_prompt() {
+    let desk = Desk::new();
+    desk.until("the prompt is known", |session| session.shell().at_prompt);
+    let line = "echo curl a.example";
+    desk.session.send(Command::PasteUnseen(line.to_owned()));
+    let mut question = None;
+    let begin = Instant::now();
+    while question.is_none() && begin.elapsed() < LIMIT {
+        question = desk.session.take_question();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let question = question.expect("a question");
+    assert_eq!(question.reason, Reason::RunsUnseen);
+    assert_eq!(question.shown, line);
+    desk.session.send(Command::PasteAnyway(question.text));
+    desk.shows(&format!("me1> {line}"));
+}
+
+#[test]
 fn lines_that_would_run_at_once_are_shown_first() {
     let desk = Desk::new();
     desk.run("bind 'set enable-bracketed-paste off'", "me2>");

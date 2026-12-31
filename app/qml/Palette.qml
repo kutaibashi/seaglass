@@ -563,13 +563,14 @@ Item {
         required property string keys
         required property int state_
         required property string assistant
+        required property bool onServer
         required property bool isCode
         required property bool failed
         readonly property bool isCurrent: index === library.current
         /// Without a preview it says itself why it fits.
         readonly property bool twoLines: line !== "" && !finder.wide && group !== Library.Group.Files
         readonly property real body: twoLines ? 60 : 38
-        readonly property bool hasSign: state_ >= 0 || assistant !== "" || group === Library.Group.Commands
+        readonly property bool hasSign: state_ >= 0 || assistant !== "" || group === Library.Group.Commands || group === Library.Group.Servers
 
         objectName: "found"
         width: parent?.width ?? 0
@@ -640,6 +641,7 @@ Item {
                 height: 20
                 visible: found.hasSign
                 assistant: found.assistant
+                onServer: found.onServer
                 // In colour as in the sidebar: what works, waits or has something new.
                 rests: found.group === Library.Group.Talks || (found.state_ >= 0 && found.state_ !== Workspace.State.Working
                                                                && found.state_ !== Workspace.State.NeedsYou && !(found.state_ === Workspace.State.Finished && found.note !== ""))

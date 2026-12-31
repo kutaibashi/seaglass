@@ -57,6 +57,8 @@ Rectangle {
                     return qsTr("This text has several lines, and the shell would run each one at once.");
                 case TerminalView.Ask.HiddenInPaste:
                     return qsTr("This text has hidden signs that change the order of its letters. They are written out here.");
+                case TerminalView.Ask.RunsUnseen:
+                    return qsTr("This command runs something you can't read here. Paste it only if you trust where it comes from.");
                 case TerminalView.Ask.HiddenInCopy:
                     return qsTr("The copied text has hidden signs that change the order of its letters.");
                 case TerminalView.Ask.OtherAddress:
@@ -150,7 +152,7 @@ Rectangle {
                 Layout.fillWidth: !answers.fits
                 objectName: "yes"
                 visible: notice.isQuestion
-                text: notice.stops ? qsTr("Run it anyway") : notice.view.ask === TerminalView.Ask.OtherAddress ? qsTr("Open") : qsTr("Paste")
+                text: notice.stops ? qsTr("Run it anyway") : notice.view.ask === TerminalView.Ask.OtherAddress ? qsTr("Open") : notice.view.ask === TerminalView.Ask.RunsUnseen ? qsTr("Paste anyway") : qsTr("Paste")
                 onClicked: notice.close(TerminalView.Answer.Yes)
             }
             Choice {

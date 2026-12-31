@@ -49,6 +49,7 @@ use crate::search::{Matches, Search, count};
 use crate::shell::{Program, Run, Shell, folder_in, is_listing};
 use crate::signals::{STATUS_ANSWER, Scanner, Signal};
 use crate::status::Records;
+use crate::tidy::{tables, tidy};
 use crate::wire::Frame;
 
 /// More finished commands are not kept for a window that never takes them.
@@ -160,11 +161,16 @@ pub enum Command {
     ScrollTo(u32),
     /// Paste a text, unless it needs a second look.
     Paste(String),
+    /// The same for a text that would run something which can't be read in it. At
+    /// a prompt it is always shown first.
+    PasteUnseen(String),
     /// Paste a text the person has looked at.
     PasteAnyway(String),
     /// The program turns right-to-left text around itself, as Claude Code does on
     /// Windows. After it, what it left on the screen is still put right.
     TurnsText(bool),
+    /// An AI writes here. What is copied of it is tidied, see [`crate::tidy`].
+    TidyCopies(bool),
     /// Find the link at a place. It will be opened if `open` is set.
     FindLink {
         /// The place.
@@ -559,7 +565,10 @@ impl Session {
     pub fn send(&self, command: Command) {
         if matches!(
             command,
-            Command::Input(_) | Command::Paste(_) | Command::PasteAnyway(_)
+            Command::Input(_)
+                | Command::Paste(_)
+                | Command::PasteUnseen(_)
+                | Command::PasteAnyway(_)
         ) {
             self.given_text.store(true, Ordering::Relaxed);
         }
@@ -1073,6 +1082,8 @@ struct Engine<'a> {
     /// The addresses of servers that stood there before the command that runs.
     served_before: Vec<String>,
     keeper: Keeper,
+    /// See [`Command::TidyCopies`].
+    tidies: bool,
     /// Whether the colours are those of the night. Unknown until they are set.
     night: Option<bool>,
     size: (u16, u16, (u32, u32)),
@@ -1146,6 +1157,7 @@ impl<'a> Engine<'a> {
             began_at: None,
             served_before: Vec::new(),
             keeper,
+            tidies: false,
             night: None,
             size: (options.cols, options.rows, (0, 0)),
             lines: options.lines,
@@ -1438,22 +1450,8 @@ impl<'a> Engine<'a> {
                     self.events();
                 }
             }
-            Command::Paste(text) => {
-                let bracketed = self.terminal.mode(Mode::BRACKETED_PASTE)?;
-                match check(&text, bracketed, self.at_prompt()) {
-                    PasteCheck::Send(bytes) => {
-                        self.back_to_the_end()?;
-                        self.device.type_in(bytes);
-                    }
-                    PasteCheck::Ask { reason, shown } => self.shared.tell(|news| {
-                        news.question = Some(Question {
-                            reason,
-                            shown,
-                            text,
-                        });
-                    }),
-                }
-            }
+            Command::Paste(text) => self.paste(text, false)?,
+            Command::PasteUnseen(text) => self.paste(text, true)?,
             Command::PasteAnyway(text) => {
                 self.back_to_the_end()?;
                 let bracketed = self.terminal.mode(Mode::BRACKETED_PASTE)?;
@@ -1489,6 +1487,7 @@ impl<'a> Engine<'a> {
                 frames.follows = follow;
                 frames.changed = true;
             }
+            Command::TidyCopies(tidies) => self.tidies = tidies,
             Command::TurnsText(turns) => {
                 let mut frames = self.frames.borrow_mut();
                 // Until then, nothing has to be looked at.
@@ -1569,6 +1568,25 @@ impl<'a> Engine<'a> {
             self.device.type_in(report[..length].to_vec());
         }
         self.changed();
+        Ok(())
+    }
+
+    /// Pastes a text, or shows it to the person first.
+    fn paste(&mut self, text: String, unseen: bool) -> Result<(), ghostty_vt::Error> {
+        let bracketed = self.terminal.mode(Mode::BRACKETED_PASTE)?;
+        match check(&text, bracketed, self.at_prompt(), unseen) {
+            PasteCheck::Send(bytes) => {
+                self.back_to_the_end()?;
+                self.device.type_in(bytes);
+            }
+            PasteCheck::Ask { reason, shown } => self.shared.tell(|news| {
+                news.question = Some(Question {
+                    reason,
+                    shown,
+                    text,
+                });
+            }),
+        }
         Ok(())
     }
 
@@ -1709,7 +1727,26 @@ impl<'a> Engine<'a> {
     }
 
     fn selected(&self) -> Result<Option<String>, ghostty_vt::Error> {
-        self.frames.borrow().selected(&self.terminal)
+        let frames = self.frames.borrow();
+        let text = frames.selected(&self.terminal)?;
+        let Some(selection) = self.terminal.selection()?.filter(|_| self.tidies) else {
+            return Ok(text);
+        };
+        // Somebody who takes a rectangle wants what is in it.
+        if selection.is_rectangle() {
+            return Ok(text);
+        }
+        let begin = selection.start();
+        let begin = self
+            .terminal
+            .point_from_grid_ref(&begin, PointSpace::Screen)?;
+        let first = frames.first_of_program(&self.terminal)?;
+        Ok(match begin {
+            Some(begin) if u64::from(begin.y) >= first => {
+                text.map(|text| tidy(&text, self.size.0.into(), begin.x.into()))
+            }
+            _ => text,
+        })
     }
 
     fn after_the_mouse(&self, bytes: Vec<u8>) {
@@ -1906,6 +1943,7 @@ impl<'a> Engine<'a> {
                     if let Some(text) = text
                         && write.location != ClipboardLocation::Primary
                     {
+                        let text = if self.tidies { tables(&text) } else { text };
                         self.shared.copied(text, Origin::Program);
                     }
                 }

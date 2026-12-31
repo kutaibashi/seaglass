@@ -333,6 +333,7 @@ target_compile_definitions(tst_drop_down PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE
 target_compile_definitions(tst_own_window PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")
 target_compile_definitions(tst_alerts PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")
 target_compile_definitions(tst_palette PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")
+target_compile_definitions(tst_notice PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")
 
 # A day in the window, for tools/tour.sh.
 add_window_program(tour tests/tour.cpp tests/desk.h tests/bash.h tests/lasting.h tests/model.h)

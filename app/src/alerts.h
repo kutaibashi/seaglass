@@ -45,7 +45,7 @@ private:
 
     // How this system is asked, in the folder of the system.
     void listen();
-    void show(int session, const QString &head, const QString &body, bool stays);
+    void show(int session, const QString &head, const QString &body, bool stays, bool heard);
     static void close(uint id);
 
     void tell(int session, int kind, int code, const QString &text);

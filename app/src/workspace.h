@@ -83,6 +83,9 @@ class Workspace : public QObject, public QQmlParserStatus
     Q_PROPERTY(QString language READ language NOTIFY settingsChanged)
     Q_PROPERTY(bool alerts READ alerts NOTIFY settingsChanged)
     Q_PROPERTY(bool keepOutput READ keepOutput NOTIFY settingsChanged)
+    Q_PROPERTY(bool remind READ remind NOTIFY settingsChanged)
+    Q_PROPERTY(bool cleanCopy READ cleanCopy NOTIFY settingsChanged)
+    Q_PROPERTY(bool shorterWays READ shorterWays NOTIFY settingsChanged)
     Q_PROPERTY(bool stayAwake READ stayAwake NOTIFY settingsChanged)
     Q_PROPERTY(bool claudeLimits READ claudeLimits NOTIFY settingsChanged)
     Q_PROPERTY(bool tellAway READ tellAway NOTIFY settingsChanged)
@@ -178,6 +181,9 @@ public:
         Ask,
     };
     Q_ENUM(Act)
+    /// What can be done the long way, as in `core::LongWay`.
+    enum class Way { None, Copy, Paste, Sessions, Scroll, Resume, Changes, Saved };
+    Q_ENUM(Way)
 
     /// Whether the person named the folder to start in.
     inline static bool folderNamed = false;
@@ -276,6 +282,9 @@ public:
     bool alerts() const { return m_alerts; }
     bool keepOutput() const { return m_keepOutput; }
     bool stayAwake() const { return m_stayAwake; }
+    bool remind() const { return m_remind; }
+    bool cleanCopy() const { return m_cleanCopy; }
+    bool shorterWays() const { return m_shorterWays; }
     bool arrowsFollowText() const { return m_arrowsFollowText; }
     QString settingsFile() const { return m_settingsFile; }
     QStringList notices() const;
@@ -333,6 +342,9 @@ public:
     Q_INVOKABLE static bool animates();
     /// The keys of an act, as people write them.
     Q_INVOKABLE QString keysOf(Workspace::Act act) const;
+    /// The person did something the long way, or with its keys.
+    Q_INVOKABLE void wentLong(Workspace::Way way);
+    void wentShort(Act act);
     /// Goes on with a conversation, or shows it where it runs.
     Q_INVOKABLE void resume(const QString &account, const QString &conversation, const QString &folder);
     /// Puts a command at a prompt. The person runs it, or not.
@@ -417,9 +429,12 @@ public:
     /// Tells the person something in a sentence.
     Q_INVOKABLE void advise(const QString &words);
     /// Where a session is, for a sentence about it. Empty when it says nothing.
+    void tellShortWay(Way way);
     QString placeOf(int session) const;
     /// That a session waits for the person, in words.
     QString needsYou(int session) const;
+    /// The same for one that nobody has looked at.
+    QString stillNeedsYou(int session) const;
     QString finishedReply(int session) const;
     bool runsClaude(int session) const;
     /// How the AI of a session is called in a sentence.
@@ -461,6 +476,8 @@ Q_SIGNALS:
     /// Everything ends now. What is not saved must be.
     void ending();
     /// The person should hear about a session that is out of sight.
+    /// A shorter way, told once.
+    void tipped(const QString &words);
     void alerted(int session, int kind, int code, const QString &text);
     /// The person has the session before them.
     void seen(int session);
@@ -528,6 +545,9 @@ private:
     int m_rowLines = 2;
     QList<Earlier> m_earlier;
     bool m_earlierFolded = false;
+    bool m_remind = true;
+    bool m_cleanCopy = true;
+    bool m_shorterWays = true;
     QStringList m_extras;
     QString m_aiAddress;
     QString m_voiceLanguage;

@@ -96,6 +96,7 @@ Rectangle {
         required property bool keeps
         required property int projectColour
         required property string branch
+        required property bool onServer
         required property string words
         required property string address
         required property string line
@@ -143,6 +144,7 @@ Rectangle {
                 return;
             }
             side.workspace.show(itemId);
+            side.workspace.wentLong(Workspace.Way.Sessions);
             side.chosen();
             side.stage.takeFocus();
         }
@@ -157,7 +159,7 @@ Rectangle {
         height: isSession ? 16 + lines * 20 : index === 0 ? 30 : 42
         opacity: drag.active ? 0.5 : 1
         Accessible.role: Accessible.ListItem
-        Accessible.name: [row.title, assistantName === row.title ? "" : assistantName, profile, isDone ? qsTr("reply finished") : row.word, row.since, words, branch, row.folded ? qsTr("folded, sessions: %1").arg(row.count) : ""].filter(part => part !== "").join(", ")
+        Accessible.name: [row.title, assistantName === row.title ? "" : assistantName, profile, isDone ? qsTr("reply finished") : row.word, row.since, words, onServer ? qsTr("on a server") : "", branch, row.folded ? qsTr("folded, sessions: %1").arg(row.count) : ""].filter(part => part !== "").join(", ")
 
         onIsCurrentChanged: if (isCurrent)
             place.go(row)
@@ -198,6 +200,7 @@ Rectangle {
             height: 20
             visible: row.isSession
             assistant: row.assistant
+            onServer: row.onServer
             rests: !row.lives
             colour: Look.sideDim
         }

@@ -162,6 +162,7 @@ QString nameFor(Library::Group group, const QString &key, const QString &folder)
     case Library::Group::Settings:
         return QStringLiteral("s:") + key.sliced(1);
     case Library::Group::Saved:
+    case Library::Group::Servers:
         return key;
     case Library::Group::Places:
         return folder.isEmpty() ? QString() : QStringLiteral("p:") + folder;
@@ -307,6 +308,7 @@ enum Role {
     KeysRole,
     StateRole,
     AssistantRole,
+    ServerRole,
     CodeRole,
     FailedRole,
 };
@@ -342,6 +344,8 @@ QVariant Library::data(const QModelIndex &index, int role) const
         return row.state;
     case AssistantRole:
         return row.assistant;
+    case ServerRole:
+        return row.onServer;
     case CodeRole:
         return row.isCode;
     case FailedRole:
@@ -356,7 +360,7 @@ QHash<int, QByteArray> Library::roleNames() const
     return {
         {GroupRole, "group"}, {HeadingRole, "heading"}, {TitleRole, "title"},         {LineRole, "line"},   {NoteRole, "note"},
         {PlaceRole, "place"}, {WhenRole, "when"},       {FolderRole, "folder"},       {KeysRole, "keys"},   {StateRole, "state_"},
-        {CodeRole, "isCode"}, {FailedRole, "failed"},   {AssistantRole, "assistant"},
+        {CodeRole, "isCode"}, {FailedRole, "failed"},   {AssistantRole, "assistant"}, {ServerRole, "onServer"},
     };
 }
 
@@ -522,6 +526,9 @@ void Library::choose(const Row &row, bool other)
     case Group::Start:
         Q_EMIT startAsked(row.key);
         break;
+    case Group::Servers:
+        m_workspace->putCommand(row.account);
+        break;
     case Group::Settings:
         break;
     }
@@ -647,6 +654,7 @@ Library::Rows Library::first() const
     add(others, tr("Go back to"), isOnly ? others.size() : MostOfAGroup + 1);
     if (isOnly) {
         add(projects(), tr("Projects"), MostOfAKind);
+        add(servers(), headingOf(Group::Servers), MostOfAKind);
         return rows;
     }
     if (isWithClaude()) {
@@ -672,11 +680,11 @@ Library::Rows Library::fitting()
     Rows places = sessions();
     std::ranges::copy(projects(), std::back_inserter(places));
     // What is typed exactly like that comes first, whether it is a session or not.
-    const std::array groups{tasks(), places, actions(), changeable(), saved(), talks(places), m_commands, files()};
-    constexpr std::array Of{Kind::Commands, Kind::Sessions, Kind::Actions, Kind::Settings, Kind::Commands, Kind::Talks, Kind::Commands, Kind::Files};
+    const std::array groups{tasks(), places, actions(), changeable(), saved(), talks(places), m_commands, files(), Rows(), servers()};
+    constexpr std::array Of{Kind::Commands, Kind::Sessions, Kind::Actions, Kind::Settings, Kind::Commands, Kind::Talks, Kind::Commands, Kind::Files, Kind::All, Kind::Sessions};
     if (isTyped) {
         const auto count = [&](Kind kind) -> int & { return m_counts[static_cast<std::size_t>(kind)]; };
-        for (const std::size_t at : {0U, 1U, 2U, 3U, 4U})
+        for (const std::size_t at : {0U, 1U, 2U, 3U, 4U, 9U})
             count(Of[at]) += static_cast<int>(groups[at].size());
         count(Kind::Talks) = m_talksMany;
         count(Kind::Commands) += m_commandsMany;
@@ -689,7 +697,7 @@ Library::Rows Library::fitting()
     const auto isHere = [&](const Row &row) { return row.group == Group::Places && row.state >= 0 && row.id == here; };
     const bool isAlone = std::ranges::all_of(groups, [&](const Rows &group) { return std::ranges::all_of(group, isHere); });
     const auto helps = [&](const Row &row) { return !isAll || isAlone || !isHere(row); };
-    for (std::size_t at = 0; at < groups.size(); ++at) {
+    for (const std::size_t at : {0U, 1U, 9U, 2U, 3U, 4U, 5U, 6U, 7U}) {
         if (!isAll && Of[at] != m_kind)
             continue;
         for (Row row : groups[at] | std::views::filter(helps) | std::views::take(isAll ? MostOfAGroup : MostOfAKind)) {
@@ -735,6 +743,7 @@ Library::Rows Library::sessions() const
         row.title = marked(fit(m_wanted, known.title).spans, false);
         row.state = known.state;
         row.assistant = known.assistant;
+        row.onServer = known.onServer;
         row.place = known.projectName.isEmpty() ? folder : known.projectName;
         row.failed = state == Workspace::State::Failed;
         // One that works shows it.
@@ -822,6 +831,30 @@ Library::Rows Library::tasks() const
     return rows;
 }
 
+Library::Rows Library::servers() const
+{
+    Rows rows;
+    for (const core::ServerData &server : m_workspace->desk().servers()) {
+        const QString name = toQt(server.name);
+        const QString place = toQt(server.place);
+        const core::Fit fits = fit(m_wanted, name);
+        if (!fits.fits && !fit(m_wanted, name + u' ' + place).fits)
+            continue;
+        Row row;
+        row.group = Group::Servers;
+        row.key = u'h' + name;
+        row.title = fits.fits ? marked(fits.spans, true) : plain(name, true);
+        row.onServer = true;
+        row.isCode = true;
+        row.place = place;
+        // What is put at the prompt.
+        row.account = QStringLiteral("ssh ") + name;
+        rows.push_back(row);
+    }
+    prefer(rows, [](const Row &) { return 0; });
+    return rows;
+}
+
 Library::Rows Library::talks(const Rows &places) const
 {
     Rows rows;
@@ -869,6 +902,8 @@ QString Library::headingOf(Group group)
         return tr("Commands from before");
     case Group::Files:
         return tr("Files of the project");
+    case Group::Servers:
+        return tr("Servers");
     case Group::Start:
         break;
     }
@@ -1080,6 +1115,11 @@ QVariantMap Library::preview() const
         deed(Deed::Other, isWithClaude() ? tr("Put it into the message") : tr("Put it at the prompt"));
         break;
     }
+    case Group::Servers:
+        all[QStringLiteral("code")] = plain(row->account, true);
+        all[QStringLiteral("say")] = tr("The command waits at the prompt. You run it with Enter.");
+        deed(Deed::Take, tr("Put it at the prompt"));
+        break;
     case Group::Start:
         all[QStringLiteral("say")] = tr("A new session in this folder. Your words stand in its box, and you send them.");
         deed(Deed::Take, tr("Start"));

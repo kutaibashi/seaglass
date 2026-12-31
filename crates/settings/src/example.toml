@@ -22,6 +22,20 @@ solid_panels = false
 # Desktop alerts when a session out of sight needs you or has finished
 alerts = true
 
+# Tell a question once more when nobody has looked at it for three minutes
+remind = true
+
+# The alerts can be heard, too
+alert_sound = false
+
+# What you copy from Claude Code or another AI has no margin and no broken lines,
+# and a table can be pasted into a spreadsheet. With Alt held, a drag copies exactly
+# what is on the screen
+clean_copy = true
+
+# Say once that there is a shorter way, after the long one was taken several times
+shorter_ways = true
+
 # The Left and Right keys follow the text you see, also in Arabic
 arrows_follow_text = true
 
@@ -123,6 +137,10 @@ more_windows = false
 # One key brings a session down from the upper edge, wherever you are, and hides
 # it again. The desktop asks you for the key.
 drop_down = false
+
+# The servers in ~/.ssh/config are in the search. The command that leads to one is
+# put at the prompt, and never run.
+servers = false
 
 # After a common mistake, such as a mistyped word of Git, a line below the prompt
 # says what could help. Tab puts it at the prompt, and nothing runs by itself.

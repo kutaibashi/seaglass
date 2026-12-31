@@ -1,0 +1,38 @@
+● Plan
+
+  Tides are the rise and fall of sea levels caused mainly by the Moon's gravity pulling on
+  Earth's oceans, with the Sun adding a smaller effect. As Earth rotates, coasts pass
+  through two water bulges on opposite sides of the planet, so most places see two high
+  and two low tides about every twenty-five hours. When the Sun and Moon align at new and
+  full moon, spring tides run higher; at quarter moon, weaker neap tides occur.
+
+  - The first item explains that the Moon creates most of the tidal force because it is
+    closer to Earth, while the Sun's pull is about half as strong despite its vastly
+    greater mass.
+    - Tidal range is largest in narrow bays and funnel-shaped estuaries, where water piles
+      up, while open ocean islands often see only small rises and falls.
+  - second item, short
+
+  1. The Moon orbits Earth roughly every 27 days, so the timing of tides shifts by about
+     50 minutes each day, which is why high tide arrives later on successive days.
+
+  cd site
+  if true; then
+    npm install --save-dev some-very-long-package-name another-very-long-package-name one…
+  fi
+
+
+  ┌───────┬──────┬────────────────────────────────────────────────────────────────────┐
+  │ Name  │ Size │                               Notes                                │
+  ├───────┼──────┼────────────────────────────────────────────────────────────────────┤
+  │ Alpha │ 12   │ Small helper, no dependencies.                                     │
+  │       │ KB   │                                                                    │
+  ├───────┼──────┼────────────────────────────────────────────────────────────────────┤
+  │       │      │ Bundled assets, including fonts, images, and translated strings,   │
+  │ Gamma │ 3 MB │ are loaded lazily so that the first page renders quickly on slow   │
+  │       │      │ mobile connections across the region.                              │
+  └───────┴──────┴────────────────────────────────────────────────────────────────────┘
+
+  المدّ والجزر ظاهرة طبيعية تتكرر في البحار بفعل جاذبية القمر والشمس، فترتفع المياه على
+  السواحل ثم تنحسر في دورة منتظمة تقريبا كل اثنتي عشرة ساعة وخمس وعشرين دقيقة. وتختلف
+  قوتها من مكان إلى آخر حسب شكل الخليج وعمق القاع معا.
