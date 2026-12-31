@@ -57,6 +57,15 @@ public:
 
 private:
     QString place(const QString &name) const { return m_home + u'/' + name; }
+    /// Whether a row says this, in the order it is read.
+    bool reads(const QString &words) const
+    {
+        for (int row = 0; const RowLayout *line = view()->rowAt(row); ++row) {
+            if (line->reading().text.contains(words))
+                return true;
+        }
+        return false;
+    }
     TerminalView *view() const { return m_desk->viewOf(m_desk->workspace->focused()); }
     void keep(const char *name) const
     {
@@ -220,8 +229,8 @@ private Q_SLOTS:
         // It turns Arabic around, and here it is read as it was meant.
         run(QStringLiteral("write"));
         QVERIFY(shows(QStringLiteral("status write")));
-        QTRY_VERIFY_WITH_TIMEOUT(Desk::textOf(view()).contains(QStringLiteral("هذا اختبار اللغة العربية")), Long);
-        QTRY_VERIFY_WITH_TIMEOUT(Desk::textOf(view()).contains(QStringLiteral("العربية تعمل في Seaglass على Windows.")), Long);
+        QTRY_VERIFY_WITH_TIMEOUT(reads(QStringLiteral("هذا اختبار اللغة العربية")), Long);
+        QTRY_VERIFY_WITH_TIMEOUT(reads(QStringLiteral("العربية تعمل في Seaglass على Windows.")), Long);
         QTRY_COMPARE_WITH_TIMEOUT(view()->pictures().size(), 2, Long);
         keep("08a-arabic-and-picture");
         run(QStringLiteral("waiting"));
