@@ -68,9 +68,10 @@ pub struct Row {
     pub led: u16,
     /// So many of its last cells are drawn by the next row.
     pub lent: u16,
-    /// The cells of a typed command. Arabic in it is as wide as its letters, and
-    /// what stands behind it follows.
-    pub loose: Range<u16>,
+    /// The cells of a typed command, and of sentences at the left. Arabic in them is
+    /// as wide as its letters, and what stands behind it follows. Behind each range,
+    /// the cells are in their places again.
+    pub loose: Vec<Range<u16>>,
 }
 
 /// What is known of a paragraph that began above the screen.
@@ -193,7 +194,16 @@ pub fn lay_out(screen: &Screen, options: &Options<'_>) -> Vec<Row> {
             let typed = command::typed(line);
             // What the row above gave is typed as well.
             let start = if led > 0 { 0 } else { typed.start };
-            row.loose = column(start)..column(typed.end + led);
+            if start < typed.end + led {
+                row.loose.clear();
+                row.loose.push(column(start)..column(typed.end + led));
+            }
+            if lines
+                .get(index + 1)
+                .is_some_and(|next| command::points(next))
+            {
+                row.loose.clear();
+            }
         }
         rows.push(row);
     }
@@ -385,7 +395,7 @@ fn as_received(line: &Line) -> Row {
         taken: 0,
         led: 0,
         lent: 0,
-        loose: 0..0,
+        loose: Vec::new(),
     }
 }
 
@@ -446,7 +456,7 @@ fn lay_out_row(line: &Line, regions: &[Region], texts: &[Text], moved: &Moved<'_
         taken: column(moved.taken.map_or(0, |(_, cells)| cells)),
         led: 0,
         lent: 0,
-        loose: 0..0,
+        loose: Vec::new(),
     };
     for (index, region) in regions.iter().enumerate() {
         let bytes = region.bytes(line);
@@ -470,6 +480,12 @@ fn lay_out_row(line: &Line, regions: &[Region], texts: &[Text], moved: &Moved<'_
                 .into_iter()
                 .flat_map(|part| columns(line, part))
                 .collect();
+        }
+        for part in &parts {
+            let cell = |byte: usize| line.cells.partition_point(|cell| (cell.at as usize) < byte);
+            let loose = command::printed(line, cell(part.start)..cell(part.end));
+            let columns = |part: Range<usize>| column(part.start)..column(part.end);
+            row.loose.extend(loose.into_iter().map(columns));
         }
         for part in parts {
             let quotes: Vec<Range<usize>> = quotes
@@ -950,6 +966,12 @@ mod tests {
         );
     }
 
+    /// Where each part begins and ends whose letters need not keep to their boxes.
+    fn loose(row: &Row) -> Vec<(u16, u16)> {
+        let ends = row.loose.iter().map(|cells| (cells.start, cells.end));
+        ends.collect()
+    }
+
     /// Rows of a typed command, as wide as the first one.
     fn command(texts: &[&str]) -> Vec<Row> {
         let mut screen = wrapped(texts);
@@ -985,8 +1007,8 @@ mod tests {
         assert_eq!(rows[1].stretches[0].cells, 0..13);
         assert_eq!(rows[1].stretches[0].cell_of[..3], [0, 1, 2]);
         assert_eq!(
-            (rows[0].loose.clone(), rows[1].loose.clone()),
-            (2..26, 0..27)
+            (loose(&rows[0]), loose(&rows[1])),
+            (vec![(2, 26)], vec![(0, 27)])
         );
     }
 
@@ -1012,9 +1034,29 @@ mod tests {
     }
 
     #[test]
-    fn what_was_printed_keeps_its_cells() {
+    fn arabic_in_a_printed_sentence_is_as_wide_as_its_letters() {
         let row = row("Hello my dear مرحبا بكم world");
-        assert_eq!((row.led, row.lent, row.loose), (0, 0, 0..0));
+        assert_eq!((row.led, row.lent, loose(&row)), (0, 0, vec![(0, 80)]));
+    }
+
+    #[test]
+    fn what_may_be_a_column_keeps_its_place() {
+        // Each part goes back to its place at the next column.
+        let parts = |text: &str| loose(&row(text));
+        assert_eq!(parts("  name مرحبا بكم  42 ok"), [(2, 18)]);
+        assert_eq!(
+            parts(" id | name one two | مرحبا بكم | yes here"),
+            [(20, 31)]
+        );
+        assert_eq!(parts("│ one two كلمة three │ x │"), [(1, 21)]);
+        assert_eq!(parts("nothing here"), []);
+        let mut screen = screen(vec![
+            plain("let a = \"مرحبا بكم\" + 1;", 80),
+            plain("                      ^ no", 80),
+        ]);
+        assert_eq!(loose(&rows(&screen)[0]), []);
+        screen.lines.truncate(1);
+        assert_eq!(loose(&rows(&screen)[0]), [(0, 80)]);
     }
 
     #[test]

@@ -1,5 +1,5 @@
-//! Commands that hold Arabic. They stay at the left, but nothing in them is a
-//! column, so their letters need not keep to the boxes of the terminal.
+//! Commands and sentences at the left that hold Arabic. Where nothing in them is a
+//! column, their letters need not keep to the boxes of the terminal.
 
 use std::ops::Range;
 
@@ -29,6 +29,48 @@ pub(crate) fn typed(line: &Line) -> Range<usize> {
         }
     }
     start..line.cells.len()
+}
+
+/// The parts of some printed cells that hold Arabic and no column: two blanks may
+/// part columns, and so does a bar.
+pub(crate) fn printed(line: &Line, cells: Range<usize>) -> Vec<Range<usize>> {
+    let is_bar = |at: usize| {
+        let alone =
+            |at: Option<usize>| at.is_none_or(|at| !cells.contains(&at) || is_blank(line, at));
+        line.text_of(at) == "|" && alone(at.checked_sub(1)) && alone(Some(at + 1))
+    };
+    let mut parts = Vec::new();
+    let mut start = cells.start;
+    let mut blanks = 0;
+    for at in cells.clone() {
+        if is_blank(line, at) {
+            blanks += 1;
+            continue;
+        }
+        if blanks >= 2 || is_bar(at) {
+            parts.push(start..at);
+            start = at;
+        }
+        if is_bar(at) {
+            parts.push(at..at + 1);
+            start = at + 1;
+        }
+        blanks = 0;
+    }
+    parts.push(start..cells.end);
+    parts.retain(|part| {
+        let bytes = line.bytes_of(part.start).start..line.bytes_of(part.end).start;
+        line.text[bytes].contains(|letter| script(letter) == Script::Rtl)
+    });
+    parts
+}
+
+/// Whether a line points at places in the one above it, as compilers do.
+pub(crate) fn points(line: &Line) -> bool {
+    let text = line.text.trim_start_matches(|letter: char| {
+        letter.is_whitespace() || letter.is_ascii_digit() || matches!(letter, '|' | '│' | ':')
+    });
+    text.starts_with(['^', '~'])
 }
 
 /// How many cells of the last word of a typed line stand in the row above, if

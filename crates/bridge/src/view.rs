@@ -573,8 +573,9 @@ fn row_data(row: &Row, line: &Line, serial: u64) -> ffi::RowData {
         taken: row.taken,
         led: row.led,
         lent: row.lent,
-        loose_from: row.loose.start,
-        loose_to: row.loose.end,
+        loose: (row.loose.iter())
+            .flat_map(|cells| [cells.start, cells.end])
+            .collect(),
         stretches: row.stretches.iter().map(stretch_data).collect(),
         looks: line.looks.iter().map(look_data).collect(),
         look_of: line.cells.iter().map(|cell| cell.look).collect(),

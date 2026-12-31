@@ -191,9 +191,27 @@ private Q_SLOTS:
         const QList<QRectF> all = row.rectsOf(0, 80);
         QCOMPARE(all.size(), 1);
         QVERIFY(qAbs(all[0].width() - 80 * m_style.cell) < 0.01);
-        // What a program printed may be a table.
+        // So it is in what a program printed.
         const auto printed = rowsOf(QStringLiteral("$ ") + command, 80, 2);
-        QCOMPARE(RowLayout(printed[0], m_style).xOf(24), 24 * m_style.cell);
+        QVERIFY(qAbs(RowLayout(printed[0], m_style).xOf(24) - row.xOf(24)) < 0.01);
+    }
+
+    void columnsStayInTheirPlaces()
+    {
+        // Two blanks, a bar or a border may part columns.
+        const RowLayout list = layoutOf(u"one مرحبا يا عالم  two مرحبا بكم  three");
+        QVERIFY(list.letterOf(4).right() < 17 * m_style.cell - 5);
+        QCOMPARE(list.xOf(19), 19 * m_style.cell);
+        QCOMPARE(list.xOf(34), 34 * m_style.cell);
+        const RowLayout table = layoutOf(u" id | name one two | مرحبا بكم | yes here");
+        QCOMPARE(table.xOf(31), 31 * m_style.cell);
+        QCOMPARE(table.xOf(33), 33 * m_style.cell);
+        for (int cell = 0; cell < 80; ++cell)
+            QCOMPARE(list.cellAt(list.letterOf(cell).center().x()), cell);
+        QCOMPARE(list.rectsOf(0, 80).size(), 1);
+        // A compiler points at a letter of the row above.
+        const auto rows = rowsOf(QStringLiteral("let a = \"مرحبا يا عالم\" + 1;\r\n                         ^ no"), 80, 3);
+        QCOMPARE(RowLayout(rows[0], m_style).xOf(25), 25 * m_style.cell);
     }
 
     void whatAShellPutsAtTheEdgeStaysThere()
@@ -402,11 +420,11 @@ private Q_SLOTS:
         }
     }
 
-    void aQuotedPhraseFillsItsQuotes()
+    void aQuotedPhraseStandsRightInItsQuotes()
     {
         const RowLayout row = layoutOf(u"echo 'المشروع مبني على Qt بلا مشكلة'");
-        QVERIFY(row.letterOf(6).right() > 34.5 * m_style.cell);
-        QVERIFY(row.letterOf(34).left() < 6.5 * m_style.cell);
+        QVERIFY(qAbs(row.letterOf(34).left() - 6 * m_style.cell) < 1);
+        QVERIFY(qAbs(row.xOf(35) - row.letterOf(6).right()) < 1);
     }
 
     void aColourInsideAWordDoesNotMoveIt()
@@ -461,8 +479,8 @@ private Q_SLOTS:
         QCOMPARE(row.cursorX(11), row.letterOf(11).right());
         QCOMPARE(row.cursorX(15), end);
         QCOMPARE(row.cursorX(16), end);
-        // Too far away to go on with it.
-        QCOMPARE(row.cursorX(18), 18 * m_style.cell);
+        // Further away, as many blanks behind the word as there are.
+        QVERIFY(qAbs(row.cursorX(18) - row.letterOf(11).right() - 3 * m_style.cell) < 0.01);
         // More of the command follows, so the blank belongs to that.
         const RowLayout more = layoutOf(u"echo سلام | wc");
         QCOMPARE(more.cursorX(10), 10 * m_style.cell);

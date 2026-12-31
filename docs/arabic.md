@@ -56,7 +56,8 @@ the cursor while you type, and by the longer part otherwise.
 - A word that a program or a narrow window cut at the edge is drawn whole while the row has room.
 - In a command you type, Arabic has its natural blanks as well, and what stands behind it moves closer. If a word of such a
   command is cut at the edge, all of it is drawn in the next row, as in any text. This needs a shell that marks its prompt, as
-  Seaglass has Bash and PowerShell do. Arabic in lines that a program printed fills its boxes, because they may be columns.
+  Seaglass has Bash and PowerShell do. In lines that a program printed it is the same up to the
+  next column: two blanks, a bar or a border. Where a compiler points at a letter from the row below, every letter keeps its box.
 - Borders are drawn by Seaglass, so that they meet without gaps.
 
 ## 6. Keyboard, mouse and copying

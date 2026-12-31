@@ -107,8 +107,8 @@ mod ffi {
         taken: u16,
         led: u16,
         lent: u16,
-        loose_from: u16,
-        loose_to: u16,
+        /// The first cell of each range, and the one behind it.
+        loose: Vec<u16>,
         stretches: Vec<StretchData>,
         looks: Vec<LookData>,
         /// For every cell, its place in `looks`. Those taken from the next row

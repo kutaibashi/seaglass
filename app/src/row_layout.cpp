@@ -280,8 +280,6 @@ RowLayout::RowLayout(const core::RowData &row, const Style &style)
     , m_taken(row.taken)
     , m_led(row.led)
     , m_lent(row.lent)
-    , m_looseFrom(row.loose_from)
-    , m_looseTo(row.loose_to)
     , m_startsRight(row.right)
 {
     const quint32 own = style.tellsOwn ? ownGround(row, style.colours) : 0;
@@ -325,6 +323,8 @@ RowLayout::RowLayout(const core::RowData &row, const Style &style)
         m_looks.push_back({style.colours.text, style.colours.text, QColor()});
     m_lookOf.assign(row.look_of.begin(), row.look_of.end());
 
+    for (std::size_t at = 0; at + 1 < row.loose.size(); at += 2)
+        m_loose.emplace_back(row.loose[at], row.loose[at + 1]);
     place(row, 1);
     if (m_led == 0)
         return;
@@ -366,13 +366,26 @@ void RowLayout::place(const core::RowData &row, double share)
 double RowLayout::edgeOf(int cell) const
 {
     double by = 0;
-    if (cell < m_looseTo || m_looseTo >= m_columns) {
+    const auto holds = [&](const std::pair<int, int> &loose) {
+        return cell >= loose.first && (cell < loose.second || loose.second >= m_columns);
+    };
+    if (const auto loose = std::ranges::find_if(m_loose, holds); loose != m_loose.end()) {
         for (const Shift &shift : m_shifts) {
-            if (shift.from <= cell)
+            if (shift.from > loose->first && shift.from <= cell)
                 by = shift.by;
         }
     }
     return cell * m_style.cell + by;
+}
+
+bool RowLayout::isLoose(int from, int to) const
+{
+    return std::ranges::any_of(m_loose, [&](const auto &loose) { return from >= loose.first && to <= loose.second; });
+}
+
+bool RowLayout::isEndOfLoose(int cell) const
+{
+    return std::ranges::any_of(m_loose, [&](const auto &loose) { return cell == loose.second; });
 }
 
 const RowLayout::Look &RowLayout::lookOf(int cell) const
@@ -407,7 +420,7 @@ void RowLayout::addGrid(const QString &text, const std::vector<quint16> &cellOf,
         if (isPlain(letter)) {
             // As many letters as the font sets evenly, in one piece.
             std::size_t to = next;
-            while (to < size && cellOf[to] == cellOf[to - 1] + 1 && cellOf[to] != m_looseTo && isPlain(part(to, letterEnd(to)))
+            while (to < size && cellOf[to] == cellOf[to - 1] + 1 && !isEndOfLoose(cellOf[to]) && isPlain(part(to, letterEnd(to)))
                    && lookOf(cellOf[to]) == look)
                 ++to;
             const QString run = part(at, to).toString();
@@ -612,9 +625,11 @@ const RowLayout::Places &RowLayout::places() const
         places.shown[index] = QStringLiteral(" ");
     }
     places.areas = places.letters;
-    // What the words of a command left free belongs to the blank behind them.
-    if (!m_shifts.empty() && m_looseTo > 0 && m_looseTo <= m_columns)
-        places.areas[static_cast<std::size_t>(m_looseTo - 1)].right = m_looseTo < m_columns ? edgeOf(m_looseTo) : m_looseTo * m_style.cell;
+    // What the words left free belongs to the last cell before the next column.
+    for (const auto &[from, to] : m_loose) {
+        if (to > from && to <= m_columns)
+            places.areas[static_cast<std::size_t>(to - 1)].right = to * m_style.cell;
+    }
 
     std::vector<bool> set(columns, false);
     for (const Piece &piece : m_pieces) {

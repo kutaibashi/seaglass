@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "bridge/src/lib.rs.h"
@@ -171,8 +172,10 @@ private:
     void place(const core::RowData &row, double share);
     /// The left edge of a cell. In a command it moves with the words before it.
     double edgeOf(int cell) const;
-    /// Whether some cells belong to a command, and need not keep to the grid.
-    bool isLoose(int from, int to) const { return from >= m_looseFrom && to <= m_looseTo; }
+    /// Whether some cells belong to a command or a sentence, and need not keep to the grid.
+    bool isLoose(int from, int to) const;
+    /// Whether the cells are in their places again from here on.
+    bool isEndOfLoose(int cell) const;
     /// The width of the row.
     double wide() const { return (m_columns - m_led) * m_style.cell; }
     void addGrid(const QString &text, const std::vector<quint16> &cellOf, int end);
@@ -198,8 +201,7 @@ private:
     int m_taken = 0;
     int m_led = 0;
     int m_lent = 0;
-    int m_looseFrom = 0;
-    int m_looseTo = 0;
+    std::vector<std::pair<int, int>> m_loose;
     std::vector<Shift> m_shifts;
     bool m_startsRight = false;
     bool m_own = false;

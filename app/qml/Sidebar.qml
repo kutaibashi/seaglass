@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Shapes
 import QtQuick.Templates as T
 import Seaglass
 
@@ -492,10 +493,13 @@ Rectangle {
         anchors.margins: side.over ? 8 : 0
         height: 34
 
+        // A sign says that it can be pressed, and the word what it does.
         component Word: T.Button {
             id: word
 
-            implicitWidth: label.implicitWidth + 20
+            required property string sign
+
+            implicitWidth: label.implicitWidth + 16 + 8 + 20
             implicitHeight: 34
             focusPolicy: Qt.NoFocus
             Accessible.name: text
@@ -503,24 +507,49 @@ Rectangle {
                 radius: Look.control
                 color: Look.mark(word.pressed ? 0.7 : word.hovered ? 0.4 : 0)
             }
-            contentItem: Text {
-                id: label
+            contentItem: Item {
+                Shape {
+                    id: drawn
 
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                color: Look.sideDim
-                font.pixelSize: 16
-                text: word.text
+                    anchors.left: parent.left
+                    anchors.leftMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 16
+                    height: 16
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath {
+                        strokeColor: Look.sideDim
+                        strokeWidth: 1.5
+                        fillColor: "transparent"
+                        capStyle: ShapePath.RoundCap
+                        joinStyle: ShapePath.RoundJoin
+                        PathSvg {
+                            path: word.sign
+                        }
+                    }
+                }
+                Text {
+                    id: label
+
+                    anchors.left: drawn.right
+                    anchors.leftMargin: 8
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: Look.sideDim
+                    font.pixelSize: 16
+                    text: word.text
+                }
             }
         }
         Word {
             objectName: "addProject"
+            sign: "M8 2.5v11M2.5 8h11"
             anchors.left: parent.left
             text: qsTr("Add a project")
             onClicked: side.folderWanted()
         }
         Word {
             objectName: "openSettings"
+            sign: "M6.76 2.85L6.95 0.98L9.05 0.98L9.24 2.85L10.77 3.48L12.22 2.29L13.71 3.78L12.52 5.23L13.15 6.76L15.02 6.95L15.02 9.05L13.15 9.24L12.52 10.77L13.71 12.22L12.22 13.71L10.77 12.52L9.24 13.15L9.05 15.02L6.95 15.02L6.76 13.15L5.23 12.52L3.78 13.71L2.29 12.22L3.48 10.77L2.85 9.24L0.98 9.05L0.98 6.95L2.85 6.76L3.48 5.23L2.29 3.78L3.78 2.29L5.23 3.48ZM10.3 8a2.3 2.3 0 1 1-4.6 0a2.3 2.3 0 1 1 4.6 0Z"
             anchors.right: parent.right
             text: qsTr("Settings")
             onClicked: side.settingsWanted()

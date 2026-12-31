@@ -96,7 +96,7 @@ Arabic in a command has natural blanks, and a word cut at the edge is drawn whol
     core arabic layout::a_word_of_a_command_is_drawn_whole_in_the_next_row
     core arabic layout::a_word_of_a_command_finds_room_in_every_row
     core arabic layout::a_quote_broken_at_a_blank_is_not_moved_in
-    core arabic layout::what_was_printed_keeps_its_cells
+    core arabic layout::what_may_be_a_column_keeps_its_place
     core bridge view::a_word_that_goes_to_the_next_row_brings_its_looks
     window row_layout arabicInACommandHasTheBlanksOfItsFont
     window row_layout whatAShellPutsAtTheEdgeStaysThere
@@ -110,7 +110,9 @@ Arabic has the blanks, full stops and signs of its font, and stays inside its bo
     window row_layout aFullStopKeepsItsColour
     window row_layout aBulletIsAsLargeAsInALatinLine
     window row_layout aSignStandsInTheMiddleOfItsLetters
-    window row_layout aQuotedPhraseFillsItsQuotes
+    window row_layout aQuotedPhraseStandsRightInItsQuotes
+    window row_layout columnsStayInTheirPlaces
+    core arabic layout::arabic_in_a_printed_sentence_is_as_wide_as_its_letters
     window row_layout wideLettersStayInsideTheirBox
     window row_layout theLinesOfAMessageStartBelowEachOther
 Borders of tables meet without gaps and stay on the grid
