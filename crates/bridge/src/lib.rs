@@ -2009,10 +2009,15 @@ impl Session {
         let Some(screen) = self.session.take_screen() else {
             return ffi::Frame::default();
         };
-        self.view.claude = self
+        let claude = self
             .session
             .foreground()
             .is_some_and(|program| program.is_claude());
+        // There it turns Arabic around itself, because no other terminal does.
+        if cfg!(windows) && claude != self.view.claude {
+            self.session.send(Command::TurnsText(claude));
+        }
+        self.view.claude = claude;
         self.view.frame(&screen)
     }
 

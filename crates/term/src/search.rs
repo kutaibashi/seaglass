@@ -40,6 +40,8 @@ pub(crate) struct Search {
     current: Option<usize>,
     /// The row of the current one, which moves with its text.
     held: Option<TrackedGridRef>,
+    /// Whether the program turns text around, as in [`turned`].
+    pub(crate) turns: Option<bool>,
     /// When to look again.
     pub(crate) due: Option<Instant>,
 }
@@ -53,6 +55,7 @@ impl Search {
             places: Vec::new(),
             current: None,
             held: None,
+            turns: None,
             due: None,
         }
     }
@@ -111,7 +114,7 @@ impl Search {
         let row = self.held.as_ref().map(row_of).transpose()?.flatten();
         let before = row.zip(self.place().map(|(_, byte)| byte));
         self.places = match &self.phrase {
-            Some(phrase) => places(terminal, phrase)?,
+            Some(phrase) => places(terminal, phrase, self.turns)?,
             None => Vec::new(),
         };
         let last = self.places.len().checked_sub(1);
@@ -201,18 +204,23 @@ fn cells(line: &grid::Line, part: Range<usize>) -> Range<u16> {
 }
 
 /// How often something is in the output.
-pub(crate) fn count(terminal: &Terminal, text: &str, pattern: bool) -> Result<u32, Error> {
+pub(crate) fn count(
+    terminal: &Terminal,
+    text: &str,
+    pattern: bool,
+    turns: Option<bool>,
+) -> Result<u32, Error> {
     let places = match Sought::new(text, pattern) {
-        Some(sought) => places(terminal, &sought)?.len(),
+        Some(sought) => places(terminal, &sought, turns)?.len(),
         None => 0,
     };
     Ok(u32::try_from(places).unwrap_or(u32::MAX))
 }
 
 /// Every place in the output where a phrase begins, from the top.
-fn places(terminal: &Terminal, phrase: &Sought) -> Result<Vec<Place>, Error> {
+fn places(terminal: &Terminal, phrase: &Sought, turns: Option<bool>) -> Result<Vec<Place>, Error> {
     let mut places = Vec::new();
-    each_line(terminal, |begins, line| {
+    each_line(terminal, turns, |begins, line| {
         for at in phrase.places(line) {
             let known = begins.partition_point(|(_, begin)| *begin <= at.start);
             let (row, begin) = begins[known - 1];
@@ -223,9 +231,10 @@ fn places(terminal: &Terminal, phrase: &Sought) -> Result<Vec<Place>, Error> {
 }
 
 /// Goes through every line of the output from the top. Comes with its rows, and
-/// where each begins in it.
+/// where each begins in it. `turns` says whether the program turns text around.
 pub(crate) fn each_line(
     terminal: &Terminal,
+    turns: Option<bool>,
     mut look: impl FnMut(&[(u32, usize)], &str),
 ) -> Result<(), Error> {
     let rows = u32::try_from(terminal.total_rows()?).unwrap_or(u32::MAX);
@@ -248,7 +257,10 @@ pub(crate) fn each_line(
     let mut begins: Vec<(u32, usize)> = Vec::new();
     for (row, text) in (0..rows).zip(output.lines()) {
         begins.push((row, line.len()));
-        line.push_str(text);
+        match turns {
+            Some(believed) => line.push_str(&turned::text_back(text, believed)),
+            None => line.push_str(text),
+        }
         if place(0, row)?.row()?.is_wrapped()? {
             // A blank at the end of a full row was trimmed.
             if place(cols.saturating_sub(1), row)?.cell()?.codepoint()? == 0x20 {

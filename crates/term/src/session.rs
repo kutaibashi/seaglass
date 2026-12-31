@@ -19,6 +19,7 @@ use ghostty_vt::terminal::{
 use ghostty_vt::{Event, Terminal, TerminalOptions, snapshot};
 
 use grid::{Report, Screen, Typed};
+use turned::{Memory, Turned};
 
 use crate::bell::Bell;
 use crate::caret::keys_to;
@@ -159,6 +160,9 @@ pub enum Command {
     Paste(String),
     /// Paste a text the person has looked at.
     PasteAnyway(String),
+    /// The program turns right-to-left text around itself, as Claude Code does on
+    /// Windows. After it, what it left on the screen is still put right.
+    TurnsText(bool),
     /// Find the link at a place. It will be opened if `open` is set.
     FindLink {
         /// The place.
@@ -855,6 +859,13 @@ struct Frames {
     commands: Commands,
     /// The command stays above its output when it leaves at the top.
     on_top: bool,
+    /// Whether the program turns text around. `None` when none here ever did.
+    turns: Option<bool>,
+    /// `last` as the program sent it, if some here do.
+    sent: Screen,
+    /// For each row that was put right, where its cells were.
+    turned: Vec<Option<Turned>>,
+    memory: Memory,
     /// Each screen says what is being typed.
     follows: bool,
     /// Where the last prompt began.
@@ -866,7 +877,13 @@ struct Frames {
 impl Frames {
     fn capture(&mut self, terminal: &Terminal) -> Result<(), ghostty_vt::Error> {
         if self.changed {
-            let mut screen = self.reader.read(terminal, &self.last)?;
+            let mut screen = match self.turns {
+                None => self.reader.read(terminal, &self.last)?,
+                Some(believed) => {
+                    let sent = self.reader.read(terminal, &self.sent)?;
+                    self.put_right(sent, believed)
+                }
+            };
             screen.as_received = self.as_received;
             // The engine cuts long titles, maybe inside a letter, and then can't
             // read them. The one before is better than none.
@@ -898,6 +915,62 @@ impl Frames {
             }
         }
         Ok(())
+    }
+
+    /// The screen with its text in the order it is read.
+    fn put_right(&mut self, sent: Screen, believed: bool) -> Screen {
+        let cursor = sent.cursor;
+        let cursor = cursor.map(|at| (usize::from(at.row), usize::from(at.cell)));
+        self.turned = turned::back(&sent.lines, cursor, believed, &mut self.memory);
+        let mut screen = sent.clone();
+        self.sent = sent;
+        for (row, turned) in self.turned.iter().enumerate() {
+            let Some(turned) = turned else {
+                continue;
+            };
+            if let Some(line) = screen.lines.get_mut(row) {
+                *line = Arc::clone(&turned.line);
+            }
+            if let Some(cells) = screen.selected.get_mut(row) {
+                *cells = cells.take().and_then(|cells| turned.now(&cells));
+            }
+        }
+        screen
+    }
+
+    /// The cell of the program that is drawn where the window says.
+    fn sent_at(&self, at: At) -> At {
+        let turned = self
+            .turned
+            .get(usize::from(at.row))
+            .and_then(Option::as_ref);
+        let cell = turned.and_then(|turned| turned.from.get(usize::from(at.cell)));
+        At {
+            cell: cell.copied().unwrap_or(at.cell),
+            ..at
+        }
+    }
+
+    /// The same for a click. In the box where somebody types, the program counts
+    /// the letters as they are read, for the cursor too.
+    fn clicked_at(&self, at: At) -> At {
+        let is_line = |row: u16| {
+            let line = self.last.lines.get(usize::from(row));
+            line.is_none_or(|line| line.text.trim_start().starts_with(['─', '╭', '╰']))
+        };
+        let typed = self.last.cursor.is_some_and(|cursor| {
+            let (first, last) = (cursor.row.min(at.row), cursor.row.max(at.row));
+            !(first..=last).any(is_line)
+        });
+        if typed { at } else { self.sent_at(at) }
+    }
+
+    /// A text of this session as it is read.
+    fn in_order(&self, text: String) -> String {
+        match self.turns {
+            Some(believed) => turned::text_back(&text, believed),
+            None => text,
+        }
     }
 
     /// The next screen for the window. While the program holds its frame
@@ -994,6 +1067,10 @@ impl<'a> Engine<'a> {
             listings: Listings::default(),
             commands: Commands::default(),
             on_top: false,
+            turns: None,
+            sent: Screen::default(),
+            turned: Vec::new(),
+            memory: Memory::default(),
             follows: false,
             prompt: None,
             search: None,
@@ -1192,14 +1269,15 @@ impl<'a> Engine<'a> {
                     self.device.type_in(bytes);
                 }
             }
-            Command::Mouse(event) => {
+            Command::Mouse(mut event) => {
+                event.at = self.frames.borrow().clicked_at(event.at);
                 let was_ours = self.mouse.is_ours();
                 let bytes = self.mouse.handle(&event, &mut self.terminal, self.size.2)?;
                 self.after_the_mouse(bytes);
                 let is_ours = self.mouse.is_ours();
                 match (event.kind, event.button) {
                     (MouseKind::Release, Some(MouseButton::Left)) if was_ours => {
-                        let text = selected_text(&self.terminal)?;
+                        let text = self.selected()?;
                         if let Some(text) = text.filter(|text| !text.is_empty()) {
                             self.shared.tell(|news| news.chosen = Some(text));
                         } else if event.clicks == 1
@@ -1222,20 +1300,21 @@ impl<'a> Engine<'a> {
                     _ => {}
                 }
             }
-            Command::Wheel(lines, event) => {
+            Command::Wheel(lines, mut event) => {
+                event.at = self.frames.borrow().clicked_at(event.at);
                 let bytes = self
                     .mouse
                     .wheel(lines, &event, &mut self.terminal, self.size.2)?;
                 self.after_the_mouse(bytes);
             }
-            Command::Copy(press) => match selected_text(&self.terminal)? {
+            Command::Copy(press) => match self.selected()? {
                 Some(text) if !text.is_empty() => self.shared.copied(text, Origin::Selection),
                 // Only programs that tell all keys apart know this one. Others
                 // would take it for Ctrl+C, or for a few loose letters.
                 _ if self.terminal.kitty_keyboard_flags()?.is_empty() => {}
                 _ => self.device.type_in(encode(&press, &self.terminal)?),
             },
-            Command::CopyOrKey(press) => match selected_text(&self.terminal)? {
+            Command::CopyOrKey(press) => match self.selected()? {
                 Some(text) if !text.is_empty() => {
                     self.shared.copied(text, Origin::Selection);
                     self.terminal.set_selection(None)?;
@@ -1246,7 +1325,8 @@ impl<'a> Engine<'a> {
             Command::CopyOutput => {
                 let marked = self.shared.news().shell.marked;
                 let text = take_last_output(&mut self.terminal, self.begins.as_ref(), marked)?;
-                self.shared.copied(text, Origin::LastOutput);
+                self.shared
+                    .copied(self.frames.borrow().in_order(text), Origin::LastOutput);
                 self.changed();
             }
             Command::TakeFailure => {
@@ -1255,15 +1335,20 @@ impl<'a> Engine<'a> {
                     None => None,
                 };
                 let text = printed.map(|(_, text)| last_of(text)).unwrap_or_default();
+                let text = self.frames.borrow().in_order(text);
                 self.shared.tell(|news| news.failure = Some(text));
             }
             Command::TakeOutline => {
-                let outline = outline(&self.terminal, &self.frames.borrow().commands)?;
+                let outline = {
+                    let frames = self.frames.borrow();
+                    outline(&self.terminal, &frames.commands, frames.turns)?
+                };
                 self.shared.tell(|news| news.outline = Some(outline));
             }
             Command::TakeEverything => {
                 let text = everything(&self.terminal)?;
-                self.shared.copied(text, Origin::Everything);
+                self.shared
+                    .copied(self.frames.borrow().in_order(text), Origin::Everything);
             }
             Command::ScrollTo(row) => self.scroll_to(row)?,
             Command::GoToCommand(places) => {
@@ -1341,6 +1426,15 @@ impl<'a> Engine<'a> {
                 frames.follows = follow;
                 frames.changed = true;
             }
+            Command::TurnsText(turns) => {
+                let mut frames = self.frames.borrow_mut();
+                // Until then, nothing has to be looked at.
+                if turns || frames.turns.is_some() {
+                    frames.turns = Some(turns);
+                    self.keeper.turns = Some(turns);
+                    frames.changed = true;
+                }
+            }
             Command::KeepLines(lines) => {
                 self.lines = lines;
                 self.terminal
@@ -1357,7 +1451,9 @@ impl<'a> Engine<'a> {
                 step,
             } => {
                 let mut frames = self.frames.borrow_mut();
+                let turns = frames.turns;
                 let search = frames.search.get_or_insert_with(Search::new);
+                search.turns = turns;
                 search.find(&mut self.terminal, &text, pattern, step)?;
                 let matches = search.matches();
                 frames.changed = true;
@@ -1368,7 +1464,7 @@ impl<'a> Engine<'a> {
                 pattern,
                 turn,
             } => {
-                let count = count(&self.terminal, &text, pattern)?;
+                let count = count(&self.terminal, &text, pattern, self.frames.borrow().turns)?;
                 self.shared.tell(|news| news.counted = Some((turn, count)));
             }
             Command::EndFind => {
@@ -1453,7 +1549,10 @@ impl<'a> Engine<'a> {
         let end = prompt.map(row_of).transpose()?.flatten();
         Ok(Glance {
             branch: folder.as_deref().and_then(branch_of).unwrap_or_default(),
-            line: last_line(&self.terminal, end)?,
+            line: self
+                .frames
+                .borrow()
+                .in_order(last_line(&self.terminal, end)?),
         })
     }
 
@@ -1489,7 +1588,8 @@ impl<'a> Engine<'a> {
             return Ok(None);
         };
         let mut address = vec![0; 8 * 1024];
-        let place = self.terminal.grid_ref(point(at, &self.terminal)?)?;
+        let sent = frames.sent_at(at);
+        let place = self.terminal.grid_ref(point(sent, &self.terminal)?)?;
         // Longer ones are nothing a person could check.
         let length = place.hyperlink_uri(&mut address).unwrap_or_default();
         if length > 0 {
@@ -1521,6 +1621,11 @@ impl<'a> Engine<'a> {
         self.terminal.scroll_viewport(to);
         self.changed();
         Ok(())
+    }
+
+    fn selected(&self) -> Result<Option<String>, ghostty_vt::Error> {
+        let text = selected_text(&self.terminal)?;
+        Ok(text.map(|text| self.frames.borrow().in_order(text)))
     }
 
     fn after_the_mouse(&self, bytes: Vec<u8>) {

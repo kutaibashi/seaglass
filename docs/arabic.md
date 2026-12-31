@@ -44,6 +44,10 @@ would push an Arabic sentence to the left.
 - In a line on the right, file names, paths, links, commands in backticks and numbers keep their order.
 - Hidden signs that turn text around (as in "Trojan Source") are shown as small badges and do nothing.
 
+On Windows, Claude Code turns Arabic around itself, because the terminals there show letters in the order they come. Seaglass
+turns it back first. A few short lines that mix one or two Arabic and Latin words look the same in both orders; there it goes by
+the cursor while you type, and by the longer part otherwise.
+
 ## 5. Drawing
 
 - Whole words are shaped at once, so a new colour in the middle of a word does not break it.

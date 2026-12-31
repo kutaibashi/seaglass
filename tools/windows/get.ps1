@@ -36,15 +36,18 @@ switch ($args) {
             @('mono', "$plex/plex-mono%401.1.0/ibm-plex-mono.zip", '4bfc936d0e1fd19db6327a3786eabdbc3dc0d464500576f6458f6706df68d26c'),
             @('sans', "$plex/plex-sans%401.1.0/ibm-plex-sans.zip", 'fb365d910566e6d199cc2c15579a7dd9a267128e18431a394ed81f1970c69200'),
             @('arabic', "$plex/plex-sans-arabic%401.1.0/ibm-plex-sans-arabic.zip", 'f03915581aea37d82792c188b08064023a73494d679b8e19f85f5971db714013'),
-            @('naskh', 'https://github.com/notofonts/arabic/releases/download/NotoNaskhArabic-v2.021/NotoNaskhArabic-v2.021.zip', '6c050ab9bd087d69b733c505a7576e60c528c2f33cd7b91005a5bd7da4514032')
+            @('naskh', 'https://github.com/notofonts/arabic/releases/download/NotoNaskhArabic-v2.021/NotoNaskhArabic-v2.021.zip', '6c050ab9bd087d69b733c505a7576e60c528c2f33cd7b91005a5bd7da4514032'),
+            # The signs of programs, such as those of Claude Code. Windows has narrower ones.
+            @('signs', 'https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.zip', '7576310b219e04159d35ff61dd4a4ec4cdba4f35c00e002a136f00e96a908b0a'),
+            @('symbols', 'https://github.com/notofonts/symbols/releases/download/NotoSansSymbols2-v2.008/NotoSansSymbols2-v2.008.zip', '346c930bbe8eb946701a05c54e9c11a2094dee1d93c387bf1771c0a3e335688f')
         )
         foreach ($part in $parts) {
             $in = Get-Part @part
             # The four that the program uses, and those that slant. Not the ones without hints.
             Get-ChildItem $in -Recurse -Filter *.ttf |
-                Where-Object { $_.BaseName -match '-(Regular|Medium|SemiBold|Bold)?(Italic)?$' -and $_.FullName -notmatch '\\(unhinted|full|googlefonts)\\' } |
+                Where-Object { $_.BaseName -match '^DejaVuSansMono(-Bold)?$|^(?!DejaVu).*-(Regular|Medium|SemiBold|Bold)?(Italic)?$' -and $_.FullName -notmatch '\\(unhinted|full|googlefonts)\\' } |
                 Copy-Item -Destination $place
-            Get-ChildItem $in -Recurse -Include LICENSE.txt, OFL.txt | Select-Object -First 1 |
+            Get-ChildItem $in -Recurse -Include LICENSE.txt, OFL.txt, LICENSE | Select-Object -First 1 |
                 Copy-Item -Destination "$place\LICENSE-$($part[0]).txt"
         }
     }

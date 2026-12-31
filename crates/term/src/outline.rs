@@ -22,11 +22,15 @@ pub struct Section {
 
 /// Every command there is, from the top. What stands above the first one comes
 /// before it, if there is anything.
-pub(crate) fn outline(terminal: &Terminal, commands: &Commands) -> Result<Vec<Section>, Error> {
+pub(crate) fn outline(
+    terminal: &Terminal,
+    commands: &Commands,
+    turns: Option<bool>,
+) -> Result<Vec<Section>, Error> {
     let mut known = commands.sections()?.into_iter().peekable();
     let mut sections = vec![Section::default()];
     let mut prints = Ok(());
-    each_line(terminal, |rows, line| {
+    each_line(terminal, turns, |rows, line| {
         let Some(&(row, _)) = rows.first() else {
             return;
         };

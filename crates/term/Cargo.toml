@@ -17,6 +17,7 @@ percent-encoding.workspace = true
 private.workspace = true
 processes.workspace = true
 thiserror.workspace = true
+turned.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 pty-process.workspace = true

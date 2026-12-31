@@ -217,6 +217,13 @@ private Q_SLOTS:
         run(QStringLiteral("claude"));
         QVERIFY(shows(QStringLiteral("status idle")));
         QTRY_VERIFY_WITH_TIMEOUT(rowOf(session) && rowOf(session)->claude, Long);
+        // It turns Arabic around, and here it is read as it was meant.
+        run(QStringLiteral("write"));
+        QVERIFY(shows(QStringLiteral("status write")));
+        QTRY_VERIFY_WITH_TIMEOUT(Desk::textOf(view()).contains(QStringLiteral("هذا اختبار اللغة العربية")), Long);
+        QTRY_VERIFY_WITH_TIMEOUT(Desk::textOf(view()).contains(QStringLiteral("العربية تعمل في Seaglass على Windows.")), Long);
+        QTRY_COMPARE_WITH_TIMEOUT(view()->pictures().size(), 2, Long);
+        keep("08a-arabic-and-picture");
         run(QStringLiteral("waiting"));
         QTRY_COMPARE_WITH_TIMEOUT(static_cast<core::StateKind>(rowOf(session)->state), core::StateKind::NeedsYou, Long);
         keep("08-claude");

@@ -363,12 +363,10 @@ fn pictures_in_the_text_get_through() {
     desk.type_in(&format!(
         "$b = [Convert]::FromBase64String('{IN_THE_TEXT}'); $o = [Console]::OpenStandardOutput(); $o.Write($b, 0, $b.Length); $o.Flush(); Start-Sleep 60\r"
     ));
+    // One for each of its two rows.
     desk.sees("a picture in the text", |screen| {
-        eprintln!("{} pictures {:?} cursor {:?}", screen.pictures.len(), screen.pictures.iter().map(|picture| format!("{:?}", picture).chars().take(300).collect::<String>()).collect::<Vec<_>>(), screen.cursor);
-        for line in screen.lines.iter().filter(|line| !line.text.trim().is_empty()) {
-            eprintln!("|{:?} looks {:?}", line.text.trim_end(), line.looks);
-        }
-        screen.pictures.len() == 1
+        let places = screen.pictures.iter().map(|part| (part.row, part.cell));
+        places.eq([(21, 89), (22, 89)])
     });
 }
 

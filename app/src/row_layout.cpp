@@ -245,7 +245,12 @@ Style Style::make(double points, const Colours &colours, bool naskh, const QStri
 {
     Style style;
     style.colours = colours;
-    style.latin.setFamilies({latin, QStringLiteral("IBM Plex Mono"), QStringLiteral("monospace")});
+    QStringList families{latin, QStringLiteral("IBM Plex Mono")};
+#ifdef Q_OS_WIN
+    // They come with the program, for the signs. As wide as a letter, as on Linux.
+    families += {QStringLiteral("DejaVu Sans Mono"), QStringLiteral("Noto Sans Symbols 2")};
+#endif
+    style.latin.setFamilies(families << QStringLiteral("monospace"));
     style.latin.setPointSizeF(points);
     style.latin.setHintingPreference(QFont::PreferNoHinting);
     // Joined letters such as `fi` would leave the grid.

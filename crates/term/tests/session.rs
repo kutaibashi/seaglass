@@ -297,6 +297,42 @@ fn a_program_may_order_its_text_itself() {
     wait_for(&session, |screen| !screen.as_received);
 }
 
+#[test]
+fn text_that_a_program_turned_around_is_put_right() {
+    // As Claude Code writes it on Windows, with the cursor behind the last letter.
+    let script = "printf '● .Windows ىلع لمعت ةيبرعلا\\n────\\n❯ x\\n────\\n'; sleep 20";
+    let session = start(&["/bin/sh", "-c", script]);
+    wait_for(&session, |screen| line(screen, 3) == "────");
+    session.send(Command::TurnsText(true));
+    wait_for(&session, |screen| {
+        line(screen, 0) == "● العربية تعمل على Windows."
+    });
+    // The first word is taken where it is read.
+    let press = button(MouseButton::Left, 2);
+    session.send(Command::Mouse(MouseEvent { clicks: 2, ..press }));
+    wait_for(&session, |screen| screen.selected[0] == Some(2..9));
+    session.send(Command::Copy(CTRL_SHIFT_C));
+    let copied = wait_for_copied(&session).expect("it was copied");
+    assert_eq!(copied.text, "العربية");
+    session.send(Command::Find {
+        text: "العربية".to_owned(),
+        pattern: false,
+        step: 0,
+    });
+    let screen = wait_for(&session, |screen| !screen.found.is_empty());
+    let found = &screen.found[0];
+    assert_eq!(
+        (found.row, found.cells.clone(), found.current),
+        (0, 2..9, true)
+    );
+    // The words say so, too, when that program has gone.
+    session.send(Command::TurnsText(false));
+    std::thread::sleep(Duration::from_millis(100));
+    session.send(Command::EndFind);
+    let screen = wait_for(&session, |screen| screen.found.is_empty());
+    assert_eq!(line(&screen, 0), "● العربية تعمل على Windows.");
+}
+
 fn wait_for_copied(session: &Session) -> Option<Copied> {
     wait_for_news(session, Session::take_copied)
 }

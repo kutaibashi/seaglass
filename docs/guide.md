@@ -71,8 +71,8 @@ readable only by you.
 
 **Pictures in the conversation:** Claude Code shows a picture you sent under your message, and a click makes it larger. While
 the cursor is on `[Image #1]` in its box, the picture stands above it. This works in Claude Code's fullscreen mode
-(`/tui fullscreen`), and Seaglass switches it on for a `claude` started in Bash. If you don't want it, put
-`export CLAUDE_CODE_IMAGE_THUMBNAILS=0` into your `~/.bashrc`. In Zsh or Fish, start Claude Code with
+(`/tui fullscreen`), and Seaglass switches it on for a `claude` started in Bash or PowerShell. If you don't want it, put
+`export CLAUDE_CODE_IMAGE_THUMBNAILS=0` into your `~/.bashrc`, or `$env:CLAUDE_CODE_IMAGE_THUMBNAILS = '0'` into your `$PROFILE`. In Zsh or Fish, start Claude Code with
 `env CLAUDE_CODE_IMAGE_THUMBNAILS=1 CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1 claude`. Inside tmux and screen it stays off, because
 often only empty boxes would come through.
 

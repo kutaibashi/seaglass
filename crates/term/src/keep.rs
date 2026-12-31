@@ -40,6 +40,8 @@ pub(crate) struct Keeper {
     pub(crate) due: Option<Instant>,
     /// What the file holds.
     written: String,
+    /// Whether the program turns text around, as in [`turned`].
+    pub(crate) turns: Option<bool>,
 }
 
 impl Keeper {
@@ -118,7 +120,10 @@ impl Keeper {
                 let _gone = std::fs::remove_file(file).is_err();
             }
         }
-        let text = text(terminal, begins.unwrap_or_default(), prompt)?;
+        let mut text = text(terminal, begins.unwrap_or_default(), prompt)?;
+        if let Some(believed) = self.turns {
+            text = turned::text_back(&text, believed);
+        }
         if text != self.written && write(&keep.file, &text).is_ok() {
             self.written = text;
         }
