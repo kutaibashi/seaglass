@@ -235,7 +235,7 @@ Window {
     }
     /// Gives the keyboard back to where it was.
     function giveFocus() {
-        if (settings.visible) {
+        if (settings.opened) {
             settings.takeFocus();
             return;
         }
@@ -351,6 +351,8 @@ Window {
         property: "tint"
         value: workspace.tint
     }
+    // The desktop may be set otherwise meanwhile.
+    onActiveChanged: Look.moves = workspace.animates()
     Workspace {
         id: workspace
     }
@@ -552,7 +554,7 @@ Window {
                     changes.close();
                     reading.showTalk(session, account, conversation, folder);
                 }
-                asked: question.visible || claudeStart.visible || command.visible || helper.visible || palette.visible || settings.visible || (side.visible && !side.beside)
+                asked: question.visible || claudeStart.visible || command.visible || helper.visible || palette.visible || settings.opened || (side.visible && !side.beside)
                 onCloseRequested: session => window.closeSession(session)
                 onSaveRequested: view => saver.save(view)
                 onClaudeWanted: claudeStart.open()
@@ -647,7 +649,7 @@ Window {
                 LayoutMirroring.enabled: below.fromRight
                 LayoutMirroring.childrenInherit: true
                 // The settings panel says them itself.
-                visible: workspace.notices.length > 0 && !settings.visible
+                visible: workspace.notices.length > 0 && !settings.opened
                 anchors.bottom: parent.bottom
                 // Above the box the person types in.
                 anchors.bottomMargin: 24 + (stage.current?.lifted ?? 0)

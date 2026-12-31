@@ -902,6 +902,11 @@ A panel for language, day or night, size, font, solid panels, alerts, sleep, ses
 The settings stand in groups, and one is found by its words
     window settings theGroupsStandAtTheSide
     window settings aSettingIsFoundByItsWords
+Each switch has a picture of what it does, and a press anywhere on it turns it
+    window settings everySettingHasItsPicture
+    window settings aPressAnywhereOnASettingTurnsIt
+What changes glides there, unless the desktop wants no animations
+    window settings thingsMoveWhereTheDesktopWantsIt
 All of it by keyboard, in the smallest window, and for a screen reader
     window settings theKeyboardReachesEverything
     window settings whatHasTheKeyboardIsInSight

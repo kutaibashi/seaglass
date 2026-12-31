@@ -192,30 +192,69 @@ QtObject {
             sideFocus: "#07485a"
         }
     ]
-    readonly property Tinted now: (night ? nights : days)[tint]
+    readonly property Tinted now: coloursOf(night, tint)
+
+    function coloursOf(night: bool, tint: int): Tinted {
+        return (night ? nights : days)[tint];
+    }
+
+    /// Things may move, as the desktop is set.
+    property bool moves: false
+    /// The colours before the last change of the tint, and how much of the new ones is
+    /// there already.
+    property Tinted before: now
+    property real arrived: 1
+    readonly property NumberAnimation arrival: NumberAnimation {
+        target: look
+        property: "arrived"
+        from: 0
+        to: 1
+        duration: 190
+    }
+    /// The next change of the tint comes slowly.
+    function blend() {
+        if (!moves)
+            return;
+        before = now;
+        arrived = 0;
+        arrival.restart();
+    }
+    function between(old: color, fresh: color): color {
+        if (arrived >= 1)
+            return fresh;
+        const part = (a, b) => a + (b - a) * arrived;
+        return Qt.rgba(part(old.r, fresh.r), part(old.g, fresh.g), part(old.b, fresh.b), 1);
+    }
 
     /// The ground of a session in the colours that the person chose.
     property color session: now.session
-    readonly property color text: now.text
-    readonly property color dim: now.dim
-    readonly property color failed: now.failed
-    readonly property color waits: now.waits
-    readonly property color finished: now.finished
-    readonly property color working: now.working
-    readonly property color focus: now.focus
-    readonly property color inkOnFocus: now.inkOnFocus
-    readonly property color button: now.button
-    readonly property color buttonHovered: now.buttonHovered
-    readonly property color notice: now.notice
-    readonly property color rim: now.rim
-    readonly property color edge: now.edge
-    readonly property color side: now.side
-    readonly property color sideDim: now.sideDim
-    readonly property color sideFailed: now.sideFailed
-    readonly property color sideWaits: now.sideWaits
-    readonly property color sideFinished: now.sideFinished
-    readonly property color sideWorking: now.sideWorking
-    readonly property color sideFocus: now.sideFocus
+    Behavior on session {
+        enabled: look.arrived < 1
+
+        ColorAnimation {
+            duration: 190
+        }
+    }
+    readonly property color text: between(before.text, now.text)
+    readonly property color dim: between(before.dim, now.dim)
+    readonly property color failed: between(before.failed, now.failed)
+    readonly property color waits: between(before.waits, now.waits)
+    readonly property color finished: between(before.finished, now.finished)
+    readonly property color working: between(before.working, now.working)
+    readonly property color focus: between(before.focus, now.focus)
+    readonly property color inkOnFocus: between(before.inkOnFocus, now.inkOnFocus)
+    readonly property color button: between(before.button, now.button)
+    readonly property color buttonHovered: between(before.buttonHovered, now.buttonHovered)
+    readonly property color notice: between(before.notice, now.notice)
+    readonly property color rim: between(before.rim, now.rim)
+    readonly property color edge: between(before.edge, now.edge)
+    readonly property color side: between(before.side, now.side)
+    readonly property color sideDim: between(before.sideDim, now.sideDim)
+    readonly property color sideFailed: between(before.sideFailed, now.sideFailed)
+    readonly property color sideWaits: between(before.sideWaits, now.sideWaits)
+    readonly property color sideFinished: between(before.sideFinished, now.sideFinished)
+    readonly property color sideWorking: between(before.sideWorking, now.sideWorking)
+    readonly property color sideFocus: between(before.sideFocus, now.sideFocus)
     readonly property real sessionSolid: night ? 0.85 : 0.90
     readonly property real sideSolid: 0.82
 

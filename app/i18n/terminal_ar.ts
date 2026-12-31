@@ -1501,44 +1501,8 @@ For programs in a session, if the settings allow it:
 <context>
     <name>SettingsPanel</name>
     <message>
-        <source>Copy as soon as you select</source>
-        <translation>النسخ فور التحديد</translation>
-    </message>
-    <message>
-        <source>What you select with the mouse replaces what was copied before</source>
-        <translation>ما تحدده بالفأرة يحل محل ما نُسخ من قبل</translation>
-    </message>
-    <message>
-        <source>Keep the command above its long output</source>
-        <translation>إبقاء الأمر ظاهرًا فوق ناتجه الطويل</translation>
-    </message>
-    <message>
-        <source>A click on it goes up to where it was typed</source>
-        <translation>النقر عليه ينقلك إلى موضع كتابته</translation>
-    </message>
-    <message>
-        <source>Fold and filter the output</source>
-        <translation>طي الناتج وتصفيته</translation>
-    </message>
-    <message>
-        <source>%1 lists the commands with their output folded, and finds lines in it</source>
-        <translation>‏%1 يعرض الأوامر ونواتجها مطوية، ويبحث في أسطرها</translation>
-    </message>
-    <message>
         <source>Letters on paths and links</source>
         <translation>حروف على المسارات والروابط</translation>
-    </message>
-    <message>
-        <source>%1 shows them. A letter copies, and with Shift it opens</source>
-        <translation>‏%1 يُظهرها. الحرف ينسخ، ومع Shift يفتح</translation>
-    </message>
-    <message>
-        <source>Last printed line in the sidebar</source>
-        <translation>آخر سطر مطبوع في الشريط الجانبي</translation>
-    </message>
-    <message>
-        <source>Below each session</source>
-        <translation>تحت كل جلسة</translation>
     </message>
     <message>
         <source>A sign beside the clock</source>
@@ -1553,52 +1517,112 @@ For programs in a session, if the settings allow it:
         <translation>جلسات في نوافذ مستقلة</translation>
     </message>
     <message>
+        <source>Explain what is going on</source>
+        <translation>شرح ما يحدث</translation>
+    </message>
+    <message>
+        <source>A line at the foot explains commands and errors, until you know them</source>
+        <translation>سطر في الأسفل يشرح الأوامر والأخطاء إلى أن تعرفها</translation>
+    </message>
+    <message>
+        <source>Deleting for good waits until you say yes. It knows many such commands, but not all.</source>
+        <translation>ينتظر الحذف النهائي موافقتك. يعرف كثيرًا من هذه الأوامر، لكن ليس كلها.</translation>
+    </message>
+    <message>
+        <source>Copy and paste as everywhere</source>
+        <translation>النسخ واللصق كما في كل البرامج</translation>
+    </message>
+    <message>
+        <source>Copies what is selected. With nothing selected, it stops the program</source>
+        <translation>ينسخ ما حددته. وإن لم تحدد شيئًا أوقف البرنامج</translation>
+    </message>
+    <message>
+        <source>Find commands in my own words</source>
+        <translation>البحث عن الأوامر بكلماتي</translation>
+    </message>
+    <message>
+        <source>Such as &quot;unpack a zip file&quot; in the search. The command is put at the prompt, and never run.</source>
+        <translation>مثل «فك ضغط ملف» في البحث. يُوضع الأمر في سطر الأوامر، ولا يعمل من تلقاء نفسه.</translation>
+    </message>
+    <message>
+        <source>Learn</source>
+        <translation>التعلّم</translation>
+    </message>
+    <message>
+        <source>Ten small lessons with made-up files, in a folder of their own</source>
+        <translation>عشرة دروس صغيرة في مجلد خاص بملفات للتجربة</translation>
+    </message>
+    <message>
+        <source>Reading output</source>
+        <translation>قراءة الناتج</translation>
+    </message>
+    <message>
+        <source>Keep the command above its output</source>
+        <translation>إبقاء الأمر ظاهرًا فوق ناتجه</translation>
+    </message>
+    <message>
+        <source>Press it to go up to where it was typed</source>
+        <translation>النقر عليه ينقلك إلى موضع كتابته</translation>
+    </message>
+    <message>
+        <source>Fold the output of each command</source>
+        <translation>طي ناتج كل أمر</translation>
+    </message>
+    <message>
+        <source>Lists the commands, and finds lines in them</source>
+        <translation>يعرض الأوامر ويبحث في أسطرها</translation>
+    </message>
+    <message>
+        <source>Copy as soon as I select</source>
+        <translation>النسخ فور التحديد</translation>
+    </message>
+    <message>
+        <source>It replaces what was copied before</source>
+        <translation>يحل محل ما نُسخ من قبل</translation>
+    </message>
+    <message>
+        <source>Shows them. A letter copies, and with Shift it opens</source>
+        <translation>يُظهرها. الحرف ينسخ، ومع Shift يفتح</translation>
+    </message>
+    <message>
+        <source>Typing</source>
+        <translation>الكتابة</translation>
+    </message>
+    <message>
+        <source>It suggests what you ran before, and the files there</source>
+        <translation>يقترح ما شغّلته من قبل والملفات الموجودة</translation>
+    </message>
+    <message>
+        <source>Takes the suggestion. Fixed rules, without AI, and nothing runs by itself</source>
+        <translation>يأخذ الاقتراح. قواعد ثابتة بلا ذكاء اصطناعي، ولا يُنفَّذ شيء تلقائيًا</translation>
+    </message>
+    <message>
+        <source>Windows and sidebar</source>
+        <translation>النوافذ والشريط الجانبي</translation>
+    </message>
+    <message>
         <source>From the menu of a session in the sidebar</source>
         <translation>من قائمة الجلسة في الشريط الجانبي</translation>
     </message>
     <message>
-        <source>One key brings a session down from the top</source>
-        <translation>زر واحد يُنزل جلسة من أعلى الشاشة</translation>
-    </message>
-    <message>
-        <source>The desktop asks you for the key. It works while the program runs.</source>
-        <translation>يسألك سطح المكتب عن الزر، ويعمل ما دام البرنامج مفتوحًا.</translation>
-    </message>
-    <message>
-        <source>The key is Windows+F12. It works while the program runs.</source>
-        <translation>المفتاح هو Windows+F12. يعمل ما دام البرنامج مفتوحًا.</translation>
+        <source>Everything here also stands there</source>
+        <translation>فيه كل ما هنا</translation>
     </message>
     <message>
         <source>Help after common mistakes</source>
         <translation>المساعدة بعد الأخطاء الشائعة</translation>
     </message>
     <message>
-        <source>Fixed rules, without AI. Tab puts the line at the prompt, and nothing runs by itself.</source>
-        <translation>قواعد ثابتة بلا ذكاء اصطناعي. يضع Tab الأمر في سطر الأوامر، ولا يُنفَّذ شيء تلقائيًا.</translation>
-    </message>
-    <message>
         <source>Let Claude open sessions</source>
         <translation>السماح لـ Claude بفتح الجلسات</translation>
-    </message>
-    <message>
-        <source>Programs in a session can open another one, show you a page or tell you something. They learn how from %1</source>
-        <translation>يمكن للبرامج داخل جلسة أن تفتح جلسة أخرى أو تعرض لك صفحة أو تخبرك بشيء. تعرف الطريقة من %1</translation>
     </message>
     <message>
         <source>Write commands in a box</source>
         <translation>كتابة الأوامر في مربع خاص</translation>
     </message>
     <message>
-        <source>It suggests what you ran before and the files there, while Bash waits for a command. Programs have the session for themselves.</source>
-        <translation>يقترح ما شغّلته من قبل والملفات الموجودة، ما دام Bash ينتظر أمرًا. وحين يعمل برنامج تكون الجلسة كلها له.</translation>
-    </message>
-    <message>
         <source>A helper with AI</source>
         <translation>مساعد بالذكاء الاصطناعي</translation>
-    </message>
-    <message>
-        <source>From the menu of a session. It explains what a command said or finds one, with your own key or a model on this computer. You see what is sent, and it never runs anything.</source>
-        <translation>من قائمة الجلسة. يشرح ما قاله أمر أو يجد لك أمرًا، بمفتاحك أو بنموذج على هذا الجهاز. ترى ما يُرسَل، ولا يشغّل شيئًا أبدًا.</translation>
     </message>
     <message>
         <source>Settings</source>
@@ -1641,6 +1665,10 @@ For programs in a session, if the settings allow it:
         <translation>مجموعات الإعدادات</translation>
     </message>
     <message>
+        <source>On: %1</source>
+        <translation>المفعّل: %1</translation>
+    </message>
+    <message>
         <source>Find a setting</source>
         <translation>ابحث عن إعداد</translation>
     </message>
@@ -1659,10 +1687,6 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Glass</source>
         <translation>الزجاج</translation>
-    </message>
-    <message>
-        <source>Its colour, by day and at night</source>
-        <translation>لونه في النهار والليل</translation>
     </message>
     <message>
         <source>Smoke</source>
@@ -1693,16 +1717,16 @@ For programs in a session, if the settings allow it:
         <translation>ألوان الجلسات. تبقى كل الألوان مقروءة.</translation>
     </message>
     <message>
+        <source>Your desktop no longer shines through</source>
+        <translation>لا يظهر سطح المكتب من خلفها</translation>
+    </message>
+    <message>
         <source>Text size</source>
         <translation>حجم النص</translation>
     </message>
     <message>
         <source>Arabic letters</source>
         <translation>الخط العربي</translation>
-    </message>
-    <message>
-        <source>In sessions, replies and messages</source>
-        <translation>في الجلسات والردود والرسائل</translation>
     </message>
     <message>
         <source>Modern</source>
@@ -1737,52 +1761,8 @@ For programs in a session, if the settings allow it:
         <translation>كبيرة</translation>
     </message>
     <message>
-        <source>Say what happened while you were away</source>
-        <translation>إظهار ما حدث في غيابك</translation>
-    </message>
-    <message>
-        <source>After a minute or more, a session where something ended tells it when you come back</source>
-        <translation>إذا غبت دقيقة أو أكثر وانتهى عمل في جلسة، أخبرتك به عند عودتك</translation>
-    </message>
-    <message>
-        <source>Press Claude&apos;s answers with the mouse</source>
-        <translation>اختيار إجابات Claude بالفأرة</translation>
-    </message>
-    <message>
-        <source>The answers below a question become rows. A press types its number, as the key does, and nothing more.</source>
-        <translation>تصير الإجابات تحت السؤال صفوفًا. والضغط على أحدها يكتب رقمه كما يفعل المفتاح، ولا شيء غير ذلك.</translation>
-    </message>
-    <message>
-        <source>Say what is going on</source>
-        <translation>اشرح ما يحدث</translation>
-    </message>
-    <message>
-        <source>A line at the foot of each session explains the command you type, errors, and how to leave a program. What you know by now is no longer explained.</source>
-        <translation>سطر في أسفل كل جلسة يشرح الأمر الذي تكتبه، والأخطاء، وكيف تخرج من برنامج. ولا يعود إلى شرح ما صرت تعرفه.</translation>
-    </message>
-    <message>
         <source>Ask before what can&apos;t be undone</source>
         <translation>اسأل قبل ما لا يمكن الرجوع عنه</translation>
-    </message>
-    <message>
-        <source>Commands that delete files for good wait until you have said yes. It knows many of them, but not all.</source>
-        <translation>تنتظر الأوامر التي تحذف الملفات نهائيًا إلى أن توافق. يعرف كثيرًا منها، لكن ليس كلها.</translation>
-    </message>
-    <message>
-        <source>Copy with Ctrl+C, paste with Ctrl+V</source>
-        <translation>النسخ بـ Ctrl+C واللصق بـ Ctrl+V</translation>
-    </message>
-    <message>
-        <source>When nothing is selected, Ctrl+C stops the program</source>
-        <translation>إذا لم يكن شيء محددًا، يوقف Ctrl+C البرنامج</translation>
-    </message>
-    <message>
-        <source>Tasks in the search</source>
-        <translation>المهام في البحث</translation>
-    </message>
-    <message>
-        <source>Say what you want to do, such as &quot;unpack a zip file&quot;. The command is put at the prompt, and never run.</source>
-        <translation>اكتب ما تريد فعله، مثل «فك ضغط ملف». يُوضع الأمر في سطر الأوامر، ولا يعمل من تلقاء نفسه.</translation>
     </message>
     <message>
         <source>Practice</source>
@@ -1817,12 +1797,44 @@ For programs in a session, if the settings allow it:
         <translation>اشرح كل شيء</translation>
     </message>
     <message>
-        <source>Settings file</source>
-        <translation>ملف الإعدادات</translation>
+        <source>Bring a session down with one key</source>
+        <translation>إنزال جلسة بزر واحد</translation>
     </message>
     <message>
-        <source>Everything here also stands there, as text</source>
-        <translation>فيه كل ما هنا مكتوبًا</translation>
+        <source>From the top of the screen, while the program runs</source>
+        <translation>من أعلى الشاشة، ما دام البرنامج مفتوحًا</translation>
+    </message>
+    <message>
+        <source>From the top of the screen, while the program runs. The desktop asks you for the key.</source>
+        <translation>من أعلى الشاشة، ما دام البرنامج مفتوحًا. يسألك سطح المكتب عن الزر.</translation>
+    </message>
+    <message>
+        <source>Last line below each session</source>
+        <translation>آخر سطر تحت كل جلسة</translation>
+    </message>
+    <message>
+        <source>In the sidebar: what it printed last</source>
+        <translation>في الشريط الجانبي: آخر ما طُبع فيها</translation>
+    </message>
+    <message>
+        <source>AI</source>
+        <translation>الذكاء الاصطناعي</translation>
+    </message>
+    <message>
+        <source>It can also show you a page or tell you something</source>
+        <translation>ويمكنه أيضًا أن يعرض لك صفحة أو يخبرك بشيء</translation>
+    </message>
+    <message>
+        <source>Explains output and finds commands, with your own key or a model on this computer. You see what is sent, and it never runs anything.</source>
+        <translation>يشرح الناتج ويجد الأوامر، بمفتاحك أو بنموذج على هذا الجهاز. ترى ما يُرسَل، ولا يشغّل شيئًا أبدًا.</translation>
+    </message>
+    <message>
+        <source>All of it as text</source>
+        <translation>الإعدادات كلها نصًا</translation>
+    </message>
+    <message>
+        <source>Settings file</source>
+        <translation>ملف الإعدادات</translation>
     </message>
     <message>
         <source>Open</source>
@@ -1845,22 +1857,6 @@ For programs in a session, if the settings allow it:
         <translation>لوحات غير شفافة</translation>
     </message>
     <message>
-        <source>Nothing shines through them</source>
-        <translation>لا يظهر ما خلفها</translation>
-    </message>
-    <message>
-        <source>Alerts</source>
-        <translation>التنبيهات</translation>
-    </message>
-    <message>
-        <source>When a session out of sight needs you or has finished</source>
-        <translation>عند انتهاء جلسة غير ظاهرة أو توقفها في انتظار رد</translation>
-    </message>
-    <message>
-        <source>For 14 days, so that it is there after a restart</source>
-        <translation>مدة 14 يومًا، لتجده بعد إعادة التشغيل</translation>
-    </message>
-    <message>
         <source>Commands in the search</source>
         <translation>الأوامر في البحث</translation>
     </message>
@@ -1873,6 +1869,30 @@ For programs in a session, if the settings allow it:
         <translation>مسح…</translation>
     </message>
     <message>
+        <source>Say what happened while I was away</source>
+        <translation>إخباري بما حدث في غيابي</translation>
+    </message>
+    <message>
+        <source>On top of the session, when you come back after a minute or more</source>
+        <translation>في أعلى الجلسة، حين تعود إليها بعد دقيقة أو أكثر</translation>
+    </message>
+    <message>
+        <source>Show how much of the limits is used</source>
+        <translation>إظهار ما استُهلك من الحدود</translation>
+    </message>
+    <message>
+        <source>Below your projects, and when a conversation is nearly full</source>
+        <translation>تحت مشاريعك، وحين تقارب المحادثة الامتلاء</translation>
+    </message>
+    <message>
+        <source>Answer Claude with the mouse</source>
+        <translation>الرد على Claude بالفأرة</translation>
+    </message>
+    <message>
+        <source>Press an answer instead of typing its number</source>
+        <translation>اضغط على الإجابة بدل كتابة رقمها</translation>
+    </message>
+    <message>
         <source>Stay awake while Claude works</source>
         <translation>منع السكون أثناء عمل Claude</translation>
     </message>
@@ -1881,32 +1901,12 @@ For programs in a session, if the settings allow it:
         <translation>لا يدخل الحاسوب في وضع السكون من تلقاء نفسه أثناء الرد</translation>
     </message>
     <message>
-        <source>Show Claude&apos;s limits</source>
-        <translation>إظهار حدود Claude</translation>
-    </message>
-    <message>
-        <source>What is used of them, and when a conversation is nearly full</source>
-        <translation>ما استُهلك منها، ومتى تقارب المحادثة الامتلاء</translation>
-    </message>
-    <message>
-        <source>Sessions go on when the window closes</source>
-        <translation>بقاء الجلسات بعد إغلاق النافذة</translation>
-    </message>
-    <message>
-        <source>What runs is there again when it opens</source>
-        <translation>ما يعمل فيها تجده كما هو عند فتحها من جديد</translation>
-    </message>
-    <message>
         <source>Arrow keys follow the text</source>
         <translation>مفاتيح الأسهم تتبع اتجاه النص</translation>
     </message>
     <message>
         <source>Left always goes left, also in Arabic</source>
         <translation>السهم الأيسر يتجه يسارًا دائمًا، حتى في النص العربي</translation>
-    </message>
-    <message>
-        <source>Keep the output of sessions</source>
-        <translation>حفظ مخرجات الجلسات</translation>
     </message>
     <message>
         <source>The output of all sessions that was kept is deleted. What is on the screen stays.</source>
@@ -1925,16 +1925,40 @@ For programs in a session, if the settings allow it:
         <translation>تقريبًا في كل جلسة. الأسطر الكثيرة تستهلك ذاكرة كبيرة.</translation>
     </message>
     <message>
-        <source>Ten small lessons in a folder of its own, with made-up files. The line that says what is going on is turned on for them.</source>
-        <translation>عشرة دروس صغيرة في مجلد خاص بملفات للتجربة. ويُشغَّل لأجلها خيار «اشرح ما يحدث».</translation>
-    </message>
-    <message>
         <source>Change the shortcuts…</source>
         <translation>تغيير الاختصارات…</translation>
     </message>
     <message>
         <source>Open the settings file</source>
         <translation>فتح ملف الإعدادات</translation>
+    </message>
+    <message>
+        <source>Tell me when a session needs me</source>
+        <translation>تنبيهي حين تنتظرني جلسة</translation>
+    </message>
+    <message>
+        <source>A message on the desktop, also when one is done</source>
+        <translation>رسالة على سطح المكتب، وكذلك حين ينتهي عملها</translation>
+    </message>
+    <message>
+        <source>Go on when the window closes</source>
+        <translation>الاستمرار بعد إغلاق النافذة</translation>
+    </message>
+    <message>
+        <source>What runs is there again when you open it</source>
+        <translation>تجد ما يعمل كما هو حين تفتحها من جديد</translation>
+    </message>
+    <message>
+        <source>Keep old output for 14 days</source>
+        <translation>حفظ الناتج القديم 14 يومًا</translation>
+    </message>
+    <message>
+        <source>It is there again after a restart</source>
+        <translation>تجده بعد إعادة التشغيل</translation>
+    </message>
+    <message>
+        <source>Memory</source>
+        <translation>الذاكرة</translation>
     </message>
     <message>
         <source>Clear the search…</source>

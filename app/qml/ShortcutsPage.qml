@@ -184,11 +184,11 @@ FocusScope {
             width: list.width
             height: Math.max(40, words.height + 14)
             radius: Look.control
-            color: area.containsMouse ? Look.button : "transparent"
+            color: area.containsMouse ? Qt.alpha(Look.button, 0.45) : "transparent"
             border.width: marked ? 2 : 0
             border.color: Look.focus
             Accessible.role: Accessible.Button
-            Accessible.name: words.text + ": " + (keys.text !== "" ? keys.text : qsTr("no keys"))
+            Accessible.name: words.text + ": " + (waits ? asks.text : cap.keys !== "" ? cap.keys : qsTr("no keys"))
             Accessible.focusable: true
             Accessible.focused: marked
             Accessible.onPressAction: page.wait(index)
@@ -198,21 +198,35 @@ FocusScope {
 
                 x: Application.layoutDirection === Qt.RightToLeft ? parent.width - width - 12 : 12
                 anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - keys.width - 36
+                width: parent.width - end.width - 36
                 horizontalAlignment: Text.AlignLeft
                 wrapMode: Text.Wrap
                 color: Look.text
                 text: row.modelData.text
             }
-            Text {
-                id: keys
+            Item {
+                id: end
 
                 x: Application.layoutDirection === Qt.RightToLeft ? 12 : parent.width - width - 12
                 anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                color: row.waits ? Look.text : Look.dim
-                font.pixelSize: 15
-                text: row.waits ? qsTr("Press the new keys") : row.modelData.keys
+                width: row.waits ? asks.implicitWidth : cap.visible ? cap.width : 0
+                height: 24
+
+                Text {
+                    id: asks
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: row.waits
+                    color: Look.text
+                    font.pixelSize: 15
+                    text: qsTr("Press the new keys")
+                }
+                KeyCap {
+                    id: cap
+
+                    visible: keys !== "" && !row.waits
+                    keys: row.modelData.keys
+                }
             }
             MouseArea {
                 id: area

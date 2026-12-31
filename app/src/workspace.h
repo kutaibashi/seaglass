@@ -212,8 +212,9 @@ public:
     const Colours &colours(bool night) const { return night ? m_night : m_day; }
     /// The fonts whose letters are all equally wide.
     Q_INVOKABLE static QStringList latinFonts();
-    /// What colours there are for the night or the day: `value` and `text`.
-    Q_INVOKABLE static QVariantList colourChoices(bool night);
+    /// What colours there are for the night or the day: `value`, `text`, `ground`, and
+    /// some of them as `inks`.
+    Q_INVOKABLE QVariantList colourChoices(bool night) const;
     int scrollback() const { return m_scrollback; }
     QStringList extras() const { return m_extras; }
     bool first() const { return m_desk->is_first(); }
@@ -241,6 +242,9 @@ public:
     double textSize() const { return m_textSize; }
     QFont textFont() const;
     QFont codeFont() const;
+    /// The letters of sessions in a size, for text beside them. An Arabic line has the
+    /// blanks of its own font.
+    Q_INVOKABLE QFont sessionFont(double points, bool arabic) const;
     bool naskh() const { return m_naskh; }
     /// The command that opens a file.
     QString editor() const { return m_editor; }

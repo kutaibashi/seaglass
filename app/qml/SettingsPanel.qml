@@ -26,69 +26,12 @@ Item {
     readonly property bool keysShown: wide ? group === keysGroup && wanted === "" : keysOver
     /// What had the keyboard last.
     property Item last: field
-    /// They are off until the person turns them on.
-    readonly property var advanced: [
-        {
-            setting: "copy_on_select",
-            text: qsTr("Copy as soon as you select"),
-            note: qsTr("What you select with the mouse replaces what was copied before")
-        },
-        {
-            setting: "command_on_top",
-            text: qsTr("Keep the command above its long output"),
-            note: qsTr("A click on it goes up to where it was typed")
-        },
-        {
-            setting: "fold_output",
-            text: qsTr("Fold and filter the output"),
-            note: qsTr("%1 lists the commands with their output folded, and finds lines in it").arg(panel.workspace.keysOf(Workspace.Act.Fold))
-        },
-        {
-            setting: "hints",
-            text: qsTr("Letters on paths and links"),
-            note: qsTr("%1 shows them. A letter copies, and with Shift it opens").arg(panel.workspace.keysOf(Workspace.Act.Hints))
-        },
-        {
-            setting: "row_details",
-            text: qsTr("Last printed line in the sidebar"),
-            note: qsTr("Below each session")
-        },
-        {
-            setting: "tray",
-            text: qsTr("A sign beside the clock"),
-            note: qsTr("It says who waits for you, and a click leads there")
-        },
-        {
-            setting: "more_windows",
-            text: qsTr("Sessions in their own windows"),
-            note: qsTr("From the menu of a session in the sidebar")
-        },
-        {
-            setting: "drop_down",
-            text: qsTr("One key brings a session down from the top"),
-            note: Look.onWindows ? qsTr("The key is Windows+F12. It works while the program runs.") : qsTr("The desktop asks you for the key. It works while the program runs.")
-        },
-        {
-            setting: "fixes",
-            text: qsTr("Help after common mistakes"),
-            note: qsTr("Fixed rules, without AI. Tab puts the line at the prompt, and nothing runs by itself.")
-        },
-        {
-            setting: "sessions_from_inside",
-            text: qsTr("Let Claude open sessions"),
-            note: qsTr("Programs in a session can open another one, show you a page or tell you something. They learn how from %1").arg(panel.workspace.isolated("seaglass --help"))
-        },
-        {
-            setting: "command_box",
-            text: qsTr("Write commands in a box"),
-            note: qsTr("It suggests what you ran before and the files there, while Bash waits for a command. Programs have the session for themselves.")
-        },
-        {
-            setting: "ai",
-            text: qsTr("A helper with AI"),
-            note: qsTr("From the menu of a session. It explains what a command said or finds one, with your own key or a model on this computer. You see what is sent, and it never runs anything.")
-        }
-    ]
+    /// It is there for the person. A moment longer it can be seen while it goes.
+    property bool opened: false
+    /// It was open once, so its pictures are drawn.
+    property bool known: false
+    /// How many of the advanced features are on.
+    readonly property int extrasOn: Array.from(more.children).filter(child => (child as Toggle)?.on === true).length
 
     signal closed
     signal claudeWanted
@@ -96,31 +39,48 @@ Item {
     signal asked(var what, var yes, var then)
 
     function open() {
-        if (visible) {
+        if (opened) {
             close();
             return;
         }
-        visible = true;
         choose(0);
+        known = true;
+        leaves.stop();
+        opened = true;
         last = field;
         takeFocus();
-        if (workspace.animates())
-            appear.restart();
+        if (Look.moves) {
+            comes.restart();
+        } else {
+            veil.opacity = 1;
+            card.opacity = 1;
+            card.scale = 1;
+        }
     }
     function close() {
-        if (!visible)
+        if (!opened)
             return;
-        visible = false;
+        opened = false;
+        comes.stop();
+        if (Look.moves)
+            leaves.restart();
         closed();
     }
     function takeFocus() {
-        (last.visible ? last : field).forceActiveFocus();
+        (last.visible ? last : field).forceActiveFocus(Qt.TabFocusReason);
     }
     function choose(at: int) {
+        const further = at > group;
+        const other = at !== group || wanted !== "";
         field.text = "";
         keysOver = false;
         group = at;
         page.contentY = 0;
+        // It comes from the side that the person went to.
+        if (opened && other && Look.moves) {
+            turn.from = further ? 10 : -10;
+            turn.restart();
+        }
     }
     function showKeys() {
         if (wide)
@@ -153,7 +113,7 @@ Item {
     function step(places: int, byArrow: bool) {
         const all = stops().filter(stop => !byArrow || stop !== names);
         const at = all.findIndex(stop => stop.activeFocus);
-        all[(at + places + all.length) % all.length].forceActiveFocus();
+        all[(at + places + all.length) % all.length].forceActiveFocus(Qt.TabFocusReason);
     }
     function change(name: string, value: var) {
         workspace.changeSetting(name, typeof value === "string" ? JSON.stringify(value) : String(value));
@@ -165,7 +125,9 @@ Item {
                 page.contentY = 0;
         } else if (item !== keysPage) {
             const top = item.mapToItem(rows, 0, 0).y + rows.y;
-            page.contentY = Math.max(0, Math.min(page.contentHeight - page.height, Math.min(top - 30, Math.max(page.contentY, top + item.height + 30 - page.height))));
+            // Something of what stands around it, as far as there is room.
+            const around = Math.max(0, Math.min(30, (page.height - item.height) / 2));
+            page.contentY = Math.max(0, Math.min(page.contentHeight - page.height, Math.min(top - around, Math.max(page.contentY, top + item.height + around - page.height))));
         }
     }
     function revealAgain() {
@@ -174,12 +136,13 @@ Item {
     }
 
     objectName: "settings"
-    visible: false
+    visible: opened || leaves.running
+    enabled: opened
     onWantedChanged: page.contentY = 0
-    onWideChanged: if (visible)
+    onWideChanged: if (opened)
         Qt.callLater(takeFocus)
     Window.onActiveFocusItemChanged: {
-        const stop = visible ? stops().find(stop => stop.activeFocus) : undefined;
+        const stop = opened ? stops().find(stop => stop.activeFocus) : undefined;
         if (stop)
             reveal(stop);
     }
@@ -203,17 +166,82 @@ Item {
         field.insert(field.length, letter);
     }
 
-    NumberAnimation {
-        id: appear
+    // Drawn apart from everything else, so a session that prints a lot can't hold them up.
+    ParallelAnimation {
+        id: comes
 
-        target: panel
-        property: "opacity"
-        from: 0
-        to: 1
-        duration: 110
+        OpacityAnimator {
+            target: veil
+            from: 0
+            to: 1
+            duration: 170
+        }
+        OpacityAnimator {
+            target: card
+            from: 0
+            to: 1
+            duration: 130
+        }
+        ScaleAnimator {
+            target: card
+            from: 0.97
+            to: 1
+            duration: 190
+            easing.type: Easing.OutCubic
+        }
+    }
+    // It goes quicker than it comes.
+    ParallelAnimation {
+        id: leaves
+
+        OpacityAnimator {
+            target: veil
+            to: 0
+            duration: 110
+        }
+        OpacityAnimator {
+            target: card
+            to: 0
+            duration: 90
+        }
+        ScaleAnimator {
+            target: card
+            to: 0.98
+            duration: 110
+            easing.type: Easing.InCubic
+        }
+    }
+    /// Another page.
+    ParallelAnimation {
+        id: turn
+
+        property real from: 10
+
+        OpacityAnimator {
+            target: page
+            from: 0
+            to: 1
+            duration: 150
+        }
+        OpacityAnimator {
+            target: keysPage
+            from: 0
+            to: 1
+            duration: 150
+        }
+        NumberAnimation {
+            targets: [slide, slideKeys]
+            property: "y"
+            from: turn.from
+            to: 0
+            duration: 190
+            easing.type: Easing.OutCubic
+        }
     }
     // What lies behind waits, only the bar still answers.
     Veil {
+        id: veil
+
         anchors.topMargin: -panel.above
     }
     // A press beside it closes it and does nothing else.
@@ -250,46 +278,140 @@ Item {
             text: group.heading
         }
     }
-    /// A setting: its word, what it does, and what changes it.
+    /// A few words over some settings of a group.
+    component Heading: Text {
+        width: parent?.width ?? 0
+        height: 40
+        // What was looked for stands together.
+        visible: panel.wanted === ""
+        horizontalAlignment: Text.AlignLeft
+        verticalAlignment: Text.AlignBottom
+        bottomPadding: 6
+        color: Look.dim
+        font.pixelSize: 15
+    }
+    /// A setting: its picture, its word, what it does, and what changes it.
     component Setting: Item {
         id: setting
 
         required property string text
         property string note
+        /// The keys that belong to it, before the note.
+        property string keys
         property Item control
-        readonly property bool fits: panel.wanted === "" || panel.workspace.fits(panel.wanted, [text, note, (parent as Group)?.heading ?? ""].join(" "))
+        /// See `SettingPicture`, and whether it is in colour.
+        property string picture
+        property bool on: true
+        /// What changes it takes all of the width, below its word.
+        property bool below: false
+        /// A press anywhere on it is one on its control.
+        property bool pressable: false
+        readonly property bool fits: panel.wanted === "" || panel.workspace.fits(panel.wanted, [text, note, keys, (parent as Group)?.heading ?? ""].join(" "))
+        readonly property bool pictured: picture !== "" && width >= 480
+        readonly property real start: pictured ? 112 : 0
         /// Too narrow for both beside each other.
-        readonly property bool stacked: control && width - control.width < 190
+        readonly property bool stacked: below || (control && width - start - control.width < 190)
 
         default property alias content: place.data
 
         visible: fits
         width: parent?.width ?? 0
-        height: Math.max(56, stacked ? words.height + place.height + 24 : Math.max(words.height, place.height) + 20)
+        height: Math.max(pictured ? 78 : 56, stacked ? words.height + place.height + (below ? 18 : 24) : Math.max(words.height, place.height) + 20)
+        onOnChanged: if (on)
+            (drawn.item as SettingPicture)?.play()
 
+        Rectangle {
+            anchors.fill: parent
+            anchors.leftMargin: -10
+            anchors.rightMargin: -10
+            visible: setting.pressable
+            radius: 8
+            color: Qt.alpha(Look.button, over.hovered ? 0.4 : 0)
+
+            Behavior on color {
+                enabled: Look.moves
+
+                ColorAnimation {
+                    duration: 110
+                }
+            }
+        }
+        HoverHandler {
+            id: over
+
+            cursorShape: setting.pressable ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onHoveredChanged: if (hovered)
+                (drawn.item as SettingPicture)?.play()
+        }
+        MouseArea {
+            anchors.fill: parent
+            enabled: setting.pressable
+            onClicked: {
+                setting.control.forceActiveFocus(Qt.MouseFocusReason);
+                (setting.control as Switch_)?.click();
+            }
+        }
+        Loader {
+            id: drawn
+
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            active: panel.known && setting.pictured
+            sourceComponent: SettingPicture {
+                of: setting.picture
+                on: setting.on
+                shines: over.hovered
+            }
+        }
         Column {
             id: words
 
             anchors.left: parent.left
+            anchors.leftMargin: setting.start
             y: setting.stacked ? 8 : (parent.height - height) / 2
-            width: setting.stacked ? parent.width : parent.width - place.width - 24
+            width: (setting.stacked ? parent.width : parent.width - place.width - 24) - setting.start
             spacing: 2
 
             Text {
                 width: parent.width
                 horizontalAlignment: Text.AlignLeft
                 wrapMode: Text.Wrap
-                color: Look.text
+                color: setting.below ? Look.dim : Look.text
+                font.pixelSize: setting.below ? 15 : 17
+                font.weight: setting.below ? Font.Normal : Font.Medium
                 text: setting.text
             }
-            Text {
+            Item {
                 width: parent.width
-                visible: text !== ""
-                horizontalAlignment: Text.AlignLeft
-                wrapMode: Text.Wrap
-                color: Look.dim
-                font.pixelSize: 15
-                text: setting.note
+                height: Math.max(cap.visible ? cap.height : 0, told.height)
+                visible: setting.note !== ""
+
+                KeyCap {
+                    id: cap
+
+                    anchors.left: parent.left
+                    keys: setting.keys
+                }
+                Text {
+                    id: told
+
+                    anchors.right: parent.right
+                    anchors.left: cap.visible ? cap.right : parent.left
+                    anchors.leftMargin: cap.visible ? 8 : 0
+                    // One line stands beside the middle of the keys.
+                    y: cap.visible ? Math.max(0, (cap.height - lineHeightOf.height) / 2) : 0
+                    horizontalAlignment: Text.AlignLeft
+                    wrapMode: Text.Wrap
+                    color: Look.dim
+                    font.pixelSize: 15
+                    text: setting.note
+
+                    FontMetrics {
+                        id: lineHeightOf
+
+                        font: told.font
+                    }
+                }
             }
         }
         Item {
@@ -297,7 +419,7 @@ Item {
 
             // Below the words it stands where they begin.
             x: setting.stacked !== (Application.layoutDirection === Qt.RightToLeft) ? 0 : parent.width - width
-            y: setting.stacked ? words.y + words.height + 8 : (parent.height - height) / 2
+            y: setting.stacked ? words.y + words.height + (setting.below ? 6 : 8) : (parent.height - height) / 2
             width: childrenRect.width
             height: childrenRect.height
         }
@@ -306,11 +428,11 @@ Item {
         id: toggle
 
         required property string key
-        required property bool on
 
         signal turned
 
         control: lever
+        pressable: true
 
         Switch_ {
             id: lever
@@ -321,20 +443,26 @@ Item {
             onClicked: toggle.turned()
         }
     }
+    /// One that is off until the person turns it on.
+    component Extra: Toggle {
+        on: panel.workspace.extras.includes(key)
+        onTurned: panel.change(key, !on)
+    }
 
     Rectangle {
         id: card
 
         objectName: "settingsCard"
         anchors.centerIn: parent
-        width: Math.min(parent.width - 2 * Look.gap, 900)
+        width: Math.min(parent.width - 2 * Look.gap, 980)
         // Always the same, whatever stands in it.
-        height: Math.min(parent.height - 2 * Look.gap, 540)
+        height: Math.min(parent.height - 2 * Look.gap, 660)
         radius: Look.page
         // It lies over text, which must not shine through.
         color: Look.notice
         border.color: Look.edge
         clip: header.scrolls
+        opacity: 0
         Accessible.role: Accessible.Dialog
         Accessible.name: qsTr("Settings")
 
@@ -346,7 +474,7 @@ Item {
             id: side
 
             anchors.left: parent.left
-            width: panel.wide ? 212 : 0
+            width: panel.wide ? 220 : 0
             height: parent.height
             visible: panel.wide
 
@@ -361,12 +489,16 @@ Item {
                 text: qsTr("Settings")
             }
             // The keyboard reaches it as one thing, and Up and Down choose.
-            Column {
+            Item {
                 id: names
 
                 /// The mouse chose, and needs no ring to be told where it is.
                 property bool pressed: false
 
+                /// The last ones are for later, and stand a little apart.
+                function placeOf(index: int): real {
+                    return index * 40 + (index >= 5 ? 14 : 0);
+                }
                 function step(places: int) {
                     pressed = false;
                     panel.choose((panel.group + places + panel.groups.length) % panel.groups.length);
@@ -376,7 +508,7 @@ Item {
                 x: 12
                 y: 62
                 width: parent.width - 24
-                spacing: 2
+                height: placeOf(panel.groups.length)
                 Accessible.role: Accessible.PageTabList
                 Accessible.name: qsTr("Groups of settings")
                 Accessible.focusable: true
@@ -388,6 +520,31 @@ Item {
                 Keys.onReturnPressed: panel.step(1, false)
                 Keys.onEnterPressed: panel.step(1, false)
 
+                // It glides to where the person went.
+                Rectangle {
+                    y: names.placeOf(panel.group)
+                    width: names.width
+                    height: 38
+                    radius: Look.control
+                    color: Look.button
+                    opacity: panel.together ? 0 : 1
+
+                    Behavior on y {
+                        enabled: Look.moves && panel.opened
+
+                        NumberAnimation {
+                            duration: 170
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                    Behavior on opacity {
+                        enabled: Look.moves && panel.opened
+
+                        NumberAnimation {
+                            duration: 110
+                        }
+                    }
+                }
                 Repeater {
                     model: panel.groups
                     delegate: Rectangle {
@@ -399,26 +556,41 @@ Item {
                         readonly property bool isCurrent: !panel.together && index === panel.group
 
                         objectName: "groupName"
+                        y: names.placeOf(index)
                         width: names.width
                         height: 38
                         radius: Look.control
-                        color: isCurrent ? Look.button : area.containsMouse ? Qt.alpha(Look.button, 0.5) : "transparent"
+                        color: area.containsMouse && !isCurrent ? Qt.alpha(Look.button, 0.45) : "transparent"
                         border.width: names.activeFocus && !names.pressed && index === panel.group ? 2 : 0
                         border.color: Look.focus
                         Accessible.role: Accessible.PageTab
-                        Accessible.name: modelData
+                        Accessible.name: many.text === "" ? modelData : modelData + ", " + many.text
                         Accessible.selected: isCurrent
                         Accessible.onPressAction: panel.choose(index)
 
                         Text {
-                            anchors.fill: parent
+                            anchors.left: parent.left
+                            anchors.right: many.left
                             anchors.leftMargin: 12
-                            anchors.rightMargin: 12
+                            anchors.rightMargin: 8
+                            height: parent.height
                             horizontalAlignment: Text.AlignLeft
                             verticalAlignment: Text.AlignVCenter
                             elide: Text.ElideRight
                             color: entry.isCurrent ? Look.text : Look.dim
                             text: entry.modelData
+                        }
+                        // What was turned on there is not forgotten.
+                        Text {
+                            id: many
+
+                            anchors.right: parent.right
+                            anchors.rightMargin: 12
+                            height: parent.height
+                            verticalAlignment: Text.AlignVCenter
+                            color: Look.dim
+                            font.pixelSize: 14
+                            text: entry.index === 5 && panel.extrasOn > 0 ? qsTr("On: %1").arg(panel.extrasOn) : ""
                         }
                         MouseArea {
                             id: area
@@ -578,6 +750,9 @@ Item {
             clip: true
             visible: !panel.keysShown
             boundsBehavior: Flickable.StopAtBounds
+            transform: Translate {
+                id: slide
+            }
 
             Column {
                 id: rows
@@ -590,26 +765,33 @@ Item {
                     itemId: 0
 
                     Setting {
+                        id: themeRow
+
                         text: qsTr("Day and night")
+                        below: true
                         control: theme
 
-                        Picker {
+                        Cards {
                             id: theme
 
                             objectName: "theme"
-                            name: qsTr("Day and night")
+                            width: themeRow.width
+                            name: themeRow.text
                             choices: [
                                 {
                                     value: "system",
-                                    text: qsTr("As the system")
+                                    text: qsTr("As the system"),
+                                    windows: [Look.coloursOf(false, Look.tint), Look.coloursOf(true, Look.tint)]
                                 },
                                 {
                                     value: "day",
-                                    text: qsTr("Day")
+                                    text: qsTr("Day"),
+                                    windows: [Look.coloursOf(false, Look.tint)]
                                 },
                                 {
                                     value: "night",
-                                    text: qsTr("Night")
+                                    text: qsTr("Night"),
+                                    windows: [Look.coloursOf(true, Look.tint)]
                                 }
                             ]
                             value: panel.workspace.theme === Workspace.Theme.Day ? "day" : panel.workspace.theme === Workspace.Theme.Night ? "night" : "system"
@@ -617,53 +799,77 @@ Item {
                         }
                     }
                     Setting {
+                        id: tintRow
+
                         text: qsTr("Glass")
-                        note: qsTr("Its colour, by day and at night")
+                        below: true
                         control: tint
 
-                        Picker {
+                        Cards {
                             id: tint
 
                             objectName: "tint"
-                            name: qsTr("Glass")
+                            width: tintRow.width
+                            name: tintRow.text
                             choices: [
                                 {
                                     value: "smoke",
-                                    text: qsTr("Smoke")
+                                    text: qsTr("Smoke"),
+                                    windows: [Look.coloursOf(Look.night, Workspace.Tint.Smoke)]
                                 },
                                 {
                                     value: "blue",
-                                    text: qsTr("Blue")
+                                    text: qsTr("Blue"),
+                                    windows: [Look.coloursOf(Look.night, Workspace.Tint.Blue)]
                                 },
                                 {
                                     value: "teal",
-                                    text: qsTr("Teal")
+                                    text: qsTr("Teal"),
+                                    windows: [Look.coloursOf(Look.night, Workspace.Tint.Teal)]
                                 }
                             ]
                             value: choices[panel.workspace.tint].value
-                            onPicked: value => panel.change("glass", value)
+                            onPicked: value => {
+                                Look.blend();
+                                panel.change("glass", value);
+                            }
                         }
+                    }
+                    Item {
+                        width: 1
+                        height: 10
+                        visible: panel.wanted === ""
                     }
                     Setting {
                         text: Look.night ? qsTr("Colours at night") : qsTr("Colours by day")
                         note: Look.onWindows ? qsTr("Of sessions. Every colour stays readable.") : qsTr("Of sessions, also those from Konsole. Every colour stays readable.")
                         control: colours
 
-                        Chooser {
-                            id: colours
+                        Row {
+                            spacing: 12
 
-                            objectName: "colours"
-                            name: Look.night ? qsTr("Colours at night") : qsTr("Colours by day")
-                            // Looked up again whenever the panel opens.
-                            choices: panel.visible ? panel.workspace.colourChoices(Look.night) : []
-                            value: Look.night ? panel.workspace.nightColours : panel.workspace.dayColours
-                            onPicked: value => panel.change(Look.night ? "night_colours" : "day_colours", value)
+                            ColourStrip {
+                                anchors.verticalCenter: parent.verticalCenter
+                                ground: colours.choices[colours.at]?.ground ?? "transparent"
+                                inks: colours.choices[colours.at]?.inks ?? []
+                            }
+                            Chooser {
+                                id: colours
+
+                                objectName: "colours"
+                                name: Look.night ? qsTr("Colours at night") : qsTr("Colours by day")
+                                // Looked up again whenever the panel opens, and in the new glass.
+                                choices: panel.opened && Look.tint >= 0 ? panel.workspace.colourChoices(Look.night) : []
+                                value: Look.night ? panel.workspace.nightColours : panel.workspace.dayColours
+                                onPicked: value => panel.change(Look.night ? "night_colours" : "day_colours", value)
+                            }
                         }
                     }
                     Toggle {
                         key: "solid"
+                        picture: "solid"
                         text: qsTr("Solid panels")
-                        note: qsTr("Nothing shines through them")
+                        note: qsTr("Your desktop no longer shines through")
                         on: panel.workspace.solidPanels
                         onTurned: panel.change("solid_panels", !on)
                     }
@@ -671,6 +877,76 @@ Item {
                 Group {
                     itemId: 1
 
+                    // What is chosen below is seen here at once.
+                    Rectangle {
+                        objectName: "textSample"
+                        width: parent.width
+                        // The buttons below stay where they are, whatever the size.
+                        height: 112
+                        visible: panel.wanted === ""
+                        radius: 8
+                        color: Look.session
+                        border.color: Look.edge
+                        clip: true
+
+                        Column {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.margins: 18
+                            anchors.verticalCenter: parent.verticalCenter
+
+                            component Sample: Text {
+                                /// What a session could say. Nobody translates it.
+                                required property string says
+                                property bool arabic: false
+                                // Arabic letters are drawn a little larger there.
+                                property real points: panel.workspace.textSize * (arabic ? 1.12 : 1)
+
+                                width: parent.width
+                                elide: Text.ElideRight
+                                textFormat: Text.PlainText
+                                text: says
+                                color: Look.text
+                                lineHeightMode: Text.FixedHeight
+                                lineHeight: Math.round(fontInfo.pixelSize / (arabic ? 1.12 : 1) * panel.workspace.lineSpace)
+                                verticalAlignment: Text.AlignVCenter
+                                font: {
+                                    // Another one changes it, too.
+                                    panel.workspace.latinFont;
+                                    panel.workspace.naskh;
+                                    return panel.workspace.sessionFont(points, arabic);
+                                }
+
+                                Behavior on points {
+                                    enabled: Look.moves
+
+                                    NumberAnimation {
+                                        duration: 150
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+                                Behavior on lineHeight {
+                                    enabled: Look.moves
+
+                                    NumberAnimation {
+                                        duration: 150
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+                            }
+                            Sample {
+                                LayoutMirroring.enabled: false
+                                horizontalAlignment: Text.AlignLeft
+                                says: "$ npm run build"
+                            }
+                            Sample {
+                                LayoutMirroring.enabled: false
+                                horizontalAlignment: Text.AlignRight
+                                arabic: true
+                                says: "أصلحت الملفين، ونجحت الاختبارات كلها."
+                            }
+                        }
+                    }
                     Setting {
                         text: qsTr("Language")
                         control: language
@@ -715,51 +991,6 @@ Item {
                         }
                     }
                     Setting {
-                        text: qsTr("Arabic letters")
-                        note: qsTr("In sessions, replies and messages")
-                        control: letters
-
-                        Picker {
-                            id: letters
-
-                            objectName: "letters"
-                            name: qsTr("Arabic letters")
-                            choices: [
-                                {
-                                    value: "plex",
-                                    text: qsTr("Modern"),
-                                    family: "IBM Plex Sans Arabic"
-                                },
-                                {
-                                    value: "naskh",
-                                    text: qsTr("Naskh"),
-                                    family: "Noto Naskh Arabic"
-                                }
-                            ]
-                            value: panel.workspace.naskh ? "naskh" : "plex"
-                            onPicked: value => panel.change("arabic_font", value)
-                        }
-                    }
-                    Setting {
-                        text: qsTr("Latin letters")
-                        note: qsTr("In sessions. Only fonts whose letters are all equally wide")
-                        control: latin
-
-                        Chooser {
-                            id: latin
-
-                            objectName: "latin"
-                            name: qsTr("Latin letters")
-                            choices: panel.visible ? panel.workspace.latinFonts().map(font => ({
-                                        value: font,
-                                        text: font,
-                                        family: font
-                                    })) : []
-                            value: panel.workspace.latinFont
-                            onPicked: value => panel.change("latin_font", value)
-                        }
-                    }
-                    Setting {
                         text: qsTr("Space between lines")
                         control: space
 
@@ -786,8 +1017,64 @@ Item {
                             onPicked: value => panel.change("line_space", value)
                         }
                     }
+                    Setting {
+                        text: qsTr("Latin letters")
+                        note: qsTr("In sessions. Only fonts whose letters are all equally wide")
+                        control: latin
+
+                        Chooser {
+                            id: latin
+
+                            objectName: "latin"
+                            name: qsTr("Latin letters")
+                            choices: panel.opened ? panel.workspace.latinFonts().map(font => ({
+                                        value: font,
+                                        text: font,
+                                        family: font
+                                    })) : []
+                            value: panel.workspace.latinFont
+                            onPicked: value => panel.change("latin_font", value)
+                        }
+                    }
+                    Setting {
+                        id: lettersRow
+
+                        text: qsTr("Arabic letters")
+                        below: true
+                        control: letters
+
+                        Cards {
+                            id: letters
+
+                            objectName: "letters"
+                            width: lettersRow.width
+                            name: lettersRow.text
+                            choices: [
+                                {
+                                    value: "plex",
+                                    text: qsTr("Modern"),
+                                    family: "IBM Plex Sans Arabic",
+                                    sample: "الملف جاهز"
+                                },
+                                {
+                                    value: "naskh",
+                                    text: qsTr("Naskh"),
+                                    family: "Noto Naskh Arabic",
+                                    sample: "الملف جاهز"
+                                }
+                            ]
+                            value: panel.workspace.naskh ? "naskh" : "plex"
+                            onPicked: value => panel.change("arabic_font", value)
+                        }
+                    }
+                    Item {
+                        width: 1
+                        height: 10
+                        visible: panel.wanted === ""
+                    }
                     Toggle {
                         key: "arrows"
+                        picture: "arrows"
                         text: qsTr("Arrow keys follow the text")
                         note: qsTr("Left always goes left, also in Arabic")
                         on: panel.workspace.arrowsFollowText
@@ -799,22 +1086,25 @@ Item {
 
                     Toggle {
                         key: "alerts"
-                        text: qsTr("Alerts")
-                        note: qsTr("When a session out of sight needs you or has finished")
+                        picture: "alerts"
+                        text: qsTr("Tell me when a session needs me")
+                        note: qsTr("A message on the desktop, also when one is done")
                         on: panel.workspace.alerts
                         onTurned: panel.change("alerts", !on)
                     }
                     Toggle {
                         key: "keepRunning"
-                        text: qsTr("Sessions go on when the window closes")
-                        note: qsTr("What runs is there again when it opens")
+                        picture: "keepRunning"
+                        text: qsTr("Go on when the window closes")
+                        note: qsTr("What runs is there again when you open it")
                         on: panel.workspace.keepRunning
                         onTurned: panel.change("keep_running", !on)
                     }
                     Toggle {
                         key: "output"
-                        text: qsTr("Keep the output of sessions")
-                        note: qsTr("For 14 days, so that it is there after a restart")
+                        picture: "output"
+                        text: qsTr("Keep old output for 14 days")
+                        note: qsTr("It is there again after a restart")
                         on: panel.workspace.keepOutput
                         onTurned: {
                             if (on)
@@ -822,6 +1112,9 @@ Item {
                             else
                                 panel.change("keep_output", true);
                         }
+                    }
+                    Heading {
+                        text: qsTr("Memory")
                     }
                     Setting {
                         text: qsTr("Lines you can scroll back")
@@ -861,73 +1154,70 @@ Item {
                     itemId: 3
 
                     Toggle {
+                        key: "awaySwitch"
+                        picture: "away"
+                        text: qsTr("Say what happened while I was away")
+                        note: qsTr("On top of the session, when you come back after a minute or more")
+                        on: panel.workspace.tellAway
+                        onTurned: panel.change("tell_away", !on)
+                    }
+                    Toggle {
+                        key: "limitsSwitch"
+                        picture: "limits"
+                        text: qsTr("Show how much of the limits is used")
+                        note: qsTr("Below your projects, and when a conversation is nearly full")
+                        on: panel.workspace.claudeLimits
+                        onTurned: panel.change("claude_limits", !on)
+                    }
+                    Extra {
+                        key: "press_answers"
+                        picture: "answers"
+                        text: qsTr("Answer Claude with the mouse")
+                        note: qsTr("Press an answer instead of typing its number")
+                    }
+                    Toggle {
                         key: "awake"
+                        picture: "awake"
                         text: qsTr("Stay awake while Claude works")
                         note: qsTr("The computer does not go to sleep by itself during a reply")
                         on: panel.workspace.stayAwake
                         onTurned: panel.change("stay_awake", !on)
                     }
-                    Toggle {
-                        key: "limitsSwitch"
-                        text: qsTr("Show Claude's limits")
-                        note: qsTr("What is used of them, and when a conversation is nearly full")
-                        on: panel.workspace.claudeLimits
-                        onTurned: panel.change("claude_limits", !on)
-                    }
-                    Toggle {
-                        key: "awaySwitch"
-                        text: qsTr("Say what happened while you were away")
-                        note: qsTr("After a minute or more, a session where something ended tells it when you come back")
-                        on: panel.workspace.tellAway
-                        onTurned: panel.change("tell_away", !on)
-                    }
-                    Toggle {
-                        key: "press_answers"
-                        text: qsTr("Press Claude's answers with the mouse")
-                        note: qsTr("The answers below a question become rows. A press types its number, as the key does, and nothing more.")
-                        on: panel.workspace.extras.includes(key)
-                        onTurned: panel.change(key, !on)
-                    }
                 }
                 Group {
                     itemId: 4
 
-                    Repeater {
-                        model: [
-                            {
-                                setting: "guide",
-                                text: qsTr("Say what is going on"),
-                                note: qsTr("A line at the foot of each session explains the command you type, errors, and how to leave a program. What you know by now is no longer explained.")
-                            },
-                            {
-                                setting: "careful",
-                                text: qsTr("Ask before what can't be undone"),
-                                note: qsTr("Commands that delete files for good wait until you have said yes. It knows many of them, but not all.")
-                            },
-                            {
-                                setting: "easy_copy",
-                                text: qsTr("Copy with Ctrl+C, paste with Ctrl+V"),
-                                note: qsTr("When nothing is selected, Ctrl+C stops the program")
-                            },
-                            {
-                                setting: "tasks",
-                                text: qsTr("Tasks in the search"),
-                                note: qsTr("Say what you want to do, such as \"unpack a zip file\". The command is put at the prompt, and never run.")
-                            }
-                        ]
-                        delegate: Toggle {
-                            required property var modelData
-
-                            key: modelData.setting
-                            text: modelData.text
-                            note: modelData.note
-                            on: panel.workspace.extras.includes(key)
-                            onTurned: panel.change(key, !on)
-                        }
+                    Extra {
+                        key: "guide"
+                        picture: "guide"
+                        text: qsTr("Explain what is going on")
+                        note: qsTr("A line at the foot explains commands and errors, until you know them")
+                    }
+                    Extra {
+                        key: "careful"
+                        picture: "careful"
+                        text: qsTr("Ask before what can't be undone")
+                        note: qsTr("Deleting for good waits until you say yes. It knows many such commands, but not all.")
+                    }
+                    Extra {
+                        key: "easy_copy"
+                        picture: "copy"
+                        text: qsTr("Copy and paste as everywhere")
+                        keys: "Ctrl+C"
+                        note: qsTr("Copies what is selected. With nothing selected, it stops the program")
+                    }
+                    Extra {
+                        key: "tasks"
+                        picture: "tasks"
+                        text: qsTr("Find commands in my own words")
+                        note: qsTr("Such as \"unpack a zip file\" in the search. The command is put at the prompt, and never run.")
+                    }
+                    Heading {
+                        text: qsTr("Learn")
                     }
                     Setting {
                         text: qsTr("Practice")
-                        note: qsTr("Ten small lessons in a folder of its own, with made-up files. The line that says what is going on is turned on for them.")
+                        note: qsTr("Ten small lessons with made-up files, in a folder of their own")
                         control: practise
 
                         Choice {
@@ -975,23 +1265,104 @@ Item {
                     }
                 }
                 Group {
+                    id: more
+
                     itemId: 5
 
-                    Repeater {
-                        model: panel.advanced
-                        delegate: Toggle {
-                            required property var modelData
-
-                            key: modelData.setting
-                            text: modelData.text
-                            note: modelData.note
-                            on: panel.workspace.extras.includes(key)
-                            onTurned: panel.change(key, !on)
-                        }
+                    Heading {
+                        text: qsTr("Reading output")
+                    }
+                    Extra {
+                        key: "command_on_top"
+                        picture: "onTop"
+                        text: qsTr("Keep the command above its output")
+                        note: qsTr("Press it to go up to where it was typed")
+                    }
+                    Extra {
+                        key: "fold_output"
+                        picture: "fold"
+                        text: qsTr("Fold the output of each command")
+                        keys: panel.workspace.keysOf(Workspace.Act.Fold)
+                        note: qsTr("Lists the commands, and finds lines in them")
+                    }
+                    Extra {
+                        key: "copy_on_select"
+                        picture: "select"
+                        text: qsTr("Copy as soon as I select")
+                        note: qsTr("It replaces what was copied before")
+                    }
+                    Extra {
+                        key: "hints"
+                        picture: "hints"
+                        text: qsTr("Letters on paths and links")
+                        keys: panel.workspace.keysOf(Workspace.Act.Hints)
+                        note: qsTr("Shows them. A letter copies, and with Shift it opens")
+                    }
+                    Heading {
+                        text: qsTr("Typing")
+                    }
+                    Extra {
+                        key: "command_box"
+                        picture: "commandBox"
+                        text: qsTr("Write commands in a box")
+                        note: qsTr("It suggests what you ran before, and the files there")
+                    }
+                    Extra {
+                        key: "fixes"
+                        picture: "fixes"
+                        text: qsTr("Help after common mistakes")
+                        keys: "Tab"
+                        note: qsTr("Takes the suggestion. Fixed rules, without AI, and nothing runs by itself")
+                    }
+                    Heading {
+                        text: qsTr("Windows and sidebar")
+                    }
+                    Extra {
+                        key: "more_windows"
+                        picture: "windows"
+                        text: qsTr("Sessions in their own windows")
+                        note: qsTr("From the menu of a session in the sidebar")
+                    }
+                    Extra {
+                        key: "drop_down"
+                        picture: "drop"
+                        text: qsTr("Bring a session down with one key")
+                        keys: Look.onWindows ? "Windows+F12" : ""
+                        note: Look.onWindows ? qsTr("From the top of the screen, while the program runs") : qsTr("From the top of the screen, while the program runs. The desktop asks you for the key.")
+                    }
+                    Extra {
+                        key: "tray"
+                        picture: "tray"
+                        text: qsTr("A sign beside the clock")
+                        note: qsTr("It says who waits for you, and a click leads there")
+                    }
+                    Extra {
+                        key: "row_details"
+                        picture: "details"
+                        text: qsTr("Last line below each session")
+                        note: qsTr("In the sidebar: what it printed last")
+                    }
+                    Heading {
+                        text: qsTr("AI")
+                    }
+                    Extra {
+                        key: "sessions_from_inside"
+                        picture: "fromInside"
+                        text: qsTr("Let Claude open sessions")
+                        note: qsTr("It can also show you a page or tell you something")
+                    }
+                    Extra {
+                        key: "ai"
+                        picture: "helper"
+                        text: qsTr("A helper with AI")
+                        note: qsTr("Explains output and finds commands, with your own key or a model on this computer. You see what is sent, and it never runs anything.")
+                    }
+                    Heading {
+                        text: qsTr("All of it as text")
                     }
                     Setting {
                         text: qsTr("Settings file")
-                        note: qsTr("Everything here also stands there, as text")
+                        note: qsTr("Everything here also stands there")
                         control: file
 
                         Choice {
@@ -1051,6 +1422,9 @@ Item {
             anchors.margins: 1
             anchors.bottomMargin: 1 + note.room
             visible: panel.keysShown
+            transform: Translate {
+                id: slideKeys
+            }
             over: !panel.wide
             workspace: panel.workspace
             onFinished: {

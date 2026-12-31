@@ -20,7 +20,49 @@ Rectangle {
     function step(places: int) {
         const next = Math.max(0, Math.min(choices.length - 1, at + places));
         if (next !== at)
-            picked(choices[next].value);
+            pick(choices[next].value);
+    }
+    /// The mark goes over only when somebody chose, and not when the window changes.
+    function pick(value: var) {
+        goes.restart();
+        picked(value);
+    }
+
+    Timer {
+        id: goes
+
+        interval: 250
+    }
+    Rectangle {
+        id: mark
+
+        readonly property Item chosen: buttons.count > 0 ? buttons.itemAt(picker.at) : null
+
+        // The row is made anew in another language.
+        x: row.x + (chosen?.x ?? 0)
+        y: row.y
+        width: chosen?.width ?? 0
+        height: 28
+        visible: chosen !== null
+        radius: Look.control - 2
+        color: Look.focus
+
+        Behavior on x {
+            enabled: Look.moves && goes.running
+
+            NumberAnimation {
+                duration: 170
+                easing.type: Easing.OutCubic
+            }
+        }
+        Behavior on width {
+            enabled: Look.moves && goes.running
+
+            NumberAnimation {
+                duration: 170
+                easing.type: Easing.OutCubic
+            }
+        }
     }
 
     implicitWidth: row.implicitWidth + 6
@@ -44,6 +86,8 @@ Rectangle {
         anchors.centerIn: parent
 
         Repeater {
+            id: buttons
+
             model: picker.choices
             delegate: Rectangle {
                 id: choice
@@ -56,12 +100,12 @@ Rectangle {
                 width: label.implicitWidth + 24
                 height: 28
                 radius: Look.control - 2
-                color: isPicked ? Look.focus : area.containsMouse ? Look.buttonHovered : "transparent"
+                color: area.containsMouse && !isPicked ? Look.buttonHovered : "transparent"
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: modelData.text
                 Accessible.checkable: true
                 Accessible.checked: isPicked
-                Accessible.onPressAction: picker.picked(modelData.value)
+                Accessible.onPressAction: picker.pick(modelData.value)
 
                 Text {
                     id: label
@@ -72,6 +116,14 @@ Rectangle {
                     font.family: choice.modelData.family ?? Application.font.family
                     font.pixelSize: 15
                     text: choice.modelData.text
+
+                    Behavior on color {
+                        enabled: Look.moves && goes.running
+
+                        ColorAnimation {
+                            duration: 170
+                        }
+                    }
                 }
                 MouseArea {
                     id: area
@@ -81,7 +133,7 @@ Rectangle {
                     onClicked: {
                         picker.forceActiveFocus();
                         if (!choice.isPicked)
-                            picker.picked(choice.modelData.value);
+                            picker.pick(choice.modelData.value);
                     }
                 }
             }

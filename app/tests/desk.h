@@ -105,6 +105,8 @@ public:
         write("config/seaglass/settings.toml", "beginning = \"known\"\n");
         QFile::setPermissions(path("shell"), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         qputenv("SHELL", path("shell").toUtf8());
+        // Nothing moves, so that a test never waits for it.
+        write("config/kdeglobals", "[KDE]\nAnimationDurationFactor=0\n");
         // The editor writes down what it should open.
         write("bin/code", "#!/bin/sh\nprintf '%s' \"$*\" > '" + path("edited").toUtf8() + "'\n");
         QFile::setPermissions(path("bin/code"), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);

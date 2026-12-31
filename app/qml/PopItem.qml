@@ -8,6 +8,9 @@ T.MenuItem {
 
     /// Stands at the other end.
     property string aside
+    /// Colours that are shown before the text, on their ground.
+    property color ground: "transparent"
+    property var inks: []
 
     objectName: "menuItem"
     implicitWidth: 248
@@ -20,8 +23,17 @@ T.MenuItem {
         color: item.highlighted ? Look.focus : "transparent"
     }
     contentItem: Item {
-        Text {
+        ColourStrip {
+            id: strip
+
             anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            ground: item.ground
+            inks: item.inks
+        }
+        Text {
+            anchors.left: strip.visible ? strip.right : parent.left
+            anchors.leftMargin: strip.visible ? 10 : 0
             anchors.right: more.left
             anchors.rightMargin: more.text ? 12 : 0
             height: parent.height

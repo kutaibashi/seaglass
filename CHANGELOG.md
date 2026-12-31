@@ -16,6 +16,9 @@ What is new in each version, for people who use Seaglass.
 - The sidebar can be made wider, and the sessions of a project can be folded away.
 - After a session was closed, "Undo" brings it back.
 - Resting the mouse on `[Image #1]` shows that picture.
+- The settings show what they do: a small picture of the window for each switch, day, night and glass to choose by their
+  look, and a line of text that changes with the font and its size. Their words are shorter, and what moves glides, unless
+  the desktop wants no animations.
 
 ## 0.2.2, 30 December 2026
 

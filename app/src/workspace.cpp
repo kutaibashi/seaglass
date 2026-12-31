@@ -395,15 +395,18 @@ QStringList Workspace::latinFonts()
     return fonts;
 }
 
-QVariantList Workspace::colourChoices(bool night)
+QVariantList Workspace::colourChoices(bool night) const
 {
-    const auto choice = [](const QString &value, const QString &text) {
-        return QVariantMap{{QStringLiteral("value"), value}, {QStringLiteral("text"), text}};
+    const auto choice = [](const QString &value, const QString &text, const Colours &colours) {
+        // The letters, and what programs mark as wrong, right and worth a look.
+        const QVariantList inks{colours.text, colours.sixteen[1], colours.sixteen[2], colours.sixteen[3]};
+        return QVariantMap{{QStringLiteral("value"), value}, {QStringLiteral("text"), text},
+                           {QStringLiteral("ground"), colours.ground}, {QStringLiteral("inks"), inks}};
     };
-    QVariantList choices{choice(QStringLiteral("glass"), tr("Glass"))};
+    QVariantList choices{choice(QStringLiteral("glass"), tr("Glass"), Colours::of(static_cast<::Tint>(m_tint), night))};
     for (const Scheme &scheme : Scheme::all()) {
         if (scheme.night == night)
-            choices += choice(scheme.value, scheme.name);
+            choices += choice(scheme.value, scheme.name, scheme.colours);
     }
     return choices;
 }
@@ -416,12 +419,18 @@ QFont Workspace::textFont() const
     return font;
 }
 
-QFont Workspace::codeFont() const
+QFont Workspace::sessionFont(double points, bool arabic) const
 {
     QFont font = QGuiApplication::font();
-    font.setFamilies(QStringList{m_latinFont, QStringLiteral("IBM Plex Mono")} + arabicFamilies(m_naskh));
-    font.setPointSizeF(m_textSize * 0.8);
+    const QStringList latin{m_latinFont, QStringLiteral("IBM Plex Mono")};
+    font.setFamilies(arabic ? arabicFamilies(m_naskh) + latin : latin + arabicFamilies(m_naskh));
+    font.setPointSizeF(points);
     return font;
+}
+
+QFont Workspace::codeFont() const
+{
+    return sessionFont(m_textSize * 0.8, false);
 }
 
 QString Workspace::wordFor(core::StateKind state, bool reply)

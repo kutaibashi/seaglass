@@ -9,7 +9,8 @@ Choice {
     id: chooser
 
     required property string name
-    /// What there is: `value`, `text` and perhaps `family`, the font of the word.
+    /// What there is: `value`, `text` and perhaps `family`, the font of the word, or
+    /// `ground` and `inks`, colours to show beside it.
     required property var choices
     required property var value
 
@@ -59,6 +60,8 @@ Choice {
 
                 text: modelData.text
                 font.family: modelData.family ?? Application.font.family
+                ground: modelData.ground ?? "transparent"
+                inks: modelData.inks ?? []
                 checkable: true
                 checked: index === chooser.at
                 onTriggered: chooser.picked(modelData.value)

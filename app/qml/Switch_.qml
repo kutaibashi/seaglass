@@ -32,23 +32,49 @@ T.AbstractButton {
         border.width: 1.5
         border.color: control.on ? Look.focus : Look.dim
 
+        Behavior on color {
+            enabled: Look.moves
+
+            ColorAnimation {
+                duration: 170
+            }
+        }
         Rectangle {
             anchors.fill: parent
             anchors.margins: -4
             radius: height / 2
-            visible: control.activeFocus
+            // Whoever pressed it knows where they are.
+            visible: control.visualFocus
             color: "transparent"
             border.width: 2
             border.color: Look.focus
         }
         Rectangle {
+            objectName: "knob"
             // On is where reading ends.
             x: control.on !== control.mirrored ? parent.width - width - 5 : 5
             anchors.verticalCenter: parent.verticalCenter
-            width: 18
+            // Under the finger it gives a little.
+            width: control.down ? 22 : 18
             height: 18
             radius: 9
             color: control.on ? Look.inkOnFocus : Look.dim
+
+            Behavior on x {
+                enabled: Look.moves
+
+                NumberAnimation {
+                    duration: 170
+                    easing.type: Easing.OutCubic
+                }
+            }
+            Behavior on width {
+                enabled: Look.moves
+
+                NumberAnimation {
+                    duration: 110
+                }
+            }
         }
     }
 }

@@ -343,7 +343,7 @@ private Q_SLOTS:
         goTo(desk, "colours");
         QCOMPARE(part(desk, "colours")->property("text").toString(), QStringLiteral("Glass"));
         QStringList names;
-        for (const QVariant &choice : Workspace::colourChoices(true))
+        for (const QVariant &choice : desk.workspace->colourChoices(true))
             names += choice.toMap().value(QStringLiteral("text")).toString();
         QVERIFY(names.contains(QStringLiteral("Gruvbox")) && names.contains(QStringLiteral("My Colours")));
         QVERIFY(!names.contains(QStringLiteral("Grey")) && !names.contains(QStringLiteral("Broken")));
@@ -445,9 +445,10 @@ private Q_SLOTS:
             desk.window->resize(size);
             QTRY_VERIFY(part(desk, "settingsCard")->width() <= size.width());
             open(desk);
-            for (const char *name : {"settingWanted", "theme", "tint", "colours", "solid", "language", "size", "letters", "latin", "space", "arrows", "alerts", "keepRunning",
-                                     "output", "lines", "clearSearch", "awake", "limitsSwitch", "awaySwitch", "press_answers", "guide", "careful", "easy_copy", "tasks", "practise", "claudeSteps", "forgetLearned", "copy_on_select", "command_on_top", "fold_output", "hints", "row_details", "tray",
-                                     "more_windows", "drop_down", "fixes", "sessions_from_inside", "command_box", "ai", "openSettingsFile", "openShortcuts", "closeSettings", "settingWanted"}) {
+            for (const char *name : {"settingWanted", "theme", "tint", "colours", "solid", "language", "size", "space", "latin", "letters", "arrows", "alerts", "keepRunning",
+                                     "output", "lines", "clearSearch", "awaySwitch", "limitsSwitch", "press_answers", "awake", "guide", "careful", "easy_copy", "tasks", "practise", "claudeSteps", "forgetLearned",
+                                     "command_on_top", "fold_output", "copy_on_select", "hints", "command_box", "fixes", "more_windows", "drop_down", "tray", "row_details", "sessions_from_inside", "ai",
+                                     "openSettingsFile", "openShortcuts", "closeSettings", "settingWanted"}) {
                 QVERIFY2(part(desk, name)->hasActiveFocus(), name);
                 const bool above = QLatin1StringView(name) == QLatin1StringView("settingWanted") || QLatin1StringView(name) == QLatin1StringView("closeSettings");
                 const QQuickItem *page = part(desk, above ? "settingsCard" : "settingsPage");
@@ -457,6 +458,84 @@ private Q_SLOTS:
             }
             key(desk, Qt::Key_Escape);
         }
+    }
+
+    void thingsMoveWhereTheDesktopWantsIt()
+    {
+        const Home home;
+        home.write("config/kdeglobals", "[KDE]\nAnimationDurationFactor=1\n");
+        Desk desk;
+        QTRY_VERIFY(desk.look()->property("moves").toBool());
+        QQuickItem *panel = desk.item("settings");
+        QQuickItem *card = part(desk, "settingsCard");
+        open(desk);
+        QTRY_COMPARE(card->opacity(), 1.0);
+        QTRY_COMPARE(card->scale(), 1.0);
+        // The knob is on its way, and arrives.
+        QQuickItem *lever = part(desk, "solid");
+        desk.click(lever);
+        QVERIFY(on(desk, "solid"));
+        const auto knob = [&] { return Desk::in(lever, "knob")->x(); };
+        const double before = knob();
+        QVERIFY(before < lever->width() / 2);
+        QTRY_COMPARE(knob(), lever->width() - 23);
+        // All colours go over together, and end where they should.
+        desk.click(choices(desk, "tint")[1]);
+        const auto side = [&] { return desk.look()->property("side").value<QColor>(); };
+        QTRY_COMPARE(desk.look()->property("arrived").toDouble(), 1.0);
+        QCOMPARE(side(), desk.look()->property("now").value<QObject *>()->property("side").value<QColor>());
+        // Another page is whole after a moment, and one can go on at once.
+        desk.click(desk.withId("groupName", 5));
+        desk.click(desk.withId("groupName", 2));
+        QVERIFY(part(desk, "alerts")->isVisible());
+        QTRY_COMPARE(part(desk, "settingsPage")->opacity(), 1.0);
+        // Closing gives the keyboard back before the panel is gone, and it can come
+        // again in the middle of that.
+        key(desk, Qt::Key_Escape);
+        QVERIFY(desk.view->hasActiveFocus() && !panel->isEnabled());
+        desk.press(KeyComma, Both);
+        QTRY_COMPARE(card->opacity(), 1.0);
+        QTest::qWait(250);
+        QVERIFY(panel->isVisible() && panel->isEnabled());
+        key(desk, Qt::Key_Escape);
+        QTRY_VERIFY(!panel->isVisible());
+    }
+
+    void aPressAnywhereOnASettingTurnsIt()
+    {
+        const Home home;
+        const Desk desk;
+        open(desk);
+        desk.toSetting("alerts");
+        QVERIFY(on(desk, "alerts"));
+        const QQuickItem *lever = part(desk, "alerts");
+        desk.settle(lever);
+        QTest::mouseClick(desk.window, Qt::LeftButton, {}, lever->mapToScene({-250, lever->height() / 2}).toPoint());
+        QVERIFY(!on(desk, "alerts"));
+        QVERIFY(home.read(Settings).contains("alerts = false"));
+        QVERIFY(lever->hasActiveFocus());
+        // How many of the advanced ones are on stands beside their name.
+        const auto many = [&] { return QAccessible::queryAccessibleInterface(desk.withId("groupName", 5))->text(QAccessible::Name); };
+        QCOMPARE(many(), QStringLiteral("Advanced"));
+        desk.toSetting("hints");
+        desk.click(part(desk, "hints"));
+        QCOMPARE(many(), QStringLiteral("Advanced, On: 1"));
+    }
+
+    void everySettingHasItsPicture()
+    {
+        const Home home;
+        const Desk desk;
+        open(desk);
+        int count = 0;
+        for (QQuickItem *picture : desk.all("settingPicture")) {
+            QVERIFY2(!picture->property("drawing").isNull(), qPrintable(picture->property("of").toString()));
+            ++count;
+        }
+        QCOMPARE(count, 25);
+        // In a narrow window the words need the room.
+        desk.window->resize(420, 600);
+        QTRY_VERIFY(desk.all("settingPicture").isEmpty());
     }
 
     void nothingIsDeletedByASlip()

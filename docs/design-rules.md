@@ -18,12 +18,12 @@ From four checklists read on 29 December 2026 (sources below), kept to what can 
 | Facts strung together with middle dots | Columns: what it is at the start, how it stands and since when at the end |
 | Small capitals with wide spacing, a label over every heading | Headings in sentence case, one per group |
 | Typewriter letters for what is not code | Plex Mono for the terminal, commands, paths and code. Plex Sans for everything else |
-| Icons in tinted squares, sparkles for AI, emoji as icons | An icon only where it is pressed or tells a state, always one weight, and an AI's own mark where it works. The helper has a plain word |
+| Icons in tinted squares, sparkles for AI, emoji as icons | An icon only where it is pressed or tells a state, always one weight, a drawing only where it shows what happens and where, and an AI's own mark where it works. The helper has a plain word |
 | A diamond, a lozenge, a dot in a ring as a sign that means nothing by itself. | The words: "needs you", in amber. What is quiet has no sign at all |
 | Numbers 1, 2, 3 on what has no order | A number only where it is the key to press |
 | A greeting, a slogan, a big logo in the middle of an empty window | The first page starts with the work: what waits, what was open, one line to type on |
 | Everything centred, everything with the same weight | One thing first on each screen, the rest aligned to the reading side |
-| Bouncing, things that rise while they appear | Movement only as an answer to the person, under 200 ms, none when the desktop asks for less |
+| Bouncing, things that rise while they appear | Movement only as an answer to the person, under 200 ms, none when the desktop asks for less. The small pictures in the settings may take half a second, because they show how something comes |
 | Grey text that can't be read | 7:1 for what is read, 4.5:1 for what stands beside it, 3:1 for signs, in all six colourings |
 | No thought for empty, failed, loading, or for the keyboard | Each has its own words, and the focus is always to be seen |
 | "Seamless", "supercharge", "powerful" | The name of the thing and what happens |

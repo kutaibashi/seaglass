@@ -2,7 +2,7 @@
 // every state, and Arabic text. Run by tools/hidden-screen.sh with -p.
 //
 //   scene [english] [first] [split] [small] [question] [menu] [palette] [found] [writing] [reading]
-//         [peek] [away] [folded]
+//         [peek] [away] [folded] [group0 to group6]
 
 #include <QGuiApplication>
 #include <QProcess>
@@ -296,6 +296,12 @@ int main(int argc, char *argv[])
         desk.click(desk.withId("groupName", 5));
     if (wishes.contains(QStringLiteral("shortcuts")))
         desk.click(desk.withId("groupName", 6));
+    for (int group = 0; group < 7; ++group) {
+        if (!wishes.contains(QStringLiteral("group%1").arg(group)))
+            continue;
+        desk.press(51, Both);
+        desk.click(desk.withId("groupName", group));
+    }
     if (wishes.contains(QStringLiteral("menu")))
         desk.click(desk.row(last), Qt::RightButton);
     if (wishes.contains(QStringLiteral("palette")) || wishes.contains(QStringLiteral("found")))

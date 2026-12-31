@@ -63,10 +63,13 @@ qt_add_qml_module(terminal
     qml/Peek.qml
     qml/PictureTip.qml
     qml/ChangesPanel.qml
+    qml/Cards.qml
     qml/Choice.qml
     qml/Chooser.qml
+    qml/ColourStrip.qml
     qml/Counts.qml
     qml/IconButton.qml
+    qml/KeyCap.qml
     qml/LineBetween.qml
     qml/LinkTip.qml
     qml/FoldSign.qml
@@ -98,6 +101,7 @@ qt_add_qml_module(terminal
     qml/Question.qml
     qml/ReadingPanel.qml
     qml/SessionPanel.qml
+    qml/SettingPicture.qml
     qml/SettingsPanel.qml
     qml/ShortcutsPage.qml
     qml/Sidebar.qml
@@ -109,6 +113,7 @@ qt_add_qml_module(terminal
     qml/Tip.qml
     qml/TopBar.qml
     qml/Veil.qml
+    qml/WindowPicture.qml
     qml/WritingBox.qml)
 target_include_directories(terminal PUBLIC src src/${system})
 if(MSVC)
