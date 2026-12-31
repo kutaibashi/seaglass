@@ -8,6 +8,8 @@ use ghostty_vt::Terminal;
 use ghostty_vt::selection::{FormatOptions, Selection};
 use ghostty_vt::terminal::{Point, PointCoordinate};
 
+use crate::links::addresses;
+
 /// How far up the last text is looked for.
 const ROWS: u32 = 60;
 /// So many lines are shown of a session that is looked at from outside.
@@ -25,6 +27,9 @@ pub struct Glance {
     pub line: String,
     /// The last few of them, that one among them.
     pub tail: Vec<String>,
+    /// Where the running command serves pages on this computer, by its own word.
+    /// Empty once that has left the last lines.
+    pub address: String,
 }
 
 /// The branch of the repository around a folder.
@@ -60,19 +65,41 @@ fn read(file: &Path) -> Option<String> {
     fs::read_to_string(file).ok()
 }
 
-/// The last lines above `end`, a row of all of the output, or above its end.
+/// The addresses in a text that lead to a server on this computer, the last first.
+pub(crate) fn served_in(text: &str) -> impl Iterator<Item = String> {
+    let addresses = addresses(text).into_iter().rev();
+    addresses.filter_map(|at| {
+        let address = &text[at];
+        let (scheme, rest) = address.split_once("://")?;
+        let (place, page) = rest.split_at(rest.find(['/', '?', '#']).unwrap_or(rest.len()));
+        let (host, port) = place.rsplit_once(':')?;
+        port.parse::<u16>().ok()?;
+        // Some servers name every place they listen at, which no browser opens.
+        let host = match host {
+            "0.0.0.0" | "[::]" => "localhost",
+            "localhost" | "127.0.0.1" | "[::1]" => host,
+            _ if host.ends_with(".localhost") && !host.contains('@') => host,
+            _ => return None,
+        };
+        Some(format!("{scheme}://{host}:{port}{page}"))
+    })
+}
+
+/// The last lines above `end`, a row of all of the output, or above its end. None
+/// of them stands above `begin`.
 pub(crate) fn last_lines(
     terminal: &Terminal,
+    begin: u32,
     end: Option<u32>,
 ) -> Result<String, ghostty_vt::Error> {
     let rows = u32::try_from(terminal.total_rows()?).unwrap_or(u32::MAX);
     let end = end.unwrap_or(rows).min(rows);
-    if end == 0 {
+    if end <= begin {
         return Ok(String::new());
     }
     let place = |x, y| terminal.grid_ref(Point::Screen(PointCoordinate { x, y }));
     let last_cell = terminal.cols()?.saturating_sub(1);
-    let from = end.saturating_sub(ROWS);
+    let from = end.saturating_sub(ROWS).max(begin);
     let some = Selection::new(place(0, from)?, place(last_cell, end - 1)?, false);
     let options = FormatOptions::new()
         .with_unwrap(true)
@@ -131,6 +158,32 @@ mod tests {
         fs::write(two.join(".git"), mark).expect("written");
         head(".git/worktrees/two/HEAD", "ref: refs/heads/two\n");
         assert_eq!(branch_of(&two).as_deref(), Some("two"));
+    }
+
+    #[test]
+    fn a_server_on_this_computer_is_known_by_its_address() {
+        let of = |text: &str| served_in(text).next().unwrap_or_default();
+        let vite = "  ➜  Local:   http://localhost:5173/\n  ➜  Network: http://192.168.1.7:5173/\n";
+        assert_eq!(of(vite), "http://localhost:5173/");
+        assert_eq!(
+            of("Serving HTTP on 0.0.0.0 port 8000 (http://0.0.0.0:8000/) ..."),
+            "http://localhost:8000/"
+        );
+        assert_eq!(of("on https://[::1]:8443/a?b."), "https://[::1]:8443/a?b");
+        // The last one counts.
+        assert_eq!(
+            of("http://localhost:1 is taken, http://127.0.0.1:2"),
+            "http://127.0.0.1:2"
+        );
+        for other in [
+            "http://localhost/",
+            "https://example.com:8443/",
+            "http://localhost:99999/",
+            "http://localhost:80@evil.org:1/",
+            "localhost:3000",
+        ] {
+            assert_eq!(of(other), "", "{other}");
+        }
     }
 
     #[test]

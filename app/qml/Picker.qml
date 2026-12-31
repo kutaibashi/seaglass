@@ -89,7 +89,7 @@ Rectangle {
             id: buttons
 
             model: picker.choices
-            delegate: Rectangle {
+            delegate: Ground {
                 id: choice
 
                 required property int index
@@ -100,7 +100,8 @@ Rectangle {
                 width: label.implicitWidth + 24
                 height: 28
                 radius: Look.control - 2
-                color: area.containsMouse && !isPicked ? Look.buttonHovered : "transparent"
+                over: area.containsMouse && !isPicked
+                ink: Look.buttonHovered
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: modelData.text
                 Accessible.checkable: true
@@ -130,6 +131,7 @@ Rectangle {
 
                     anchors.fill: parent
                     hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
                     onClicked: {
                         picker.forceActiveFocus();
                         if (!choice.isPicked)

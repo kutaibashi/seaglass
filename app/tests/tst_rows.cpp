@@ -43,7 +43,7 @@ class RowsTest : public QObject
     static bool hasNoEmptyLine(QQuickItem *row)
     {
         const bool second = !says(row, "rowFacts").trimmed().isEmpty() || !says(row, "rowBranch").trimmed().isEmpty();
-        return second == (row->height() > 44);
+        return (second || !says(row, "rowWords").trimmed().isEmpty()) == (row->height() > 36);
     }
 
 private Q_SLOTS:
@@ -58,6 +58,7 @@ private Q_SLOTS:
         for (const rust::String &assistant : assistants) {
             const QString name = toQt(assistant);
             QVERIFY2(isThere(name + QStringLiteral("-night")) && isThere(name + QStringLiteral("-day")), qPrintable(name));
+            QVERIFY2(isThere(name + QStringLiteral("-night-rests")) && isThere(name + QStringLiteral("-day-rests")), qPrintable(name));
         }
     }
 
@@ -123,6 +124,8 @@ private Q_SLOTS:
         QTRY_VERIFY(shows(row, "rowSign"));
         QVERIFY(!shows(row, "rowWord"));
         QVERIFY(shows(desk.panel(id), "panelSign"));
+        // Its mark is in colour only while something happens there.
+        QVERIFY(!Desk::in(row, "rowIcon")->property("rests").toBool());
 
         type(desk, QStringLiteral("[ ! ] Action Required"));
         QTRY_COMPARE(says(row, "rowWord"), QStringLiteral("needs you"));
@@ -131,6 +134,8 @@ private Q_SLOTS:
         QCOMPARE(says(desk.panel(id), "panelWord"), QStringLiteral("needs you"));
         type(desk, QStringLiteral("موقعي"));
         QTRY_VERIFY(isQuiet());
+        QTRY_VERIFY(Desk::in(row, "rowIcon")->property("rests").toBool());
+        QVERIFY(isDrawn(row, "rowIcon"));
     }
 
     void noRowHasAnEmptyLine()
@@ -140,7 +145,7 @@ private Q_SLOTS:
         const Desk desk;
         QVERIFY(ready(desk));
         QQuickItem *row = desk.row(desk.workspace->focused());
-        QCOMPARE(row->height(), 44.0);
+        QCOMPARE(row->height(), 36.0);
         QVERIFY(hasNoEmptyLine(row));
         type(desk, QStringLiteral("sleep 1"));
         QTRY_VERIFY(shows(row, "rowSign"));

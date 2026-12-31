@@ -26,7 +26,7 @@ use crate::caret::keys_to;
 use crate::commands::{everything, go_to_command, last_output, take_last_output};
 use crate::copied::{Copied, Origin, is_hidden_control};
 use crate::door::Stream;
-use crate::glance::{Glance, branch_of, last_lines, said_last};
+use crate::glance::{Glance, branch_of, last_lines, said_last, served_in};
 use crate::inbox::{Inbox, Next};
 use crate::keep::{Keep, Keeper};
 use crate::keys::{KeyPress, encode};
@@ -1070,6 +1070,8 @@ struct Engine<'a> {
     began: Option<(SystemTime, Option<PathBuf>)>,
     /// Where the cursor was then.
     began_at: Option<(u32, u16)>,
+    /// The addresses of servers that stood there before the command that runs.
+    served_before: Vec<String>,
     keeper: Keeper,
     /// Whether the colours are those of the night. Unknown until they are set.
     night: Option<bool>,
@@ -1142,6 +1144,7 @@ impl<'a> Engine<'a> {
             running_since: None,
             began: None,
             began_at: None,
+            served_before: Vec::new(),
             keeper,
             night: None,
             size: (options.cols, options.rows, (0, 0)),
@@ -1611,13 +1614,31 @@ impl<'a> Engine<'a> {
         let frames = self.frames.borrow();
         let prompt = frames.prompt.as_ref().filter(|_| self.at_prompt());
         let end = prompt.map(row_of).transpose()?.flatten();
-        let last = last_lines(&self.terminal, end)?;
+        let last = last_lines(&self.terminal, 0, end)?;
+        let address = self.serves()?.unwrap_or_default();
         let tail = said_last(&frames.in_order(last, &self.terminal)?);
         Ok(Glance {
             branch: folder.as_deref().and_then(branch_of).unwrap_or_default(),
             line: tail.last().cloned().unwrap_or_default(),
             tail,
+            address,
         })
+    }
+
+    /// Where the running command says that it serves pages, by the last lines.
+    fn serves(&self) -> Result<Option<String>, ghostty_vt::Error> {
+        let Some((row, _)) = self.began_at else {
+            return Ok(None);
+        };
+        let last = last_lines(&self.terminal, 0, None)?;
+        if served_in(&last).next().is_none() {
+            return Ok(None);
+        }
+        let own = last_lines(&self.terminal, row, None)?;
+        // A program that clears the screen begins above its command, where only
+        // another address is surely its own.
+        let mut new = served_in(&last).filter(|any| !self.served_before.contains(any));
+        Ok(served_in(&own).next().or_else(|| new.next()))
     }
 
     fn hints(&self) -> Result<Vec<Hint>, ghostty_vt::Error> {
@@ -1811,10 +1832,13 @@ impl<'a> Engine<'a> {
                 }
                 self.running_since = Some(now);
                 self.began_at = cursor(&self.terminal).ok();
+                let before = last_lines(&self.terminal, 0, None);
+                self.served_before = served_in(&before.unwrap_or_default()).collect();
                 self.shared.tell(|news| {
                     self.began = Some((time, news.shell.folder.clone()));
                     news.shell.running = Some(command.to_owned());
                     news.shell.at_prompt = false;
+                    news.glance.address.clear();
                     news.shell.progress = None;
                     news.running_since = Some(now);
                 });
@@ -1845,6 +1869,7 @@ impl<'a> Engine<'a> {
                         });
                     }
                     news.running_since = None;
+                    news.glance.address.clear();
                     news.shell.last_code = *code;
                     news.shell.ended += 1;
                     news.shell.took = took;

@@ -158,6 +158,7 @@ Rectangle {
     // The rim around the text is no handle for the window.
     MouseArea {
         anchors.fill: parent
+        cursorShape: Qt.ArrowCursor
         onPressed: view.forceActiveFocus()
     }
     Item {
@@ -266,7 +267,7 @@ Rectangle {
                 text: qsTr("Make this folder a project")
                 onClicked: panel.workspace.makeProject(panel.itemId)
             }
-            Rectangle {
+            Ground {
                 id: changed
 
                 objectName: "pageChanges"
@@ -274,8 +275,8 @@ Rectangle {
                 visible: panel.claude && tally.files > 0 && panel.width >= 640
                 width: counted.width + 16
                 height: 28
-                radius: Look.control
-                color: overChanged.hovered ? Look.button : "transparent"
+                over: overChanged.hovered
+                ink: Look.button
                 Accessible.role: Accessible.Button
                 Accessible.name: qsTr("Changes") + ", " + files.text
                 Accessible.onPressAction: panel.changesRequested()
@@ -338,7 +339,15 @@ Rectangle {
                         label: qsTr("Week")
                     }
                 }
-                HoverHandler {
+                Ground {
+                    anchors.fill: parent
+                    anchors.leftMargin: -8
+                    anchors.rightMargin: 10
+                    z: -1
+                    over: overLimits.hovered
+                    ink: Look.button
+                }
+                Hand {
                     id: overLimits
                 }
                 TapHandler {
@@ -519,7 +528,7 @@ Rectangle {
 
                     Repeater {
                         model: view.answers
-                        delegate: Rectangle {
+                        delegate: Ground {
                             id: row
 
                             required property var modelData
@@ -531,8 +540,9 @@ Rectangle {
                             y: modelData.area.y + 1
                             width: modelData.area.width
                             height: modelData.area.height - 2
-                            radius: Look.control
-                            color: press.pressed ? Look.buttonHovered : press.containsMouse ? Look.button : Qt.alpha(Look.button, 0.5)
+                            over: press.containsMouse
+                            rest: 0.5
+                            ink: press.pressed ? Look.buttonHovered : Look.button
                             border.color: modelData.chosen ? Look.dim : "transparent"
 
                             // It lies above the text, and takes the press from it.
@@ -614,7 +624,7 @@ Rectangle {
         height: Math.max(28, view.cellSize.height + 6)
         radius: Look.control
         color: Look.notice
-        border.color: overTop.hovered ? Look.focus : Look.rim
+        border.color: Look.mix(Look.rim, Look.focus, nearTop.share)
         Accessible.role: Accessible.Button
         Accessible.name: qsTr("Go up to this command: %1").arg(view.onTop)
         Accessible.onPressAction: view.scrollTo(view.onTopRow)
@@ -633,6 +643,11 @@ Rectangle {
             font: view.letters
             color: Look.text
             text: view.onTop
+        }
+        Fade {
+            id: nearTop
+
+            to: overTop.hovered ? 1 : 0
         }
         HoverHandler {
             id: overTop

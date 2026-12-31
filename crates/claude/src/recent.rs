@@ -9,7 +9,7 @@ use memchr::{memchr, memmem, memrchr};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::conversation::{Speaker, lines, read_from};
+use crate::conversation::{Event, Line as Told, Speaker, lines, read_from};
 
 /// How much of the end of a file is looked at first for the last words, and at
 /// most.
@@ -51,6 +51,160 @@ pub fn last_words(file: &Path) -> io::Result<LastWords> {
         let has_both = !words.asked.is_empty() && !words.said.is_empty();
         if has_both || begin == 0 || look >= LAST_LOOK {
             return Ok(words);
+        }
+        look *= 8;
+    }
+}
+
+/// What kind of thing Claude does with a tool.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Deed {
+    /// Runs a command.
+    Command,
+    /// Writes to a file.
+    Change,
+    /// Reads a file.
+    Read,
+    /// Looks for something in files.
+    Search,
+    /// Reads a page on the web.
+    Page,
+    /// Looks for something on the web.
+    LookUp,
+    /// Lets another agent do it.
+    Helper,
+    /// Asks the person.
+    Question,
+    /// Shows its plan and wants to begin.
+    Plan,
+    /// Anything else.
+    Tool,
+}
+
+/// One use of a tool.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Step {
+    /// What kind it is.
+    pub deed: Deed,
+    /// With what: a command, the name of a file, a question.
+    pub about: String,
+    /// What it says a command is for. Mostly empty.
+    pub purpose: String,
+}
+
+impl Step {
+    /// Nothing for tools with which Claude only keeps order for itself.
+    fn read(tool: &Value) -> Option<Self> {
+        let input = &tool["input"];
+        let word = |name: &str| input[name].as_str().unwrap_or_default().trim().to_owned();
+        let file = |name: &str| {
+            let path = word(name);
+            let end = path.rsplit(['/', '\\']).next();
+            end.unwrap_or_default().to_owned()
+        };
+        let name = tool["name"].as_str()?;
+        let mut purpose = String::new();
+        let (deed, about) = match name {
+            "Bash" | "PowerShell" => {
+                purpose = word("description");
+                (Deed::Command, word("command"))
+            }
+            "Edit" | "MultiEdit" | "Write" => (Deed::Change, file("file_path")),
+            "NotebookEdit" => (Deed::Change, file("notebook_path")),
+            "Read" => (Deed::Read, file("file_path")),
+            "Grep" | "Glob" => (Deed::Search, word("pattern")),
+            "WebFetch" => {
+                let address = word("url");
+                let host = address.split("://").last().unwrap_or_default();
+                let host = host.split('/').next().unwrap_or_default();
+                (Deed::Page, host.to_owned())
+            }
+            "WebSearch" => (Deed::LookUp, word("query")),
+            "Agent" | "Task" => (Deed::Helper, word("description")),
+            "AskUserQuestion" => {
+                let question = input["questions"][0]["question"].as_str();
+                (Deed::Question, question?.trim().to_owned())
+            }
+            "ExitPlanMode" => return Some(Self::of(Deed::Plan, String::new(), purpose)),
+            _ if name.starts_with("mcp__") => {
+                let tool = name.rsplit("__").next().unwrap_or(name);
+                (Deed::Tool, tool.replace('_', " "))
+            }
+            "Skill" => (Deed::Tool, word("skill")),
+            _ => return None,
+        };
+        (!about.is_empty()).then(|| Self::of(deed, about, purpose))
+    }
+
+    fn of(deed: Deed, about: String, purpose: String) -> Self {
+        Self {
+            deed,
+            about,
+            purpose,
+        }
+    }
+}
+
+/// What a conversation has come to.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Latest {
+    /// What was said last.
+    pub words: String,
+    /// The person said it, not Claude.
+    pub by_person: bool,
+    /// What Claude began after that, the last of it.
+    pub step: Option<Step>,
+    /// The first step without a result. If Claude waits for the person, it is
+    /// about this one.
+    pub open: Option<Step>,
+}
+
+/// Reads the last thing in a conversation. It is all there while Claude still
+/// waits for an answer.
+///
+/// # Errors
+///
+/// When the file can't be read.
+pub fn latest(file: &Path) -> io::Result<Latest> {
+    let size = std::fs::metadata(file)?.len();
+    let mut look = FIRST_LOOK;
+    loop {
+        let begin = size.saturating_sub(look);
+        let mut latest = Latest::default();
+        let mut open: Vec<(String, Option<Step>)> = Vec::new();
+        lines(file, begin, |line, _| {
+            let Some(told) = Told::read(line) else {
+                return true;
+            };
+            for event in told.events() {
+                if let Event::Said(piece) = event {
+                    latest.by_person = piece.by == Speaker::Person;
+                    latest.words = piece.text;
+                    latest.step = None;
+                    if latest.by_person {
+                        open.clear();
+                    }
+                }
+            }
+            if !told.is_aside() && memmem::find(line, br#""tool_use"#).is_some() {
+                let line: Value = serde_json::from_slice(line).unwrap_or_default();
+                for block in line["message"]["content"].as_array().into_iter().flatten() {
+                    if let Some(id) = block["tool_use_id"].as_str() {
+                        open.retain(|(known, _)| known != id);
+                    } else if block["type"] == "tool_use" {
+                        let id = block["id"].as_str().unwrap_or_default();
+                        let step = Step::read(block);
+                        latest.step = step.clone().or(latest.step.take());
+                        open.push((id.to_owned(), step));
+                    }
+                }
+            }
+            true
+        })?;
+        latest.open = open.into_iter().next().and_then(|(_, step)| step);
+        let is_known = !latest.words.is_empty() || latest.step.is_some();
+        if is_known || begin == 0 || look >= LAST_LOOK {
+            return Ok(latest);
         }
         look *= 8;
     }
@@ -267,6 +421,95 @@ mod tests {
         assert_eq!((&*words.asked, &*words.said), ("ثانٍ", "جواب"));
         let none = last_words(file("").path()).expect("read");
         assert_eq!(none, LastWords::default());
+    }
+
+    fn begun(id: &str, name: &str, input: &str) -> String {
+        step(name, input).replace(r#""tool_use","#, &format!(r#""tool_use","id":"{id}","#))
+    }
+
+    fn result(id: &str) -> String {
+        format!(
+            r#"{{"type":"user","message":{{"content":[{{"type":"tool_result","tool_use_id":"{id}","content":"ok"}}]}}}}"#
+        ) + "\n"
+    }
+
+    #[test]
+    fn the_latest_thing_is_what_was_said_or_begun() {
+        let of = |text: &str| latest(file(text).path()).expect("read");
+        let about = |step: Option<Step>| step.map(|step| (step.deed, step.about));
+        assert_eq!(of(""), Latest::default());
+        let mut talk = said("user", "أصلح القائمة");
+        assert!(of(&talk).by_person);
+        talk += &said("assistant", "أبدأ الآن.");
+        talk += &begun("a", "Read", r#"{"file_path":"/x/Side bar.qml"}"#);
+        let now = of(&talk);
+        assert_eq!((&*now.words, now.by_person), ("أبدأ الآن.", false));
+        assert_eq!(about(now.step), Some((Deed::Read, "Side bar.qml".into())));
+        assert_eq!(about(now.open), Some((Deed::Read, "Side bar.qml".into())));
+        // Two at once: the first one without a result is the one it asks about.
+        talk += &result("a");
+        talk += &begun(
+            "b",
+            "Bash",
+            r#"{"command":"npm test","description":"Run the tests"}"#,
+        );
+        talk += &begun("c", "Edit", r#"{"file_path":"/x/a.ts"}"#);
+        let now = of(&talk);
+        assert_eq!(about(now.step), Some((Deed::Change, "a.ts".into())));
+        let open = now.open.expect("a step");
+        assert_eq!(
+            (&*open.about, &*open.purpose),
+            ("npm test", "Run the tests")
+        );
+        talk += &(result("b") + &result("c") + &said("assistant", "تم."));
+        let now = of(&talk);
+        assert_eq!((&*now.words, now.step, now.open), ("تم.", None, None));
+    }
+
+    #[test]
+    fn each_tool_has_its_words() {
+        let of = |name: &str, input: &str| {
+            let now = latest(file(&begun("a", name, input)).path()).expect("read");
+            now.step.map(|step| (step.deed, step.about))
+        };
+        let is = |deed, about: &str| Some((deed, about.to_owned()));
+        assert_eq!(
+            of("Write", r#"{"file_path":"C:\\a\\b.ts"}"#),
+            is(Deed::Change, "b.ts")
+        );
+        assert_eq!(of("Grep", r#"{"pattern":"row"}"#), is(Deed::Search, "row"));
+        assert_eq!(
+            of("WebFetch", r#"{"url":"https://a.org/b/c"}"#),
+            is(Deed::Page, "a.org")
+        );
+        assert_eq!(of("WebSearch", r#"{"query":"q"}"#), is(Deed::LookUp, "q"));
+        assert_eq!(
+            of("Agent", r#"{"description":"Read it"}"#),
+            is(Deed::Helper, "Read it")
+        );
+        assert_eq!(
+            of(
+                "AskUserQuestion",
+                r#"{"questions":[{"question":"أي لون؟"}]}"#
+            ),
+            is(Deed::Question, "أي لون؟")
+        );
+        assert_eq!(of("ExitPlanMode", "{}"), is(Deed::Plan, ""));
+        assert_eq!(
+            of("mcp__some_server__take_picture", "{}"),
+            is(Deed::Tool, "take picture")
+        );
+        // Its own lists say nothing to anybody else.
+        assert_eq!(of("TodoWrite", r#"{"todos":[]}"#), None);
+        // Another agent's steps are not those of this conversation.
+        let aside = begun("a", "Read", r#"{"file_path":"/x"}"#).replace(
+            r#"{"type":"assistant","#,
+            r#"{"type":"assistant","isSidechain":true,"#,
+        );
+        assert_eq!(
+            latest(file(&aside).path()).expect("read"),
+            Latest::default()
+        );
     }
 
     #[test]

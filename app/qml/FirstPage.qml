@@ -125,13 +125,13 @@ Rectangle {
         Keys.onEnterPressed: event => take((event.modifiers & Qt.ControlModifier) !== 0)
         Keys.onSpacePressed: take(false)
 
-        Rectangle {
+        Ground {
             anchors.fill: parent
             // The words stand below their heading.
             anchors.leftMargin: -12
             anchors.rightMargin: -12
-            radius: Look.control
-            color: over.hovered ? Look.button : "transparent"
+            over: under.hovered
+            ink: Look.button
             border.width: row.activeFocus ? 2 : 0
             border.color: Look.focus
         }
@@ -175,7 +175,7 @@ Rectangle {
             text: row.when
         }
         HoverHandler {
-            id: over
+            id: under
 
             cursorShape: Qt.PointingHandCursor
         }
@@ -187,6 +187,7 @@ Rectangle {
     // What is under it gets no press.
     MouseArea {
         anchors.fill: parent
+        cursorShape: Qt.ArrowCursor
         onPressed: first.takeFocus()
     }
     Flickable {

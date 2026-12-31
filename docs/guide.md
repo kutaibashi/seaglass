@@ -27,6 +27,11 @@ right click offers the rest. There, a project also gets its own Claude account, 
 While no session is open, the page shows what you can go on with: the last conversations and your projects. Typing there is a
 search. `Ctrl+Shift+1` to `9` go to the first nine sessions; hold `Ctrl+Shift` to see their numbers.
 
+Below the name of a session stands what was said there last, what Claude does right now, or what it asks you. The ring beside
+it turns as long as it works, and the mark of the AI is grey while it rests. Press an address such as `localhost:4321` to
+open it. The settings give each session one, two or three lines (`row_lines`). Below the projects are the last conversations
+that are not open: press one to go on with it, or "All conversations" to find an older one.
+
 Rest the mouse on a session in the sidebar to see what it is about without going there: its whole name, your last message and
 the end of Claude's reply, or the last lines of a shell. A click on the name of a project folds its sessions away; it then says
 how many there are and whether one needs you. Drag the edge of the sidebar to make it wider, and double-click it to have the
@@ -172,7 +177,6 @@ What you have used five times is no longer explained; "Begin again" forgets that
 | `command_on_top` | The command stays above its long output |
 | `fold_output` | `Ctrl+Shift+Y` folds the output by commands and shows only lines with your words |
 | `hints` | `Ctrl+Shift+H` puts letters on paths and links: a letter copies one, with `Shift` it opens |
-| `row_details` | The sidebar also shows the last line that was printed in each session |
 | `tray` | A sign beside the clock says who waits |
 | `more_windows` | A session can have a window of its own |
 | `drop_down` | One key brings a session down from the upper edge. The desktop asks you for the key |

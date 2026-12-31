@@ -66,6 +66,18 @@ Rectangle {
     radius: Look.page
     color: Look.notice
     border.color: Look.rim
+    onVisibleChanged: if (visible && Look.moves)
+        appear.restart()
+
+    NumberAnimation {
+        id: appear
+
+        target: peek
+        property: "opacity"
+        from: 0
+        to: 1
+        duration: 110
+    }
 
     Recent {
         id: recent

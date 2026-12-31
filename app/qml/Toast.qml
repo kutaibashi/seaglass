@@ -60,6 +60,7 @@ Rectangle {
     }
     // It stays while the mouse is there.
     HoverHandler {
+        cursorShape: Qt.ArrowCursor
         onHoveredChanged: {
             if (hovered)
                 away.stop();

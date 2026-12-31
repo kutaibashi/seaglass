@@ -19,6 +19,7 @@ Rectangle {
     signal closeRequested(int session)
     signal settingsWanted
     signal folderWanted
+    signal conversationsWanted
     /// The person is done here.
     signal finished
     signal chosen
@@ -70,6 +71,7 @@ Rectangle {
     // No session behind it hears the mouse.
     MouseArea {
         anchors.fill: parent
+        cursorShape: Qt.ArrowCursor
         enabled: side.over
         acceptedButtons: Qt.AllButtons
     }
@@ -90,6 +92,8 @@ Rectangle {
         required property bool keeps
         required property int projectColour
         required property string branch
+        required property string words
+        required property string address
         required property string line
         required property int progress
         required property bool progressFailed
@@ -104,8 +108,15 @@ Rectangle {
         required property bool folded
         required property int count
         /// There is more to say about it than its name and how it stands.
-        readonly property bool hasFacts: profile + last + branch !== ""
-        readonly property int lines: 1 + (hasFacts ? 1 : 0) + (line !== "" ? 1 : 0)
+        readonly property bool hasFacts: side.workspace.rowLines > 1 && profile + last + branch + words + address !== ""
+        /// How many lines that takes: what was said has two if the person wants three.
+        readonly property int factLines: !hasFacts ? 0 : saying.visible ? saying.lineCount : 1
+        readonly property int lines: 1 + factLines + (line !== "" ? 1 : 0)
+        readonly property bool needsYou: state_ === Workspace.State.NeedsYou
+        /// It works, wants something or has something new. The mark of what rests is grey.
+        readonly property bool lives: needsYou || unread || state_ === Workspace.State.Working
+        /// Its buttons are there, in the place of how it stands.
+        readonly property bool showsButtons: isSession && hover.hovered && !renaming && !showsNumber && !drag.active
         readonly property bool showsNumber: side.numbers && number > 0
         readonly property bool isSession: kind === RowsModel.Kind.Session
         readonly property bool isProject: kind === RowsModel.Kind.Project
@@ -136,16 +147,29 @@ Rectangle {
 
         objectName: isSession ? "sessionRow" : "projectRow"
         width: ListView.view?.width ?? 0
-        height: isSession ? (lines === 1 ? 44 : 16 + lines * 20) : index === 0 ? 30 : 46
+        height: isSession ? 16 + lines * 20 : index === 0 ? 30 : 42
         opacity: drag.active ? 0.5 : 1
         Accessible.role: Accessible.ListItem
-        Accessible.name: [row.title, assistantName === row.title ? "" : assistantName, profile, row.word, row.since, branch, row.folded ? qsTr("folded, sessions: %1").arg(row.count) : ""].filter(part => part !== "").join(", ")
+        Accessible.name: [row.title, assistantName === row.title ? "" : assistantName, profile, row.word, row.since, words, branch, row.folded ? qsTr("folded, sessions: %1").arg(row.count) : ""].filter(part => part !== "").join(", ")
 
-        Rectangle {
+        onIsCurrentChanged: if (isCurrent)
+            place.go(row)
+        Component.onCompleted: if (isCurrent)
+            place.go(row)
+
+        // The one with the keyboard has its ground from `place`.
+        Ground {
             anchors.fill: parent
-            visible: row.isSession
-            radius: Look.control
-            color: Look.mark(row.isCurrent ? 0.8 : row.isShown ? 0.5 : hover.hovered ? 0.3 : 0)
+            visible: row.isSession && !row.isCurrent
+            over: hover.hovered
+            ink: Look.mark(1)
+            rest: row.isShown ? 0.5 : 0
+            light: row.isShown ? 0.6 : 0.32
+        }
+        Fade {
+            id: near
+
+            to: hover.hovered ? 1 : 0
         }
         Rectangle {
             anchors.fill: parent
@@ -155,16 +179,19 @@ Rectangle {
             border.color: Look.sideFocus
             border.width: 2
         }
-        // What works in it. It stands beside the first two lines.
+        // What works in it. Marks and colours stand in one column, and names in another.
         AssistantIcon {
             id: icon
 
             objectName: "rowIcon"
             anchors.left: parent.left
             anchors.leftMargin: 10
-            y: (Math.min(row.height, 56) - height) / 2
+            anchors.verticalCenter: title.verticalCenter
+            width: 20
+            height: 20
             visible: row.isSession
             assistant: row.assistant
+            rests: !row.lives
             colour: Look.sideDim
         }
         Rectangle {
@@ -172,10 +199,10 @@ Rectangle {
 
             objectName: "rowColour"
             anchors.left: parent.left
-            anchors.leftMargin: 14
+            anchors.leftMargin: 16
             anchors.verticalCenter: title.verticalCenter
-            width: 9
-            height: 9
+            width: 8
+            height: 8
             radius: height / 2
             visible: row.isProject && row.projectColour > 0
             color: Look.ofProject(row.projectColour)
@@ -184,34 +211,48 @@ Rectangle {
             id: title
 
             objectName: "rowTitle"
-            anchors.left: row.isSession ? icon.right : spot.visible ? spot.right : parent.left
-            anchors.leftMargin: row.isSession ? 12 : spot.visible ? 11 : 10
-            anchors.right: !row.isSession ? inside.left : row.hasFacts || since.text === "" ? stands.left : since.left
-            anchors.rightMargin: 8
+            anchors.left: parent.left
+            anchors.leftMargin: 40
+            width: {
+                const room = row.width - 40 - 8 - 10;
+                if (row.isSession)
+                    return room - (row.showsButtons ? buttons.width : stands.width);
+                const most = room - inside.width - more.width;
+                return Math.min(implicitWidth, most - (shared.visible ? Math.min(shared.implicitWidth + 10, most * 0.4) : 0));
+            }
             // Arabic letters are taller, but the lines stand the same.
             height: 22
             verticalAlignment: Text.AlignVCenter
-            y: row.isSession ? (row.lines > 1 ? 7 : (row.height - height) / 2) : row.height - height - 5
+            y: row.isSession ? 7 : row.height - height - 4
             visible: !row.renaming
             elide: Text.ElideRight
             textFormat: Text.PlainText
             horizontalAlignment: Text.AlignLeft
-            font.pixelSize: row.isSession ? 16 : 15
-            // What is new stands out, as an unread letter does.
-            font.weight: !row.isSession ? Font.Normal : row.unread ? Font.Bold : Font.Medium
-            color: row.isSession ? Look.text : Look.sideDim
+            font.pixelSize: row.isSession ? 16 : 14
+            // What is new or waits stands out, as an unread letter does.
+            font.weight: row.isSession && (row.unread || row.needsYou) ? Font.Bold : Font.Medium
+            color: row.isSession && (row.lives || row.isCurrent) ? Look.text : Look.mix(row.isSession ? Look.sideQuiet : Look.sideDim, Look.text, near.share)
             text: row.title
         }
-        // How it stands. What needs the person says so in words, a quiet one
-        // says nothing, and the others have a sign.
+        // How it stands and since when. What needs the person says so in words, a
+        // quiet one only how old it is, and the others have a sign.
         Row {
             id: stands
 
             anchors.right: parent.right
             anchors.rightMargin: 10
             anchors.verticalCenter: title.verticalCenter
-            visible: row.isSession && !row.renaming
+            visible: row.isSession && !row.renaming && !row.showsButtons
+            spacing: 7
 
+            Text {
+                objectName: "rowSince"
+                anchors.verticalCenter: parent.verticalCenter
+                visible: text !== "" && !row.showsNumber && !row.needsYou && row.progress < 0
+                font.pixelSize: 14
+                color: Look.sideDim
+                text: row.since
+            }
             // The key that goes there.
             Text {
                 objectName: "rowNumber"
@@ -223,7 +264,8 @@ Rectangle {
             }
             Text {
                 objectName: "rowWord"
-                visible: !row.showsNumber && (row.state_ === Workspace.State.NeedsYou || row.progress >= 0)
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !row.showsNumber && (row.needsYou || row.progress >= 0)
                 color: Look.ofState(row.state_, true)
                 font.pixelSize: 14
                 font.weight: Font.DemiBold
@@ -231,12 +273,61 @@ Rectangle {
             }
             StateSign {
                 objectName: "rowSign"
+                anchors.verticalCenter: parent.verticalCenter
                 visible: path !== "" && !row.showsNumber && row.progress < 0
                 state_: row.state_
                 colour: Look.ofState(row.state_, true)
             }
         }
-        // The profile of an AI, or what ran last.
+        Row {
+            id: buttons
+
+            anchors.right: parent.right
+            anchors.rightMargin: 6
+            anchors.verticalCenter: title.verticalCenter
+            visible: row.showsButtons
+            opacity: near.share
+            spacing: 2
+
+            IconButton {
+                objectName: "rowMenu"
+                width: 24
+                height: 24
+                ink: Look.sideDim
+                sign: "M2.5 7h.01M7 7h.01M11.5 7h.01"
+                wide: 2.4
+                text: qsTr("Menu of %1").arg(row.title)
+                onClicked: sessionMenu.about(row)
+            }
+            IconButton {
+                objectName: "rowClose"
+                width: 24
+                height: 24
+                ink: Look.sideDim
+                sign: "M3 3l8 8M11 3l-8 8"
+                text: qsTr("Close %1").arg(row.title)
+                onClicked: side.closeRequested(row.itemId)
+            }
+        }
+        // The branch of a project, which is that of its sessions.
+        Text {
+            id: shared
+
+            objectName: "projectBranch"
+            anchors.left: title.right
+            anchors.leftMargin: 10
+            anchors.right: inside.left
+            anchors.rightMargin: 8
+            anchors.verticalCenter: title.verticalCenter
+            visible: row.isProject && !row.folded && row.branch !== ""
+            elide: Text.ElideMiddle
+            textFormat: Text.PlainText
+            horizontalAlignment: Text.AlignRight
+            font.pixelSize: 14
+            color: Look.sideDim
+            text: row.branch
+        }
+        // The profile of an AI, or what ran last, and then what was said there.
         Text {
             id: facts
 
@@ -245,46 +336,85 @@ Rectangle {
             anchors.top: title.bottom
             height: 20
             verticalAlignment: Text.AlignVCenter
-            width: Math.min(implicitWidth, (row.width - 56) * (row.branch === "" ? 1 : 0.6))
-            visible: row.isSession && text !== ""
+            width: Math.min(implicitWidth, (row.width - 50) * (row.words + row.address + ownBranch.text === "" ? 1 : 0.5))
+            visible: row.isSession && row.hasFacts && text !== ""
             elide: Text.ElideRight
             textFormat: Text.PlainText
             horizontalAlignment: Text.AlignLeft
             font.family: row.profile === "" ? side.workspace.latinFont : Application.font.family
             font.pixelSize: 14
+            font.weight: row.words === "" ? Font.Normal : Font.Medium
             color: Look.sideDim
             text: row.profile || row.last
         }
         Text {
-            objectName: "rowBranch"
+            id: saying
+
+            objectName: "rowWords"
             anchors.left: facts.visible ? facts.right : title.left
-            anchors.leftMargin: facts.visible ? 12 : 0
-            anchors.right: since.left
-            anchors.rightMargin: since.text === "" ? 0 : 12
+            anchors.leftMargin: facts.visible ? 10 : 0
+            anchors.right: ownBranch.visible ? ownBranch.left : parent.right
+            anchors.rightMargin: 10
             anchors.top: title.bottom
-            height: 20
             verticalAlignment: Text.AlignVCenter
-            visible: row.isSession && text !== ""
-            elide: Text.ElideMiddle
+            visible: row.isSession && row.hasFacts && text !== ""
+            elide: Text.ElideRight
+            wrapMode: Text.Wrap
+            maximumLineCount: side.workspace.rowLines - 1
+            lineHeightMode: Text.FixedHeight
+            lineHeight: 20
             textFormat: Text.PlainText
             horizontalAlignment: Text.AlignLeft
             font.pixelSize: 14
-            color: Look.sideDim
-            text: row.branch
+            color: row.needsYou ? Look.text : Look.sideDim
+            text: row.words
         }
-        Text {
-            id: since
+        T.Button {
+            id: server
 
-            objectName: "rowSince"
-            anchors.right: row.hasFacts ? parent.right : stands.left
+            objectName: "rowAddress"
+            anchors.left: facts.visible ? facts.right : title.left
+            anchors.leftMargin: facts.visible ? 10 : 0
+            anchors.top: title.bottom
+            height: 20
+            width: Math.min(implicitContentWidth, row.width - 10 - x)
+            visible: row.isSession && row.hasFacts && row.address !== ""
+            focusPolicy: Qt.NoFocus
+            text: row.address.replace(/^https?:\/\//, "").replace(/\/$/, "")
+            Accessible.name: qsTr("Open %1").arg(text)
+            onClicked: Qt.openUrlExternally(row.address)
+            contentItem: Text {
+                verticalAlignment: Text.AlignVCenter
+                horizontalAlignment: Text.AlignLeft
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                font.family: side.workspace.latinFont
+                font.pixelSize: 14
+                font.underline: server.hovered
+                color: Look.sideFocus
+                text: server.text
+            }
+
+            Hand {}
+        }
+        // Only another one than that of the project.
+        Text {
+            id: ownBranch
+
+            objectName: "rowBranch"
+            anchors.right: parent.right
             anchors.rightMargin: 10
-            y: row.hasFacts ? title.y + title.height : title.y
-            height: row.hasFacts ? 20 : title.height
+            anchors.top: title.bottom
+            width: Math.min(implicitWidth, (row.width - 50) * 0.4)
+            height: 20
             verticalAlignment: Text.AlignVCenter
-            visible: row.isSession && !row.renaming
+            visible: row.isSession && row.hasFacts && text !== "" && row.address === ""
+            elide: Text.ElideMiddle
+            textFormat: Text.PlainText
+            horizontalAlignment: Text.AlignRight
             font.pixelSize: 14
             color: Look.sideDim
-            text: row.since
+            text: row.isSession ? row.branch : ""
         }
         Text {
             objectName: "rowLine"
@@ -292,7 +422,7 @@ Rectangle {
             anchors.right: parent.right
             anchors.rightMargin: 10
             anchors.top: title.bottom
-            anchors.topMargin: row.hasFacts ? 20 : 0
+            anchors.topMargin: 20 * row.factLines
             height: 20
             verticalAlignment: Text.AlignVCenter
             visible: row.isSession && text !== ""
@@ -320,8 +450,8 @@ Rectangle {
             id: field
 
             objectName: "nameField"
-            anchors.left: icon.right
-            anchors.leftMargin: 12
+            anchors.left: parent.left
+            anchors.leftMargin: 40
             anchors.right: parent.right
             anchors.rightMargin: 10
             anchors.verticalCenter: title.verticalCenter
@@ -393,12 +523,12 @@ Rectangle {
             objectName: "openHere"
             anchors.right: parent.right
             anchors.rightMargin: 4
-            anchors.bottom: parent.bottom
-            width: visible ? 28 : 0
-            height: 28
+            anchors.verticalCenter: title.verticalCenter
+            width: visible ? 26 : 0
+            height: 26
             visible: !row.isSession
-            // The menu of the project has it, too.
-            opacity: hover.hovered ? 1 : 0
+            opacity: 0.55 + 0.45 * near.share
+            turns: 90
             ink: Look.sideDim
             sign: "M7 2v10M2 7h10"
             text: qsTr("New session in %1").arg(row.title)
@@ -406,6 +536,8 @@ Rectangle {
         }
         HoverHandler {
             id: hover
+
+            cursorShape: row.isSession || row.count > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
         }
         TapHandler {
             enabled: row.isSession
@@ -446,6 +578,137 @@ Rectangle {
                 side.drop(row)
             // Taken away, it moves nothing.
             onCanceled: side.forgetDrag()
+        }
+    }
+
+    /// One line that can be pressed, with something in the column of the marks.
+    component Past: T.Button {
+        id: past
+
+        property string since
+        property color ink: Look.sideDim
+        default property alias mark: marks.data
+
+        width: list.width
+        height: 30
+        focusPolicy: Qt.NoFocus
+        Accessible.name: since === "" ? text : text + ", " + since
+        background: Ground {
+            id: under
+
+            over: past.hovered
+            down: past.pressed
+            ink: Look.mark(1)
+            light: 0.32
+            deep: 0.6
+        }
+
+        Hand {}
+        contentItem: Item {
+            Item {
+                id: marks
+
+                anchors.left: parent.left
+                anchors.leftMargin: 10
+                width: 20
+                height: parent.height
+            }
+            Text {
+                anchors.left: marks.right
+                anchors.leftMargin: 10
+                anchors.right: age.left
+                anchors.rightMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                horizontalAlignment: Text.AlignLeft
+                font.pixelSize: past.font.pixelSize
+                font.weight: past.font.weight
+                color: Look.mix(Look.sideDim, Look.text, Math.min(1, under.share / under.light))
+                text: past.text
+            }
+            Text {
+                id: age
+
+                anchors.right: parent.right
+                anchors.rightMargin: 10
+                anchors.verticalCenter: parent.verticalCenter
+                font.pixelSize: 14
+                color: Look.sideDim
+                text: past.since
+            }
+        }
+    }
+    /// The last conversations that are not open. A press goes on with one.
+    component Earlier_: Column {
+        id: earlier
+
+        readonly property bool folded: side.workspace.earlierFolded
+
+        objectName: "earlier"
+        width: ListView.view?.width ?? 0
+        visible: side.workspace.earlier.length > 0
+        height: visible ? implicitHeight : 0
+
+        Item {
+            width: parent.width
+            height: 21
+
+            Rectangle {
+                y: 12
+                width: parent.width
+                height: 1
+                color: Look.edge
+            }
+        }
+        Past {
+            objectName: "earlierHead"
+            text: qsTr("Earlier")
+            font.pixelSize: 14
+            font.weight: Font.Medium
+            Accessible.name: earlier.folded ? qsTr("Earlier conversations, folded") : qsTr("Earlier conversations")
+            onClicked: side.workspace.earlierFolded = !earlier.folded
+
+            FoldSign {
+                anchors.centerIn: parent
+                open: !earlier.folded
+                fromRight: Application.layoutDirection === Qt.RightToLeft
+            }
+        }
+        Repeater {
+            model: earlier.folded ? [] : side.workspace.earlier
+
+            Past {
+                id: talk
+
+                required property var modelData
+
+                objectName: "earlierTalk"
+                text: modelData.title
+                since: modelData.since
+                font.pixelSize: 15
+                onClicked: {
+                    side.workspace.resume(modelData.account, modelData.conversation, modelData.folder);
+                    side.chosen();
+                    side.stage.takeFocus();
+                }
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 6
+                    height: 6
+                    radius: 3
+                    visible: talk.modelData.colour > 0
+                    color: Look.ofProject(talk.modelData.colour)
+                }
+            }
+        }
+        Past {
+            objectName: "allConversations"
+            visible: !earlier.folded
+            text: qsTr("All conversations")
+            font.pixelSize: 15
+            onClicked: side.conversationsWanted()
         }
     }
 
@@ -523,6 +786,7 @@ Rectangle {
         // The wheel moves the list; a press is for its rows.
         acceptedButtons: Qt.NoButton
         boundsBehavior: Flickable.StopAtBounds
+        footer: Earlier_ {}
         Keys.onUpPressed: side.step(-1)
         Keys.onDownPressed: side.step(1)
         Keys.onReturnPressed: (currentItem as Row_)?.choose()
@@ -553,13 +817,55 @@ Rectangle {
             event.accepted = true;
         }
 
+        // The ground of the session with the keyboard: that of the page beside it. It
+        // glides when the person goes to another one.
+        Rectangle {
+            id: place
+
+            property Row_ on: null
+            /// How far it still is from there.
+            property real away: 0
+
+            function go(to: Row_) {
+                const from = on;
+                on = to;
+                glide.stop();
+                away = 0;
+                if (!from || from === to || !Look.moves)
+                    return;
+                away = from.y - to.y;
+                glide.start();
+            }
+
+            objectName: "place"
+            parent: list.contentItem
+            z: -1
+            visible: on?.isCurrent ?? false
+            y: (on?.y ?? 0) + away
+            width: list.width
+            height: on?.height ?? 0
+            radius: Look.control
+            color: Look.mark(0.8)
+            border.color: Look.edge
+
+            NumberAnimation {
+                id: glide
+
+                target: place
+                property: "away"
+                to: 0
+                duration: 170
+                easing.type: Easing.OutCubic
+            }
+        }
         Rectangle {
             parent: list.contentItem
             visible: side.gapAt >= 0
             x: 6
             y: {
                 const next = side.gapAt < list.count ? list.itemAtIndex(side.gapAt) : null;
-                return (next ? next.y : list.contentHeight) - 1;
+                const last = list.itemAtIndex(list.count - 1);
+                return (next ? next.y : last ? last.y + last.height : 0) - 1;
             }
             z: 1
             width: list.width - 12
@@ -593,15 +899,25 @@ Rectangle {
             id: word
 
             required property string sign
+            /// How far it turns under the mouse. It looks the same there.
+            property real turns: 0
+            readonly property real near: Math.min(1, beneath.share / beneath.light)
 
             implicitWidth: label.implicitWidth + 16 + 8 + 20
             implicitHeight: 34
             focusPolicy: Qt.NoFocus
             Accessible.name: text
-            background: Rectangle {
-                radius: Look.control
-                color: Look.mark(word.pressed ? 0.7 : word.hovered ? 0.4 : 0)
+            background: Ground {
+                id: beneath
+
+                over: word.hovered
+                down: word.pressed
+                ink: Look.mark(1)
+                light: 0.4
+                deep: 0.7
             }
+
+            Hand {}
             contentItem: Item {
                 Shape {
                     id: drawn
@@ -611,9 +927,10 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 16
                     height: 16
+                    rotation: word.turns * word.near
                     preferredRendererType: Shape.CurveRenderer
                     ShapePath {
-                        strokeColor: Look.sideDim
+                        strokeColor: Look.mix(Look.sideDim, Look.text, word.near)
                         strokeWidth: 1.5
                         fillColor: "transparent"
                         capStyle: ShapePath.RoundCap
@@ -629,7 +946,7 @@ Rectangle {
                     anchors.left: drawn.right
                     anchors.leftMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
-                    color: Look.sideDim
+                    color: Look.mix(Look.sideDim, Look.text, word.near)
                     font.pixelSize: 16
                     text: word.text
                 }
@@ -638,6 +955,7 @@ Rectangle {
         Word {
             objectName: "addProject"
             sign: "M8 2.5v11M2.5 8h11"
+            turns: 90
             anchors.left: parent.left
             text: qsTr("Add a project")
             onClicked: side.folderWanted()
@@ -646,6 +964,7 @@ Rectangle {
             objectName: "openSettings"
             sign: "M6.76 2.85L6.95 0.98L9.05 0.98L9.24 2.85L10.77 3.48L12.22 2.29L13.71 3.78L12.52 5.23L13.15 6.76L15.02 6.95L15.02 9.05L13.15 9.24L12.52 10.77L13.71 12.22L12.22 13.71L10.77 12.52L9.24 13.15L9.05 15.02L6.95 15.02L6.76 13.15L5.23 12.52L3.78 13.71L2.29 12.22L3.48 10.77L2.85 9.24L0.98 9.05L0.98 6.95L2.85 6.76L3.48 5.23L2.29 3.78L3.78 2.29L5.23 3.48ZM10.3 8a2.3 2.3 0 1 1-4.6 0a2.3 2.3 0 1 1 4.6 0Z"
             anchors.right: parent.right
+            turns: 45
             text: qsTr("Settings")
             onClicked: side.settingsWanted()
         }
@@ -688,7 +1007,14 @@ Rectangle {
             height: Math.min(parent.height, 72)
             radius: 2
             color: Look.sideFocus
-            visible: edge.containsMouse || edge.pressed
+            visible: opacity > 0
+            opacity: nearEdge.share
+
+            Fade {
+                id: nearEdge
+
+                to: edge.containsMouse || edge.pressed ? 1 : 0
+            }
         }
     }
     Peek {

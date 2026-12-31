@@ -247,6 +247,7 @@ Item {
     // A press beside it closes it and does nothing else.
     MouseArea {
         anchors.fill: parent
+        cursorShape: Qt.ArrowCursor
         hoverEnabled: true
         acceptedButtons: Qt.AllButtons
         onPressed: panel.close()
@@ -320,24 +321,18 @@ Item {
         onOnChanged: if (on)
             (drawn.item as SettingPicture)?.play()
 
-        Rectangle {
+        Ground {
             anchors.fill: parent
             anchors.leftMargin: -10
             anchors.rightMargin: -10
             visible: setting.pressable
             radius: 8
-            color: Qt.alpha(Look.button, over.hovered ? 0.4 : 0)
-
-            Behavior on color {
-                enabled: Look.moves
-
-                ColorAnimation {
-                    duration: 110
-                }
-            }
+            over: under.hovered
+            ink: Look.button
+            light: 0.4
         }
         HoverHandler {
-            id: over
+            id: under
 
             cursorShape: setting.pressable ? Qt.PointingHandCursor : Qt.ArrowCursor
             onHoveredChanged: if (hovered)
@@ -360,7 +355,7 @@ Item {
             sourceComponent: SettingPicture {
                 of: setting.picture
                 on: setting.on
-                shines: over.hovered
+                shines: under.hovered
             }
         }
         Column {
@@ -468,6 +463,7 @@ Item {
 
         MouseArea {
             anchors.fill: parent
+            cursorShape: Qt.ArrowCursor
             acceptedButtons: Qt.AllButtons
         }
         Item {
@@ -547,7 +543,7 @@ Item {
                 }
                 Repeater {
                     model: panel.groups
-                    delegate: Rectangle {
+                    delegate: Ground {
                         id: entry
 
                         required property int index
@@ -559,8 +555,9 @@ Item {
                         y: names.placeOf(index)
                         width: names.width
                         height: 38
-                        radius: Look.control
-                        color: area.containsMouse && !isCurrent ? Qt.alpha(Look.button, 0.45) : "transparent"
+                        over: area.containsMouse && !isCurrent
+                        ink: Look.button
+                        light: 0.45
                         border.width: names.activeFocus && !names.pressed && index === panel.group ? 2 : 0
                         border.color: Look.focus
                         Accessible.role: Accessible.PageTab
@@ -577,7 +574,7 @@ Item {
                             horizontalAlignment: Text.AlignLeft
                             verticalAlignment: Text.AlignVCenter
                             elide: Text.ElideRight
-                            color: entry.isCurrent ? Look.text : Look.dim
+                            color: entry.isCurrent ? Look.text : Look.mix(Look.dim, Look.text, entry.share / entry.light)
                             text: entry.modelData
                         }
                         // What was turned on there is not forgotten.
@@ -872,6 +869,35 @@ Item {
                         note: qsTr("Your desktop no longer shines through")
                         on: panel.workspace.solidPanels
                         onTurned: panel.change("solid_panels", !on)
+                    }
+                    Setting {
+                        picture: "lines" + panel.workspace.rowLines
+                        text: qsTr("Lines for each session")
+                        note: qsTr("In the sidebar: its name, then its last words")
+                        control: rowLines
+
+                        Picker {
+                            id: rowLines
+
+                            objectName: "rowLines"
+                            name: qsTr("Lines for each session")
+                            choices: [
+                                {
+                                    value: 1,
+                                    text: qsTr("One")
+                                },
+                                {
+                                    value: 2,
+                                    text: qsTr("Two")
+                                },
+                                {
+                                    value: 3,
+                                    text: qsTr("Three")
+                                }
+                            ]
+                            value: panel.workspace.rowLines
+                            onPicked: value => panel.change("row_lines", value)
+                        }
                     }
                 }
                 Group {
@@ -1335,12 +1361,6 @@ Item {
                         picture: "tray"
                         text: qsTr("A sign beside the clock")
                         note: qsTr("It says who waits for you, and a click leads there")
-                    }
-                    Extra {
-                        key: "row_details"
-                        picture: "details"
-                        text: qsTr("Last line below each session")
-                        note: qsTr("In the sidebar: what it printed last")
                     }
                     Heading {
                         text: qsTr("AI")

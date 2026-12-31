@@ -21,12 +21,13 @@ Item {
     /// A conversation was chosen to be read.
     signal readingAsked(int session, string account, string conversation, string folder)
 
-    function open(placesOnly: bool) {
-        if (visible && library.placesOnly === placesOnly) {
+    function open(placesOnly: bool, talksOnly = false) {
+        if (visible && library.placesOnly === placesOnly && library.talksOnly === talksOnly) {
             close();
             return;
         }
         library.placesOnly = placesOnly;
+        library.talksOnly = talksOnly;
         // First, so that what searches below it has stopped.
         visible = true;
         library.open = true;
@@ -84,6 +85,7 @@ Item {
     // A press beside it closes it and does nothing else.
     MouseArea {
         anchors.fill: parent
+        cursorShape: Qt.ArrowCursor
         hoverEnabled: true
         acceptedButtons: Qt.AllButtons
         onPressed: palette.close()
@@ -123,6 +125,7 @@ Item {
         }
         MouseArea {
             anchors.fill: parent
+            cursorShape: Qt.ArrowCursor
             acceptedButtons: Qt.AllButtons
         }
         Column {
@@ -285,17 +288,17 @@ Item {
                                 font.pixelSize: 14
                                 text: palette.nameOf(row.group)
                             }
-                            Rectangle {
+                            Ground {
                                 id: body
 
                                 anchors.bottom: parent.bottom
                                 x: 8
                                 width: parent.width - 16
                                 height: row.line ? 64 : 38
-                                radius: Look.control
-                                color: row.isCurrent ? Look.buttonHovered : "transparent"
+                                over: row.isCurrent
+                                ink: Look.buttonHovered
 
-                                HoverHandler {
+                                Hand {
                                     // Only a mouse that moves chooses. One that
                                     // rests where a row appears does not.
                                     onPointChanged: if (hovered && list.mouse !== point.scenePosition) {

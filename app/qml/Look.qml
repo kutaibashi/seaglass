@@ -200,6 +200,16 @@ QtObject {
 
     /// Things may move, as the desktop is set.
     property bool moves: false
+    /// How many signs turn now, and how far. All of them take a step together, so
+    /// that the window is drawn once for it, however many sessions work.
+    property int turning: 0
+    property real turn: 0
+    readonly property Timer turner: Timer {
+        interval: 40
+        repeat: true
+        running: look.turning > 0
+        onTriggered: look.turn = (look.turn + 12) % 360
+    }
     /// The colours before the last change of the tint, and how much of the new ones is
     /// there already.
     property Tinted before: now
@@ -250,6 +260,8 @@ QtObject {
     readonly property color edge: between(before.edge, now.edge)
     readonly property color side: between(before.side, now.side)
     readonly property color sideDim: between(before.sideDim, now.sideDim)
+    /// For the name of what rests: less than the others, and still a name.
+    readonly property color sideQuiet: Qt.rgba((text.r + sideDim.r) / 2, (text.g + sideDim.g) / 2, (text.b + sideDim.b) / 2, 1)
     readonly property color sideFailed: between(before.sideFailed, now.sideFailed)
     readonly property color sideWaits: between(before.sideWaits, now.sideWaits)
     readonly property color sideFinished: between(before.sideFinished, now.sideFinished)
@@ -265,6 +277,10 @@ QtObject {
     readonly property color waiting: "#ffb52e"
     readonly property color inkOnWaiting: "#1f1400"
 
+    /// So much of the second colour on the first.
+    function mix(from: color, to: color, share: real): color {
+        return Qt.tint(from, Qt.alpha(to, share));
+    }
     /// A colour over the desktop, or solid where nothing blurs it.
     function glass(colour: color, share: real, blurred: bool): color {
         return Qt.rgba(colour.r, colour.g, colour.b, blurred && !solid ? share : 1);

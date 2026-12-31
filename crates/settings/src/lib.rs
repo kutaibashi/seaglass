@@ -31,6 +31,10 @@ const LINES: u32 = 14_000;
 const FEWEST_LINES: u32 = 1_000;
 const MOST_LINES: u32 = 1_000_000;
 
+/// How many lines a session has in the sidebar, and at most.
+const ROW_LINES: u8 = 2;
+const MOST_ROW_LINES: u8 = 3;
+
 /// The words of the window.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Language {
@@ -169,6 +173,8 @@ pub struct Settings {
     pub keep_running: bool,
     /// About how many lines of output a session keeps.
     pub scrollback: u32,
+    /// How many lines each session has in the sidebar.
+    pub row_lines: u8,
     /// The advanced features that are on.
     extras: BTreeSet<Extra>,
     /// Where the helper asks, and which model.
@@ -211,6 +217,7 @@ impl Default for Settings {
             tell_away: true,
             keep_running: true,
             scrollback: LINES,
+            row_lines: ROW_LINES,
             extras: BTreeSet::new(),
             ai_address: AI_ADDRESS.to_owned(),
             ai_model: AI_MODEL.to_owned(),
@@ -229,6 +236,8 @@ impl Settings {
         let mut wrong = Vec::new();
         let mut keys: Vec<(u32, String, String)> = Vec::new();
         let mut part = String::new();
+        // What the third line was called until version 0.3.0.
+        let (mut details, mut has_lines) = (false, false);
         let text = text.trim_start_matches('\u{feff}');
         for (number, line) in (1..).zip(text.lines()) {
             let Ok(table) = line.parse::<Table>() else {
@@ -246,7 +255,14 @@ impl Settings {
                 continue;
             }
             let good = match (part.as_str(), value) {
-                ("", value) => settings.set(&name, &value),
+                ("", Value::Boolean(on)) if name == "row_details" => {
+                    details = on;
+                    true
+                }
+                ("", value) => {
+                    has_lines |= name == "row_lines";
+                    settings.set(&name, &value)
+                }
                 ("keys", Value::String(press)) => {
                     keys.push((number, name, press));
                     true
@@ -258,6 +274,9 @@ impl Settings {
             if !good {
                 wrong.push(number);
             }
+        }
+        if details && !has_lines {
+            settings.row_lines = MOST_ROW_LINES;
         }
         let chosen: Vec<_> = (keys.iter())
             .map(|(line, name, press)| (*line, name.as_str(), press.as_str()))
@@ -381,6 +400,13 @@ impl Settings {
                 let lines = lines.filter(|lines| (FEWEST_LINES..=MOST_LINES).contains(lines));
                 lines.map(|lines| self.scrollback = lines).is_some()
             }
+            ("row_lines", value) => {
+                let lines = value
+                    .as_integer()
+                    .and_then(|lines| u8::try_from(lines).ok());
+                let lines = lines.filter(|lines| (1..=MOST_ROW_LINES).contains(lines));
+                lines.map(|lines| self.row_lines = lines).is_some()
+            }
             _ => false,
         }
     }
@@ -429,6 +455,7 @@ mod tests {
             ("tell_away = true", "tell_away = false"),
             ("keep_running = true", "keep_running = false"),
             ("scrollback = 14000", "scrollback = 50000"),
+            ("row_lines = 2", "row_lines = 3"),
             ("latin_font = \"IBM Plex Mono\"", "latin_font = \"Hack\""),
             ("line_space = 1.45", "line_space = 1.2"),
             ("night_colours = \"glass\"", "night_colours = \"gruvbox\""),
@@ -523,6 +550,28 @@ mod tests {
         assert!(!settings.alerts);
         assert_eq!(settings.keys.name(Act::Paste), "Ctrl+Y");
         assert_eq!(settings.text_size, TEXT_SIZE);
+    }
+
+    #[test]
+    fn a_row_has_one_to_three_lines() {
+        for (text, lines, good) in [
+            ("row_lines = 1", 1, true),
+            ("row_lines = 3", 3, true),
+            ("row_lines = 0", 2, false),
+            ("row_lines = 4", 2, false),
+            // As it was called before.
+            ("row_details = true", 3, true),
+            ("row_details = false", 2, true),
+            ("row_details = true\nrow_lines = 2", 2, true),
+            ("row_lines = 1\nrow_details = true", 1, true),
+        ] {
+            let (settings, wrong) = Settings::read(text);
+            assert_eq!(
+                (settings.row_lines, wrong.is_empty()),
+                (lines, good),
+                "{text}"
+            );
+        }
     }
 
     #[test]

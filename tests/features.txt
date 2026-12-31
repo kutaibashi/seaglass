@@ -480,6 +480,34 @@ The row of a session says what ran, since when and on which branch, and the last
     core bridge desk::a_row_tells_what_ran_and_since_when
     core bridge desk::the_times_are_told_again_every_minute
     window extras aRowHasTheBranchAndTheLastLine
+The row of a session says what was said there last, what the AI does or what it asks
+    core claude recent::the_latest_thing_is_what_was_said_or_begun
+    core claude recent::each_tool_has_its_words
+    core bridge rows::a_row_says_what_matters_at_the_moment
+    core bridge desk::a_row_says_what_claude_said_does_and_asks
+    window many aRowSaysWhatClaudeSaidOrAsks
+    window many anArabicLineReadsFromTheRight
+The branch stands once beside the project, and a session on another one names its own
+    window many theBranchStandsOnceBesideTheProject
+The sign of a session turns as long as it works, unless the desktop wants no animations
+    window many theSignTurnsWhileSomethingWorks
+A session that runs a server shows its address, and a press opens it
+    core term glance::a_server_on_this_computer_is_known_by_its_address
+    core bridge desk::a_server_shows_its_address_while_it_runs
+    window many anAddressOfAServerOpensWithOnePress
+Conversations that are not open stand below the projects, and a press goes on with one
+    core bridge library::the_newest_conversations_are_at_hand_without_a_search
+    core bridge desk::conversations_that_are_not_open_are_listed
+    window many anEarlierConversationGoesOnWithOnePress
+A session has one, two or three lines in the sidebar
+    core settings a_row_has_one_to_three_lines
+    window extras aRowHasTheBranchAndTheLastLine
+The row under the mouse has its menu and its close button, and the ground of the row goes with the keyboard
+    window many aRowHasItsButtonsUnderTheMouse
+    window many theGroundGoesWithTheKeyboard
+A hand shows what can be pressed, and the ground under the mouse comes and goes, unless the desktop wants no animations
+    window many whatCanBePressedShowsAHand
+    window many theGroundUnderTheMouseComesAndGoes
 The row of a session shows the mark of the AI in it, and its profile
     core assistants a_report_names_its_ai
     core assistants a_title_tells_who_works_and_who_asks

@@ -22,6 +22,8 @@ pub use conversation::{
 };
 pub use fullness::{Held, Room, held};
 pub use limits::{Limit, limits};
-pub use recent::{Done, LastWords, Picture, done_since, last_words, picture};
+pub use recent::{
+    Deed, Done, LastWords, Latest, Picture, Step, done_since, last_words, latest, picture,
+};
 pub use resume::{file_of, is_saved, resume_line};
 pub use running::{Activity, Running, account, running};

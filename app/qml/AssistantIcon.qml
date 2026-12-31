@@ -8,6 +8,8 @@ Item {
 
     /// The command that starts it, or empty.
     required property string assistant
+    /// Nothing happens there, so its mark is grey.
+    property bool rests: false
     property color colour: Look.dim
 
     implicitWidth: 24
@@ -17,7 +19,7 @@ Item {
         objectName: "assistantPicture"
         anchors.fill: parent
         visible: icon.assistant !== ""
-        source: visible ? "qrc:/assistants/" + icon.assistant + (Look.night ? "-night" : "-day") + ".png" : ""
+        source: visible ? "qrc:/assistants/" + icon.assistant + (Look.night ? "-night" : "-day") + (icon.rests ? "-rests" : "") + ".png" : ""
         sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
     }
     Shape {

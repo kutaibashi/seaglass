@@ -23,7 +23,7 @@ From four checklists read on 29 December 2026 (sources below), kept to what can 
 | Numbers 1, 2, 3 on what has no order | A number only where it is the key to press |
 | A greeting, a slogan, a big logo in the middle of an empty window | The first page starts with the work: what waits, what was open, one line to type on |
 | Everything centred, everything with the same weight | One thing first on each screen, the rest aligned to the reading side |
-| Bouncing, things that rise while they appear | Movement only as an answer to the person, under 200 ms, none when the desktop asks for less. The small pictures in the settings may take half a second, because they show how something comes |
+| Bouncing, things that rise while they appear | Movement only as an answer to the person, under 200 ms, none when the desktop asks for less. The small pictures in the settings may take half a second, because they show how something comes. The ring of a session turns as long as it works, because the owner wants to see that it goes on |
 | Grey text that can't be read | 7:1 for what is read, 4.5:1 for what stands beside it, 3:1 for signs, in all six colourings |
 | No thought for empty, failed, loading, or for the keyboard | Each has its own words, and the focus is always to be seen |
 | "Seamless", "supercharge", "powerful" | The name of the thing and what happens |

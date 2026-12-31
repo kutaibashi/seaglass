@@ -18,10 +18,14 @@ T.MenuItem {
     leftPadding: 12
     rightPadding: 12
     Accessible.name: aside ? text + ", " + aside : text
-    background: Rectangle {
-        radius: Look.control
-        color: item.highlighted ? Look.focus : "transparent"
+    background: Ground {
+        id: ground_
+
+        over: item.highlighted
+        ink: Look.focus
     }
+
+    Hand {}
     contentItem: Item {
         ColourStrip {
             id: strip
@@ -43,7 +47,7 @@ T.MenuItem {
             elide: Text.ElideRight
             horizontalAlignment: item.aside ? Text.AlignLeft : undefined
             verticalAlignment: Text.AlignVCenter
-            color: !item.enabled ? Look.dim : item.highlighted ? Look.inkOnFocus : Look.text
+            color: !item.enabled ? Look.dim : Look.mix(Look.text, Look.inkOnFocus, ground_.share)
         }
         Text {
             id: more
@@ -53,7 +57,7 @@ T.MenuItem {
             text: item.aside
             textFormat: Text.PlainText
             verticalAlignment: Text.AlignVCenter
-            color: item.highlighted ? Look.inkOnFocus : Look.dim
+            color: Look.mix(Look.dim, Look.inkOnFocus, ground_.share)
         }
     }
     indicator: StateSign {
@@ -61,6 +65,6 @@ T.MenuItem {
         y: (item.height - height) / 2
         visible: item.checkable && item.checked
         state_: Workspace.State.Finished
-        colour: item.highlighted ? Look.inkOnFocus : Look.focus
+        colour: Look.mix(Look.focus, Look.inkOnFocus, ground_.share)
     }
 }

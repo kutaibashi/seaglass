@@ -130,6 +130,7 @@ Rectangle {
     }
     MouseArea {
         anchors.fill: parent
+        cursorShape: Qt.ArrowCursor
         acceptedButtons: Qt.AllButtons
         onPressed: panel.takeFocus()
         onWheel: wheel => wheel.accepted = true
@@ -239,6 +240,7 @@ Rectangle {
         }
 
         anchors.fill: list
+        cursorShape: Qt.PointingHandCursor
         onPressed: mouse => {
             const row = rowAt(mouse.y);
             panel.takeFocus();
@@ -373,7 +375,7 @@ Rectangle {
                 color: {
                     switch (row.kind) {
                     case ChangesModel.Kind.File:
-                        return over.hovered ? Look.buttonHovered : Look.button;
+                        return Look.mix(Look.button, Look.buttonHovered, near.share);
                     case ChangesModel.Kind.Added:
                         return Qt.alpha(Look.finished, 0.13);
                     case ChangesModel.Kind.Removed:
@@ -389,7 +391,12 @@ Rectangle {
                 visible: row.isChosen
                 color: Qt.alpha(Look.focus, 0.28)
             }
-            HoverHandler {
+            Fade {
+                id: near
+
+                to: over.hovered ? 1 : 0
+            }
+            Hand {
                 id: over
             }
             Loader {
@@ -492,7 +499,7 @@ Rectangle {
                     IconButton {
                         objectName: "editChange"
                         Layout.rightMargin: 4
-                        opacity: over.hovered || row.isCurrent ? 1 : 0.45
+                        opacity: row.isCurrent ? 1 : 0.45 + 0.55 * near.share
                         implicitWidth: 28
                         implicitHeight: 28
                         sign: "M3 11l1-3l6-6l2 2l-6 6z"

@@ -25,6 +25,7 @@ qt_add_qml_module(terminal
     src/awake.h src/awake.cpp
     src/changes_model.h src/changes_model.cpp
     src/account_limits.h src/account_limits.cpp
+    src/earlier.h
     src/borders.h src/borders.cpp
     src/colours.h src/colours.cpp
     src/contrast.h src/contrast.cpp
@@ -69,6 +70,9 @@ qt_add_qml_module(terminal
     qml/ColourStrip.qml
     qml/Counts.qml
     qml/IconButton.qml
+    qml/Hand.qml
+    qml/Fade.qml
+    qml/Ground.qml
     qml/KeyCap.qml
     qml/LineBetween.qml
     qml/LinkTip.qml

@@ -82,6 +82,7 @@ Item {
     Veil {}
     MouseArea {
         anchors.fill: parent
+        cursorShape: Qt.ArrowCursor
         hoverEnabled: true
         acceptedButtons: Qt.AllButtons
         onWheel: wheel => wheel.accepted = true

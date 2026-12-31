@@ -49,7 +49,12 @@ public:
         bool offersProject = false;
         /// The output of a project's sessions is saved.
         bool keeps = true;
+        /// Of a session: only if it is another one than that of its project.
         QString branch;
+        /// What was said there last, or what the AI does or asks.
+        QString words;
+        /// Where it serves pages on this computer, or empty.
+        QString address;
         /// What it printed last, if the person wants that.
         QString line;
         /// The command that ran last, unless the title says it.

@@ -9,10 +9,12 @@ use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use assistants::{Assistant, Told, told_by};
-use claude::{Activity, Asker, Running, accounts, file_of, find_program, is_saved, resume_line};
+use claude::{
+    Activity, Asker, Latest, Running, accounts, file_of, find_program, is_saved, resume_line,
+};
 use explain::line::Tongue;
 use explain::tasks::Source;
-use find::Ran;
+use find::{Ran, TalkFound};
 use projects::{
     Alert, Closed, Conversation, Facts, Layout, Piece, Place, ProjectId, Saving, SessionId, State,
     Store, TextKind, Tracker,
@@ -27,10 +29,11 @@ use crate::amount::{LONGEST, amount, paths};
 use crate::chores::chores;
 use crate::errand::line_of;
 use crate::ffi::{
-    ActKind, AlertData, AlertKind, AwayData, ConversationData, DeskView, Elsewhere, FoundData,
-    GuessData, GuessesData, GuideData, HeldCommand, InTheBox, LimitData, MaySend, News, NoticeData,
-    NoticeKind, Offer, OfferKind, ProjectData, RanData, Sending, SendingState, SessionData,
-    SettingsData, StateKind, TalkData, TaskData, TextData, Tint, WaitingData, WishData, WishKind,
+    ActKind, AlertData, AlertKind, AwayData, ConversationData, DeskView, EarlierData, Elsewhere,
+    FoundData, GuessData, GuessesData, GuideData, HeldCommand, InTheBox, LimitData, MaySend, News,
+    NoticeData, NoticeKind, Offer, OfferKind, ProjectData, RanData, Sending, SendingState,
+    SessionData, SettingsData, StateKind, TalkData, TaskData, TextData, Tint, WaitingData,
+    WishData, WishKind, WordsKind,
 };
 use crate::fixes::{Fix, FixKind, fix_for};
 use crate::guide::{Outcome, guide, lessons_of};
@@ -38,6 +41,7 @@ use crate::learned::Learned;
 use crate::library::{Library, Typed, spans};
 use crate::message::{InputBox, Message, Next, Why};
 use crate::moving::{Places, sockets};
+use crate::rows::words;
 use crate::watcher::{Known, Talk, Watcher};
 use crate::{Session, usual_shell};
 
@@ -58,6 +62,8 @@ const ALL_LAST_WORDS: Duration = Duration::from_secs(3);
 /// wish. That is how a session ends when they log out.
 const BY_SIGNAL: [i32; 3] = [128 + 1, 128 + 9, 128 + 15];
 
+/// So many conversations that are not open are listed below the sessions.
+const EARLIER: usize = 5;
 /// This many closed sessions can come back.
 const MOST_CLOSED: usize = 10;
 
@@ -99,6 +105,8 @@ pub struct Desk {
     hidden: Option<SessionId>,
     /// What it found.
     known: Known,
+    /// The conversations that changed last, the newest first.
+    newest: Vec<TalkFound>,
     /// The sessions that were closed last, the newest at the end.
     closed: Vec<Gone>,
     over: bool,
@@ -186,6 +194,10 @@ struct Live {
     talk: Option<Conversation>,
     /// What it ran last.
     command: String,
+    /// When that ended, or a reply. Nothing if it was before this window came.
+    ended_at: Option<Instant>,
+    /// Where the command that runs serves pages, and how many ended before it.
+    address: (String, u64),
     /// What ran here the last time is offered and not decided on.
     offers: bool,
     /// A line that failed, and with which code, while what it printed is asked for.
@@ -365,6 +377,7 @@ impl Desk {
             watcher: Watcher::start(asker, data.join("rooms")).ok(),
             hidden: None,
             known: Known::default(),
+            newest: Vec::new(),
             closed: Vec::new(),
             over: false,
             counting: (0, 0),
@@ -442,6 +455,8 @@ impl Desk {
             claude: None,
             assistant: None,
             command: String::new(),
+            ended_at: None,
+            address: (String::new(), 0),
             talk: None,
             offers,
             waits,
@@ -562,6 +577,7 @@ impl Desk {
             tell_away: settings.tell_away,
             keep_running: settings.keep_running,
             scrollback: settings.scrollback,
+            row_lines: settings.row_lines,
             latin_font: settings.latin_font.clone(),
             line_space: settings.line_space,
             ai_address: settings.ai_address.clone(),
@@ -728,11 +744,17 @@ impl Desk {
             self.look(id, active, &mut news);
         }
         news.changed |= self.watch();
+        let newest = self.library.as_ref().map(Library::newest);
+        let newest = newest.unwrap_or_default();
+        if newest != self.newest {
+            self.newest = newest;
+            news.changed = true;
+        }
         // The rows tell since when, so they are told anew each minute.
-        let aged = (self.live.values())
-            .filter(|live| live.tracker.state() != State::Idle)
-            .map(|live| u64::from(minutes(live.tracker.since())))
-            .sum();
+        let places = self.layout.sessions();
+        let ages = places.map(|place| self.minutes(place, self.live.get(&place.id)));
+        let ages = ages.chain(self.earlier().into_iter().map(|talk| talk.minutes));
+        let aged = ages.filter_map(|age| u64::try_from(age).ok()).sum();
         news.changed |= aged != self.aged;
         self.aged = aged;
         let now = self.store.trouble();
@@ -807,6 +829,9 @@ impl Desk {
         for run in live.session.take_runs() {
             live.fix = None;
             live.failed = None;
+            if !comes_back {
+                live.ended_at = Some(Instant::now());
+            }
             let guides = self.settings.has(Extra::Guide) && !comes_back;
             live.outcome = guides.then_some(Outcome {
                 code: run.code,
@@ -849,6 +874,15 @@ impl Desk {
                     code: run.code,
                     took: u32::try_from(run.took.as_secs()).unwrap_or(u32::MAX),
                 });
+            }
+        }
+        if !running || live.assistant.is_some() || live.address.1 != shell.ended {
+            live.address = (String::new(), shell.ended);
+        }
+        if running && live.assistant.is_none() {
+            let address = live.session.glance().address;
+            if !address.is_empty() {
+                live.address.0 = address;
             }
         }
         let report = live.session.status();
@@ -894,6 +928,9 @@ impl Desk {
         }
         let worked = (live.tracker.state() == State::Working).then(|| live.tracker.since());
         let alert = live.tracker.update(&facts);
+        if worked.is_some() && live.tracker.state() != State::Working {
+            live.ended_at = Some(Instant::now());
+        }
         if let Some(alert) = alert {
             let took = worked.map_or(shell.took, |since| since.elapsed());
             live.happened = Some(Happened { alert, took });
@@ -1003,6 +1040,8 @@ impl Desk {
             sidebar_hidden: self.layout.window.sidebar_hidden,
             sidebar_width: self.layout.window.sidebar_width.unwrap_or_default(),
             others_folded: self.layout.window.others_folded,
+            earlier: self.earlier(),
+            earlier_folded: self.layout.window.earlier_folded,
             together: self.layout.together().iter().map(|id| id.0).collect(),
             whole: self.layout.is_whole(),
             across: self.layout.lines().across,
@@ -1130,11 +1169,17 @@ impl Desk {
             && place.folder.is_dir();
         let progress = live.and_then(|live| live.session.shell().progress);
         let glance = live.map_or_else(term::Glance::default, |live| live.session.glance());
-        let line = (self.settings.has(Extra::RowDetails)).then_some(&glance.line);
+        let line = (self.settings.row_lines > 2).then_some(&glance.line);
         let (assistant, profile) = self.assistant(place, live);
         let command = live
             .filter(|_| assistant.is_none())
             .map_or("", |live| &live.command);
+        let latest = self.latest(place, live);
+        let (words_kind, words) = latest.map_or((WordsKind::Nothing, String::new()), |latest| {
+            words(&latest.0, state)
+        });
+        // A conversation says more in its own words.
+        let line = line.filter(|_| assistant.is_none());
         Some(SessionData {
             id: id.0,
             project: place.project.map_or(0, |project| project.0),
@@ -1169,12 +1214,60 @@ impl Desk {
             branch: plain(&glance.branch, 60),
             line: line.map_or_else(String::new, |line| plain(line, 120)),
             last: plain(command, 60),
-            minutes: live.filter(|_| state != State::Idle).map_or(-1, |live| {
-                minutes(live.tracker.since()).try_into().unwrap_or(i32::MAX)
-            }),
+            words_kind,
+            words,
+            address: live.map_or_else(String::new, |live| plain(&live.address.0, 200)),
+            minutes: self.minutes(place, live),
             progress: progress.map_or(-1, |progress| progress.share.into()),
             progress_failed: progress.is_some_and(|progress| progress.failed),
         })
+    }
+
+    /// The last thing in the conversation of a session that runs there or could go
+    /// on, and when it was.
+    fn latest(&self, place: &Place, live: Option<&Live>) -> Option<&(Latest, SystemTime)> {
+        let talk = match live.filter(|live| !live.offers) {
+            Some(live) => live.talk().filter(|_| live.shows_claude())?,
+            None => talk_of(place)?,
+        };
+        self.known.latest.get(&talk)
+    }
+
+    /// How long a session has stood like this, or at rest since something happened
+    /// there. -1 when that says nothing.
+    fn minutes(&self, place: &Place, live: Option<&Live>) -> i32 {
+        let whole = |minutes: u32| i32::try_from(minutes).unwrap_or(i32::MAX);
+        if let Some(live) = live.filter(|live| live.tracker.state() != State::Idle) {
+            return whole(minutes(live.tracker.since()));
+        }
+        let age = match self.latest(place, live) {
+            Some((_, at)) => age(*at),
+            None => live.and_then(|live| live.ended_at).map_or(0, minutes),
+        };
+        if age == 0 { -1 } else { whole(age) }
+    }
+
+    /// The last conversations that are not open.
+    fn earlier(&self) -> Vec<EarlierData> {
+        let text = |path: &Path| path.to_string_lossy().into_owned();
+        let closed = self.newest.iter().filter(|talk| {
+            let source = &talk.source;
+            (self.where_it_runs(&source.account, &source.conversation)).is_none()
+        });
+        let told = closed.filter_map(|talk| {
+            let title = plain(&talk.title.text, 100);
+            let at = UNIX_EPOCH + Duration::from_secs(u64::try_from(talk.at).ok()?);
+            let project = self.layout.project_for(&talk.folder);
+            (!title.is_empty()).then(|| EarlierData {
+                account: text(&talk.source.account),
+                conversation: talk.source.conversation.clone(),
+                folder: text(&talk.folder),
+                title,
+                project: project.map_or(0, |project| project.0),
+                minutes: i32::try_from(age(at)).unwrap_or(i32::MAX),
+            })
+        });
+        told.take(EARLIER).collect()
     }
 
     /// The AI of a session, and its profile if that tells something.
@@ -2270,12 +2363,17 @@ impl Desk {
         let mut talks: Vec<Talk> = live.filter_map(Live::talk).collect();
         talks.sort_unstable();
         talks.dedup();
+        let resting = self.layout.sessions().filter_map(talk_of);
+        let mut resting: Vec<Talk> = resting.filter(|talk| !talks.contains(talk)).collect();
+        resting.sort_unstable();
+        resting.dedup();
         let mut known = watcher.known();
         known.full.retain(|talk, _| shown && talks.contains(talk));
         known.first.retain(|talk, _| talks.contains(talk));
+        (known.latest).retain(|talk, _| talks.contains(talk) || resting.contains(talk));
         let used = |account: &PathBuf| talks.iter().any(|(known, _)| known == account);
         known.limits.retain(|account, _| shown && used(account));
-        watcher.watch(talks, shown);
+        watcher.watch(talks, resting, shown);
         let changed = known != self.known;
         self.known = known;
         changed
@@ -2662,6 +2760,18 @@ fn nearest(folder: &Path, home: &Path) -> PathBuf {
 
 fn minutes(since: Instant) -> u32 {
     u32::try_from(since.elapsed().as_secs() / 60).unwrap_or(u32::MAX)
+}
+
+/// The same by the clock, which somebody may have set back.
+fn age(at: SystemTime) -> u32 {
+    let since = at.elapsed().unwrap_or_default();
+    u32::try_from(since.as_secs() / 60).unwrap_or(u32::MAX)
+}
+
+/// The conversation that is saved with a session.
+fn talk_of(place: &Place) -> Option<Talk> {
+    let claude = place.claude.as_ref()?;
+    Some((claude.account.clone(), claude.id.clone()))
 }
 
 /// Writes a file whole or not at all. A link stays a link, and who may read it
@@ -3909,7 +4019,7 @@ mod tests {
         room.until("the branch", |room| room.data(id).branch == "القائمة");
         assert_eq!(room.data(id).line, "");
         let config = room.folder.path().join("config/seaglass/settings.toml");
-        std::fs::write(config, "row_details = true\n").expect("written");
+        std::fs::write(config, "row_lines = 3\n").expect("written");
         room.until("the details", |room| {
             let data = room.data(id);
             (data.branch.as_str(), data.line.as_str()) == ("القائمة", "تم")
@@ -3943,6 +4053,138 @@ mod tests {
             [1, 2, 3, 0].map(|place| room.desk.session_at(place)),
             [id, other, 0, 0]
         );
+    }
+
+    /// A line of a conversation, as Claude Code saves it.
+    fn said(who: &str, block: &str) -> String {
+        format!(r#"{{"type":"{who}","cwd":"/","message":{{"content":[{block}]}}}}"#) + "\n"
+    }
+
+    fn text(words: &str) -> String {
+        format!(r#"{{"type":"text","text":"{words}"}}"#)
+    }
+
+    impl Room {
+        /// Saves a conversation that changed some minutes ago.
+        fn save_talk(&self, id: &str, talk: &str, minutes: u64) {
+            let folder = self.home().join(".claude-work/projects/x");
+            std::fs::create_dir_all(&folder).expect("made");
+            let file = folder.join(format!("{id}.jsonl"));
+            std::fs::write(&file, talk).expect("written");
+            let at = SystemTime::now() - Duration::from_secs(minutes * 60 + 5);
+            let opened = std::fs::File::options().append(true).open(&file);
+            opened
+                .and_then(|file| file.set_modified(at))
+                .expect("dated");
+        }
+    }
+
+    #[test]
+    fn a_row_says_what_claude_said_does_and_asks() {
+        let mut room = Room::new();
+        let id = room.open("موقعي");
+        room.run_claude(id);
+        let words = |room: &Room| {
+            let data = room.data(id);
+            (data.words_kind, data.words)
+        };
+        let is = |kind, text: &str| (kind, text.to_owned());
+        let mut talk = said("user", &text("أصلح القائمة"));
+        room.save_talk(ID, &talk, 0);
+        room.until("the message", |room| {
+            words(room) == is(WordsKind::Asked, "أصلح القائمة")
+        });
+        talk += &said(
+            "assistant",
+            r#"{"type":"tool_use","id":"a","name":"Bash","input":{"command":"npm test","description":"Run the tests"}}"#,
+        );
+        room.save_talk(ID, &talk, 0);
+        room.claude_does(id, "busy", StateKind::Working);
+        room.until("the step", |room| {
+            words(room) == is(WordsKind::Said, "Run the tests")
+        });
+        room.claude_does(id, "waiting", StateKind::NeedsYou);
+        assert_eq!(words(&room), is(WordsKind::Command, "npm test"));
+        talk += &said("assistant", &text("نجحت كلها.\\n\\n**هل أنشرها؟**"));
+        room.save_talk(ID, &talk, 130);
+        room.claude_does(id, "idle", StateKind::Idle);
+        room.until("the end", |room| {
+            words(room) == is(WordsKind::Said, "هل أنشرها؟")
+        });
+        // At rest, it tells since when.
+        assert_eq!(room.data(id).minutes, 130);
+        // So does one that nobody has woken up yet.
+        let mut room = room.again();
+        room.until("the end again", |room| {
+            words(room) == is(WordsKind::Said, "هل أنشرها؟")
+        });
+        let data = room.data(id);
+        assert_eq!((data.minutes, data.full), (130, 0));
+    }
+
+    #[test]
+    fn a_server_shows_its_address_while_it_runs() {
+        let mut room = Room::new();
+        let id = room.open("");
+        room.type_in(id, "echo at http://localhost:4000/\n");
+        room.until("it is said", |room| room.data(id).last.starts_with("echo"));
+        // What another command printed is not its address.
+        room.type_in(
+            id,
+            "read line; echo on http://0.0.0.0:4321/; seq 90; read line\n",
+        );
+        room.until("it runs", |room| room.data(id).state == StateKind::Working);
+        for _ in 0..3 {
+            std::thread::sleep(Duration::from_millis(40));
+            room.desk.tick(true);
+            assert_eq!(room.data(id).address, "");
+        }
+        room.type_in(id, "\n");
+        // It would have to be seen before it is gone from the last lines.
+        room.live(id).session.send(Command::Glance);
+        room.type_in(id, "\n");
+        room.until("it has ended", |room| {
+            room.data(id).state == StateKind::Idle
+        });
+        assert_eq!(room.data(id).address, "");
+        room.type_in(id, "echo on http://0.0.0.0:4321/; read line\n");
+        room.until("the address", |room| {
+            room.data(id).address == "http://localhost:4321/"
+        });
+        room.type_in(id, "\n");
+        room.until("it has ended", |room| room.data(id).address.is_empty());
+    }
+
+    #[test]
+    fn conversations_that_are_not_open_are_listed() {
+        let mut room = Room::new();
+        let other = "3f2b8c1e-0000-4000-8000-000000000002";
+        let folder = room.home().join("موقعي");
+        let project = room.desk.change(|layout| layout.add_project(&folder)).0;
+        let line = said("user", &text("الألوان"));
+        let here = line.replace(r#""cwd":"/""#, &format!(r#""cwd":"{}""#, folder.display()));
+        room.save_talk(ID, &here, 300);
+        room.save_talk(other, &line, 3);
+        // It reads what is new when it begins.
+        let mut room = room.again();
+        let names = |room: &Room| -> Vec<String> {
+            let earlier = room.desk.view().earlier.into_iter();
+            earlier.map(|talk| talk.conversation).collect()
+        };
+        room.until("both", |room| names(room) == [other, ID]);
+        let first = room.desk.view().earlier.remove(1);
+        assert_eq!(
+            (first.title.as_str(), first.project, first.minutes),
+            ("الألوان", project, 300)
+        );
+        // One press goes on with it, and it is open then.
+        let id = room
+            .desk
+            .resume(&first.account, &first.conversation, &first.folder);
+        room.start(id);
+        room.until("it runs", |room| names(room) == [other]);
+        room.desk.set_earlier_folded(true);
+        assert!(room.again().desk.view().earlier_folded);
     }
 
     #[test]

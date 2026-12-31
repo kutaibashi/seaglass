@@ -445,9 +445,9 @@ private Q_SLOTS:
             desk.window->resize(size);
             QTRY_VERIFY(part(desk, "settingsCard")->width() <= size.width());
             open(desk);
-            for (const char *name : {"settingWanted", "theme", "tint", "colours", "solid", "language", "size", "space", "latin", "letters", "arrows", "alerts", "keepRunning",
+            for (const char *name : {"settingWanted", "theme", "tint", "colours", "solid", "rowLines", "language", "size", "space", "latin", "letters", "arrows", "alerts", "keepRunning",
                                      "output", "lines", "clearSearch", "awaySwitch", "limitsSwitch", "press_answers", "awake", "guide", "careful", "easy_copy", "tasks", "practise", "claudeSteps", "forgetLearned",
-                                     "command_on_top", "fold_output", "copy_on_select", "hints", "command_box", "fixes", "more_windows", "drop_down", "tray", "row_details", "sessions_from_inside", "ai",
+                                     "command_on_top", "fold_output", "copy_on_select", "hints", "command_box", "fixes", "more_windows", "drop_down", "tray", "sessions_from_inside", "ai",
                                      "openSettingsFile", "openShortcuts", "closeSettings", "settingWanted"}) {
                 QVERIFY2(part(desk, name)->hasActiveFocus(), name);
                 const bool above = QLatin1StringView(name) == QLatin1StringView("settingWanted") || QLatin1StringView(name) == QLatin1StringView("closeSettings");

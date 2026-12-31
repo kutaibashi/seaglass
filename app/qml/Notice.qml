@@ -34,6 +34,9 @@ Rectangle {
     color: Look.notice
     border.color: Look.edge
 
+    HoverHandler {
+        cursorShape: Qt.ArrowCursor
+    }
     ColumnLayout {
         id: content
 

@@ -178,9 +178,19 @@ Item {
                 new: [box(60, 3.5, 8, 8, "focus"), box(65.5, 2, 5, 5, "waits", 2.5)],
                 from: -6
             },
-            details: {
-                base: [...room([words(5, 11, 14, "text"), words(5, 28, 14, "text")]), ...text],
-                new: [words(5, 17, 11, "focus"), words(5, 34, 14, "focus")],
+            lines1: {
+                base: [...room([words(5, 11, 14, "text"), words(5, 20, 12, "text"), words(5, 29, 14, "text"), words(5, 38, 10, "text"), words(5, 47, 13, "text")]), ...text],
+                new: [],
+                from: 0
+            },
+            lines2: {
+                base: [...room([words(5, 11, 14, "text"), words(5, 26, 12, "text"), words(5, 41, 14, "text")]), ...text],
+                new: [words(5, 17, 11, "focus"), words(5, 32, 14, "focus"), words(5, 47, 10, "focus")],
+                from: 0
+            },
+            lines3: {
+                base: [...room([words(5, 11, 14, "text"), words(5, 34, 12, "text")]), ...text],
+                new: [words(5, 17, 14, "focus"), words(5, 23, 9, "focus"), words(5, 40, 14, "focus"), words(5, 46, 11, "focus")],
                 from: 0
             },
             fromInside: {

@@ -39,6 +39,19 @@ inline QString timeOf(std::int64_t seconds)
     return at.date() == QDate::currentDate() ? at.toString(QStringLiteral("HH:mm")) : at.toString(QStringLiteral("yyyy-MM-dd"));
 }
 
+/// A line that is mostly Arabic reads from the right, also if it begins with a
+/// Latin word.
+inline QString fromItsSide(const QString &text)
+{
+    qsizetype arabic = 0;
+    qsizetype others = 0;
+    for (const QChar letter : text) {
+        if (letter.isLetter())
+            ++(letter.script() == QChar::Script_Arabic ? arabic : others);
+    }
+    return arabic > others && !text.isRightToLeft() ? QChar(0x200f) + text : text;
+}
+
 /// A name or path inside a sentence, so that neither turns the other around.
 inline QString isolated(const QString &text)
 {

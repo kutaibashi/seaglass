@@ -45,6 +45,7 @@ Rectangle {
     // The text below hears nothing of it.
     MouseArea {
         anchors.fill: parent
+        cursorShape: Qt.ArrowCursor
         acceptedButtons: Qt.AllButtons
         onWheel: wheel => wheel.accepted = false
     }

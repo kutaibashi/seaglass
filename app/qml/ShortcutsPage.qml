@@ -172,7 +172,7 @@ FocusScope {
         Keys.onEnterPressed: page.wait(currentIndex)
         Keys.onSpacePressed: page.wait(currentIndex)
 
-        delegate: Rectangle {
+        delegate: Ground {
             id: row
 
             required property int index
@@ -183,8 +183,9 @@ FocusScope {
             objectName: "shortcut"
             width: list.width
             height: Math.max(40, words.height + 14)
-            radius: Look.control
-            color: area.containsMouse ? Qt.alpha(Look.button, 0.45) : "transparent"
+            over: area.containsMouse
+            ink: Look.button
+            light: 0.45
             border.width: marked ? 2 : 0
             border.color: Look.focus
             Accessible.role: Accessible.Button
@@ -233,6 +234,7 @@ FocusScope {
 
                 anchors.fill: parent
                 hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
                 onClicked: page.wait(row.index)
             }
         }

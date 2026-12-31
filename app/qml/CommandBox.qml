@@ -98,6 +98,7 @@ Rectangle {
     }
     MouseArea {
         anchors.fill: parent
+        cursorShape: Qt.ArrowCursor
         acceptedButtons: Qt.AllButtons
         onPressed: box.takeFocus()
         onWheel: wheel => wheel.accepted = true
@@ -273,7 +274,7 @@ Rectangle {
             interactive: false
             verticalLayoutDirection: ListView.BottomToTop
             model: line.guesses
-            delegate: Rectangle {
+            delegate: Ground {
                 id: guess
 
                 required property var modelData
@@ -286,13 +287,14 @@ Rectangle {
                 width: rows.width
                 height: 30
                 radius: Look.control
-                color: index === field.chosen || over.hovered ? Look.button : "transparent"
+                over: index === field.chosen || under.hovered
+                ink: Look.button
                 Accessible.role: Accessible.ListItem
                 Accessible.name: line
                 Accessible.selected: index === field.chosen
 
                 HoverHandler {
-                    id: over
+                    id: under
 
                     cursorShape: Qt.PointingHandCursor
                 }

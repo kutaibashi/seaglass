@@ -35,8 +35,8 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         // Only what speaks to the person is round.
         radius: top.waits ? height / 2 : Look.control
-        color: top.waits ? Look.waiting : Look.mark(over.hovered ? 0.7 : 0.4)
-        border.color: top.waits ? "transparent" : Look.edge
+        color: top.waits ? Look.waiting : Look.mark(0.4 + 0.3 * near.share)
+        border.color: top.waits ? "transparent" : Look.mix(Look.edge, Look.rim, near.share)
         Accessible.role: Accessible.Button
         Accessible.name: top.waits ? words.text + ". " + go.text : words.text
         Accessible.onPressAction: press()
@@ -50,6 +50,11 @@ Item {
 
         TapHandler {
             onTapped: bar.press()
+        }
+        Fade {
+            id: near
+
+            to: over.hovered ? 1 : 0
         }
         HoverHandler {
             id: over
@@ -69,7 +74,7 @@ Item {
             elide: Text.ElideRight
             // Programs and folders give the names, so nothing in them may act.
             textFormat: Text.PlainText
-            color: top.waits ? Look.inkOnWaiting : Look.sideDim
+            color: top.waits ? Look.inkOnWaiting : Look.mix(Look.sideDim, Look.text, near.share)
             font.pixelSize: 16
             font.weight: top.waits ? Font.DemiBold : Font.Normal
             text: top.waits ? top.workspace.elsewhereWords : qsTr("Search or run anything")
@@ -102,7 +107,7 @@ Item {
             height: parent.height - 8
             radius: height / 2
             visible: top.waits
-            color: Qt.rgba(Look.inkOnWaiting.r, Look.inkOnWaiting.g, Look.inkOnWaiting.b, over.hovered ? 0.24 : 0.14)
+            color: Qt.rgba(Look.inkOnWaiting.r, Look.inkOnWaiting.g, Look.inkOnWaiting.b, 0.14 + 0.1 * near.share)
 
             Text {
                 id: goWords

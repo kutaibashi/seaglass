@@ -20,6 +20,8 @@ namespace {
 constexpr std::size_t MostOfAGroup = 5;
 /// Of each, where one begins.
 constexpr std::size_t MostToBegin = 7;
+/// Where nothing but conversations is wanted.
+constexpr std::size_t MostTalks = 100;
 constexpr int Page = 8;
 
 struct Action
@@ -159,6 +161,18 @@ void Library::setPlacesOnly(bool only)
     if (m_open)
         gather();
     Q_EMIT placesOnlyChanged();
+}
+
+void Library::setTalksOnly(bool only)
+{
+    if (only == m_talksOnly)
+        return;
+    m_talksOnly = only;
+    if (m_open) {
+        gather();
+        search();
+    }
+    Q_EMIT talksOnlyChanged();
 }
 
 void Library::setWanted(const QString &wanted)
@@ -339,7 +353,7 @@ void Library::choose(const Row &row, bool reads)
 void Library::search()
 {
     if (!m_placesOnly)
-        m_workspace->desk().search(toRust(m_wanted.toUtf8()), m_begins ? MostToBegin : MostOfAGroup);
+        m_workspace->desk().search(toRust(m_wanted.toUtf8()), m_talksOnly ? MostTalks : m_begins ? MostToBegin : MostOfAGroup);
 }
 
 void Library::takeFound()
@@ -392,6 +406,8 @@ void Library::gather()
     if (m_open && m_begins) {
         rows = m_talks;
         addPlaces(rows);
+    } else if (m_open && m_talksOnly) {
+        rows = m_talks;
     } else if (m_open) {
         if (!m_placesOnly)
             addTasks(rows);

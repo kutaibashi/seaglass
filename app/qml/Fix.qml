@@ -16,11 +16,16 @@ Rectangle {
     implicitHeight: 36
     radius: Look.control
     color: Look.notice
-    border.color: over.hovered ? Look.focus : Look.edge
+    border.color: Look.mix(Look.edge, Look.focus, near.share)
     Accessible.role: Accessible.Button
     Accessible.name: title.text + " " + view.offerText
     Accessible.onPressAction: view.takeOffer(true)
 
+    Fade {
+        id: near
+
+        to: over.hovered ? 1 : 0
+    }
     HoverHandler {
         id: over
 

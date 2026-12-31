@@ -156,9 +156,12 @@ private Q_SLOTS:
         QCOMPARE(says("rowLine"), QString());
         QTRY_COMPARE(says("rowBranch"), QStringLiteral("menu"));
         QCOMPARE(row->height(), 56);
-        turnOn(home, "row_details");
+        home.write("config/seaglass/settings.toml", "beginning = \"known\"\nrow_lines = 3\n");
         QTRY_COMPARE(says("rowLine"), QStringLiteral("تمت الترجمة"));
         QCOMPARE(row->height(), 76);
+        home.write("config/seaglass/settings.toml", "beginning = \"known\"\nrow_lines = 1\n");
+        QTRY_COMPARE(row->height(), 36);
+        QCOMPARE(says("rowBranch"), QString());
     }
 
     void aFixIsOfferedAndNeverRun()

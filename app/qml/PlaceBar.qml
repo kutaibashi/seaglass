@@ -30,6 +30,22 @@ Item {
         radius: width / 2
         color: Look.dim
         opacity: area.pressed ? 0.9 : area.containsMouse ? 0.7 : 0.4
+
+        Behavior on width {
+            enabled: Look.moves
+
+            NumberAnimation {
+                duration: 110
+                easing.type: Easing.OutCubic
+            }
+        }
+        Behavior on opacity {
+            enabled: Look.moves
+
+            NumberAnimation {
+                duration: 110
+            }
+        }
     }
     Repeater {
         model: bar.view.failed
@@ -53,6 +69,7 @@ Item {
 
         anchors.fill: parent
         hoverEnabled: true
+        cursorShape: Qt.ArrowCursor
         preventStealing: true
         onPressed: mouse => {
             const inside = mouse.y >= thumb.y && mouse.y < thumb.y + thumb.height;

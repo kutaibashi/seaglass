@@ -1,4 +1,5 @@
-//! Watches how full conversations are and how much of the limits is used. A
+//! Watches what was said last in conversations, how full they are, and how much of
+//! the limits is used. A
 //! thread of its own reads and asks, because both take their time.
 
 use std::collections::{BTreeMap, HashMap};
@@ -7,7 +8,7 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime};
 
-use claude::{Asker, Held, Limit, Room, file_of, first_message, held, limits};
+use claude::{Asker, Held, Latest, Limit, Room, file_of, first_message, held, latest, limits};
 
 use crate::post::lock;
 
@@ -30,6 +31,8 @@ pub(crate) struct Known {
     pub(crate) full: HashMap<Talk, u8>,
     /// What the person wrote first in each.
     pub(crate) first: HashMap<Talk, String>,
+    /// What came last in each, and when.
+    pub(crate) latest: HashMap<Talk, (Latest, SystemTime)>,
     /// The limits of accounts.
     pub(crate) limits: BTreeMap<PathBuf, Vec<Limit>>,
 }
@@ -38,6 +41,8 @@ pub(crate) struct Known {
 struct Wishes {
     /// The conversations that run now.
     talks: Vec<Talk>,
+    /// Those that could go on, of which only the last words are shown.
+    resting: Vec<Talk>,
     /// Claude Code may be asked about itself.
     asks: bool,
     /// The person wants to know the limits now.
@@ -75,12 +80,14 @@ impl Watcher {
         })
     }
 
-    /// Says which conversations run now. Others are forgotten. With `asks`,
-    /// Claude Code is asked how much they hold and how much is used.
-    pub(crate) fn watch(&self, talks: Vec<Talk>, asks: bool) {
+    /// Says which conversations run now, and which could go on. Others are
+    /// forgotten. With `asks`, Claude Code is asked how much those that run hold
+    /// and how much is used.
+    pub(crate) fn watch(&self, talks: Vec<Talk>, resting: Vec<Talk>, asks: bool) {
         let mut wishes = lock(&self.shared.wishes);
-        if wishes.talks != talks || wishes.asks != asks {
+        if wishes.talks != talks || wishes.resting != resting || wishes.asks != asks {
             wishes.talks = talks;
+            wishes.resting = resting;
             wishes.asks = asks;
             wishes.changed = true;
             self.shared.called.notify_one();
@@ -118,14 +125,15 @@ impl Shared {
 
     /// Waits for something new, or for the time to look again. Gives what to
     /// watch, whether to ask about it, and whether the limits are wanted now.
-    fn next(&self) -> (Vec<Talk>, bool, bool) {
+    fn next(&self) -> (Vec<Talk>, Vec<Talk>, bool, bool) {
         let idle = |wishes: &mut Wishes| !wishes.changed && !wishes.over;
         let (mut wishes, _) = (self.called)
             .wait_timeout_while(lock(&self.wishes), OFTEN, idle)
             .unwrap_or_else(PoisonError::into_inner);
         wishes.changed = false;
         let fresh = std::mem::take(&mut wishes.fresh);
-        (wishes.talks.clone(), wishes.asks, fresh)
+        let (talks, resting) = (wishes.talks.clone(), wishes.resting.clone());
+        (talks, resting, wishes.asks, fresh)
     }
 }
 
@@ -136,6 +144,7 @@ struct Read {
     changed: Option<SystemTime>,
     held: Option<Held>,
     first: Option<String>,
+    latest: Latest,
 }
 
 fn work(shared: &Shared, asker: Option<Asker>, file: PathBuf) {
@@ -144,12 +153,12 @@ fn work(shared: &Shared, asker: Option<Asker>, file: PathBuf) {
     let mut asked: HashMap<PathBuf, (Instant, Instant)> = HashMap::new();
     let goes_on = || !shared.is_over();
     loop {
-        let (talks, asks, fresh) = shared.next();
+        let (talks, resting, asks, fresh) = shared.next();
         if shared.is_over() {
             return;
         }
-        read.retain(|talk, _| talks.contains(talk));
-        for talk in &talks {
+        read.retain(|talk, _| talks.contains(talk) || resting.contains(talk));
+        for talk in talks.iter().chain(&resting) {
             look(&mut read, talk);
         }
         let full = |rooms: &Rooms| {
@@ -161,15 +170,20 @@ fn work(shared: &Shared, asker: Option<Asker>, file: PathBuf) {
             read.iter().filter_map(share).collect()
         };
         let first = |(talk, read): (&Talk, &Read)| Some((talk.clone(), read.first.clone()?));
+        let last = |(talk, read): (&Talk, &Read)| {
+            let at = read.changed.unwrap_or(SystemTime::UNIX_EPOCH);
+            (talk.clone(), (read.latest.clone(), at))
+        };
         {
             let mut known = lock(&shared.known);
             known.full = full(&rooms);
             known.first = read.iter().filter_map(first).collect();
+            known.latest = read.iter().map(last).collect();
         }
         let Some(asker) = asker.as_ref().filter(|_| asks) else {
             continue;
         };
-        for (talk, read) in &read {
+        for (talk, read) in read.iter().filter(|(talk, _)| talks.contains(talk)) {
             if let Some(held) = &read.held {
                 rooms.learn(asker, &talk.0, &held.model, goes_on);
                 lock(&shared.known).full = full(&rooms);
@@ -222,12 +236,14 @@ fn look(read: &mut HashMap<Talk, Read>, talk: &Talk) {
     // It never changes.
     let first = read.get_mut(talk).and_then(|known| known.first.take());
     let first = first.or_else(|| first_message(&file).ok().flatten());
+    let latest = latest(&file).unwrap_or_default();
     let new = Read {
         file,
         size,
         changed,
         held,
         first,
+        latest,
     };
     read.insert(talk.clone(), new);
 }

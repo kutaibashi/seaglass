@@ -106,6 +106,8 @@ pub struct Window {
     pub sidebar_width: Option<u32>,
     /// The sessions without a project are not listed.
     pub others_folded: bool,
+    /// The conversations that are not open are not listed.
+    pub earlier_folded: bool,
 }
 
 /// Where the lines between sessions side by side are.

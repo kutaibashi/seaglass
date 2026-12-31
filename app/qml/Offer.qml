@@ -17,6 +17,9 @@ Rectangle {
     color: Look.notice
     border.color: Look.edge
 
+    HoverHandler {
+        cursorShape: Qt.ArrowCursor
+    }
     GridLayout {
         id: content
 

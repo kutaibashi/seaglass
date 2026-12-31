@@ -1721,6 +1721,26 @@ For programs in a session, if the settings allow it:
         <translation>لا يظهر سطح المكتب من خلفها</translation>
     </message>
     <message>
+        <source>Lines for each session</source>
+        <translation>أسطر كل جلسة</translation>
+    </message>
+    <message>
+        <source>In the sidebar: its name, then its last words</source>
+        <translation>في الشريط الجانبي: اسمها، ثم آخر ما قيل فيها</translation>
+    </message>
+    <message>
+        <source>One</source>
+        <translation>واحد</translation>
+    </message>
+    <message>
+        <source>Two</source>
+        <translation>اثنان</translation>
+    </message>
+    <message>
+        <source>Three</source>
+        <translation>ثلاثة</translation>
+    </message>
+    <message>
         <source>Text size</source>
         <translation>حجم النص</translation>
     </message>
@@ -1807,14 +1827,6 @@ For programs in a session, if the settings allow it:
     <message>
         <source>From the top of the screen, while the program runs. The desktop asks you for the key.</source>
         <translation>من أعلى الشاشة، ما دام البرنامج مفتوحًا. يسألك سطح المكتب عن الزر.</translation>
-    </message>
-    <message>
-        <source>Last line below each session</source>
-        <translation>آخر سطر تحت كل جلسة</translation>
-    </message>
-    <message>
-        <source>In the sidebar: what it printed last</source>
-        <translation>في الشريط الجانبي: آخر ما طُبع فيها</translation>
     </message>
     <message>
         <source>AI</source>
@@ -2019,8 +2031,36 @@ For programs in a session, if the settings allow it:
         <translation>مطوي، عدد الجلسات: %1</translation>
     </message>
     <message>
+        <source>Menu of %1</source>
+        <translation>قائمة %1</translation>
+    </message>
+    <message>
+        <source>Close %1</source>
+        <translation>إغلاق %1</translation>
+    </message>
+    <message>
+        <source>Open %1</source>
+        <translation>فتح %1</translation>
+    </message>
+    <message>
         <source>New session in %1</source>
         <translation>جلسة جديدة في %1</translation>
+    </message>
+    <message>
+        <source>Earlier</source>
+        <translation>محادثات سابقة</translation>
+    </message>
+    <message>
+        <source>Earlier conversations, folded</source>
+        <translation>محادثات سابقة، مطوية</translation>
+    </message>
+    <message>
+        <source>Earlier conversations</source>
+        <translation>محادثات سابقة</translation>
+    </message>
+    <message>
+        <source>All conversations</source>
+        <translation>كل المحادثات</translation>
     </message>
     <message>
         <source>Add a project</source>
@@ -2378,6 +2418,74 @@ For programs in a session, if the settings allow it:
             <numerusform>منذ %n يومًا</numerusform>
             <numerusform>منذ %n يوم</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>You: %1</source>
+        <translation>أنت: %1</translation>
+    </message>
+    <message>
+        <source>Run %1?</source>
+        <translation>تشغيل %1؟</translation>
+    </message>
+    <message>
+        <source>Running %1</source>
+        <translation>يشغّل %1</translation>
+    </message>
+    <message>
+        <source>May I edit %1?</source>
+        <translation>هل أعدّل %1؟</translation>
+    </message>
+    <message>
+        <source>Editing %1</source>
+        <translation>يعدّل %1</translation>
+    </message>
+    <message>
+        <source>May I read %1?</source>
+        <translation>هل أقرأ %1؟</translation>
+    </message>
+    <message>
+        <source>Reading %1</source>
+        <translation>يقرأ %1</translation>
+    </message>
+    <message>
+        <source>Look for %1?</source>
+        <translation>هل أبحث عن %1؟</translation>
+    </message>
+    <message>
+        <source>Looking for %1</source>
+        <translation>يبحث عن %1</translation>
+    </message>
+    <message>
+        <source>Open %1?</source>
+        <translation>هل أفتح %1؟</translation>
+    </message>
+    <message>
+        <source>Search the web for %1?</source>
+        <translation>هل أبحث في الويب عن %1؟</translation>
+    </message>
+    <message>
+        <source>Searching the web for %1</source>
+        <translation>يبحث في الويب عن %1</translation>
+    </message>
+    <message>
+        <source>With a helper: %1</source>
+        <translation>مع مساعد: %1</translation>
+    </message>
+    <message>
+        <source>Shall I begin with this plan?</source>
+        <translation>هل أبدأ بهذه الخطة؟</translation>
+    </message>
+    <message>
+        <source>Making a plan</source>
+        <translation>يضع خطة</translation>
+    </message>
+    <message>
+        <source>Use %1?</source>
+        <translation>هل أستعمل %1؟</translation>
+    </message>
+    <message>
+        <source>Using %1</source>
+        <translation>يستعمل %1</translation>
     </message>
     <message>
         <source>default</source>

@@ -118,6 +118,7 @@ Rectangle {
     // A click beside the field is none on the text below.
     MouseArea {
         anchors.fill: parent
+        cursorShape: Qt.ArrowCursor
         acceptedButtons: Qt.AllButtons
         onPressed: field.forceActiveFocus()
         onWheel: wheel => wheel.accepted = true

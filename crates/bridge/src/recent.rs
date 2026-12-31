@@ -83,7 +83,7 @@ fn answer(file: &Path, what: &What) -> Option<RecentData> {
 
 /// The last paragraphs of a reply without the signs of Markdown. What matters most
 /// stands there: the result, or a question.
-fn end_of(text: &str, most: usize) -> String {
+pub(crate) fn end_of(text: &str, most: usize) -> String {
     let mut paragraphs = vec![String::new()];
     // Code and tables say little without the rest.
     let mut left_out = 0;

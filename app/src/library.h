@@ -24,6 +24,8 @@ class Library : public QAbstractListModel
     /// Finds what one begins with: conversations and projects.
     Q_PROPERTY(bool begins MEMBER m_begins NOTIFY beginsChanged)
     Q_PROPERTY(bool placesOnly READ placesOnly WRITE setPlacesOnly NOTIFY placesOnlyChanged)
+    /// Finds only conversations, and more of them.
+    Q_PROPERTY(bool talksOnly READ talksOnly WRITE setTalksOnly NOTIFY talksOnlyChanged)
     Q_PROPERTY(QString wanted READ wanted WRITE setWanted NOTIFY wantedChanged)
     /// The row that Enter takes, or -1.
     Q_PROPERTY(int current READ current WRITE setCurrent NOTIFY currentChanged)
@@ -50,6 +52,8 @@ public:
     void setOpen(bool open);
     bool placesOnly() const { return m_placesOnly; }
     void setPlacesOnly(bool only);
+    bool talksOnly() const { return m_talksOnly; }
+    void setTalksOnly(bool only);
     QString wanted() const { return m_wanted; }
     void setWanted(const QString &wanted);
     int current() const { return m_current; }
@@ -78,6 +82,7 @@ Q_SIGNALS:
     void workspaceChanged();
     void openChanged();
     void placesOnlyChanged();
+    void talksOnlyChanged();
     void beginsChanged();
     void wantedChanged();
     void currentChanged();
@@ -143,6 +148,7 @@ private:
     Workspace *m_workspace = nullptr;
     bool m_open = false;
     bool m_placesOnly = false;
+    bool m_talksOnly = false;
     bool m_begins = false;
     QString m_wanted;
     int m_current = -1;

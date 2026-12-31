@@ -22,12 +22,20 @@ Item {
         }
     }
 
+    /// It goes round as long as the work goes on.
+    readonly property bool turns: visible && Look.moves && state_ === Workspace.State.Working && Window.visibility !== Window.Minimized
+
+    onTurnsChanged: Look.turning += turns ? 1 : -1
+    Component.onDestruction: if (turns)
+        --Look.turning
+
     visible: path !== ""
     implicitWidth: 17
     implicitHeight: 17
 
     Shape {
         anchors.fill: parent
+        rotation: sign.turns ? Look.turn : 0
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeColor: sign.colour

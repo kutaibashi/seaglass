@@ -30,6 +30,7 @@ mod page;
 mod post;
 mod reading;
 mod recent;
+mod rows;
 mod view;
 mod watcher;
 
@@ -444,6 +445,29 @@ mod ffi {
         Failed,
     }
 
+    /// What the words in the row of a session are.
+    #[derive(Debug)]
+    enum WordsKind {
+        Nothing,
+        /// By the AI, or as it says itself what it does.
+        Said,
+        /// By the person.
+        Asked,
+        /// The rest name what the AI does, or would do if the person lets it.
+        Command,
+        Change,
+        Read,
+        Search,
+        Page,
+        LookUp,
+        Helper,
+        /// It asks the person this.
+        Question,
+        /// It wants to begin with its plan. There are no words.
+        Plan,
+        Tool,
+    }
+
     /// The tint of the window. See `settings::Glass`.
     #[derive(Debug)]
     enum Tint {
@@ -483,11 +507,17 @@ mod ffi {
         /// Its folder could become a project.
         offers_project: bool,
         branch: String,
-        /// What it printed last, if the person wants that.
+        /// What it printed last, if the person wants three lines.
         line: String,
+        /// The last thing in its conversation. See `rows::words`.
+        words_kind: WordsKind,
+        words: String,
+        /// Where it serves pages on this computer, or empty.
+        address: String,
         /// The command that ran last, where the person writes commands.
         last: String,
-        /// How long it has stood like this, or -1 when that says nothing.
+        /// How long it has stood like this, or -1 when that says nothing. At rest,
+        /// since something happened there.
         minutes: i32,
         /// How far it is in percent, or -1.
         progress: i32,
@@ -508,6 +538,18 @@ mod ffi {
         /// The account of Claude Code its sessions use. Empty leaves it to the
         /// shell.
         account: String,
+    }
+
+    /// A conversation that is not open now.
+    #[derive(Debug, Clone, PartialEq)]
+    struct EarlierData {
+        account: String,
+        conversation: String,
+        folder: String,
+        title: String,
+        /// The project its folder belongs to, or 0.
+        project: u32,
+        minutes: i32,
     }
 
     /// Sessions that need the person.
@@ -540,6 +582,9 @@ mod ffi {
         sidebar_width: u32,
         /// The sessions without a project are not listed.
         others_folded: bool,
+        /// The last conversations that are not open, the newest first.
+        earlier: Vec<EarlierData>,
+        earlier_folded: bool,
         /// Those that belong side by side, even while one hides the others.
         together: Vec<u32>,
         /// The focused one hides those beside it.
@@ -1176,6 +1221,8 @@ mod ffi {
         keep_running: bool,
         /// About how many lines of output a session keeps.
         scrollback: u32,
+        /// How many lines each session has in the sidebar.
+        row_lines: u8,
         /// The names of the advanced features that are on.
         extras: Vec<String>,
         editor: String,
@@ -1239,6 +1286,7 @@ mod ffi {
         fn set_sidebar_width(self: &mut Desk, width: u32);
         /// Lists the sessions of a project, or not. 0 stands for those without.
         fn set_folded(self: &mut Desk, project: u32, folded: bool);
+        fn set_earlier_folded(self: &mut Desk, folded: bool);
         fn away(self: &Desk, id: u32) -> AwayData;
         fn forget_away(self: &mut Desk, id: u32);
         fn last_lines(self: &Desk, id: u32) -> Vec<String>;
@@ -1717,6 +1765,10 @@ impl Desk {
 
     fn set_sidebar_hidden(&mut self, hidden: bool) {
         self.change(|layout| layout.window.sidebar_hidden = hidden);
+    }
+
+    fn set_earlier_folded(&mut self, folded: bool) {
+        self.change(|layout| layout.window.earlier_folded = folded);
     }
 
     fn set_sidebar_width(&mut self, width: u32) {

@@ -79,7 +79,7 @@ T.Popup {
             Keys.onReturnPressed: list.choose(currentIndex)
             Keys.onEnterPressed: list.choose(currentIndex)
             Keys.onDeletePressed: list.forget(currentIndex)
-            delegate: Rectangle {
+            delegate: Ground {
                 id: row
 
                 required property var modelData
@@ -90,12 +90,14 @@ T.Popup {
                 width: ListView.view.width
                 height: words.implicitHeight + 18
                 radius: Look.control
-                color: isCurrent ? Look.buttonHovered : over.hovered ? Look.button : "transparent"
+                over: under.hovered
+                rest: isCurrent ? 1 : 0
+                ink: isCurrent ? Look.buttonHovered : Look.button
                 Accessible.role: Accessible.ListItem
                 Accessible.name: modelData.text
 
-                HoverHandler {
-                    id: over
+                Hand {
+                    id: under
                 }
                 TapHandler {
                     onTapped: list.choose(row.index)

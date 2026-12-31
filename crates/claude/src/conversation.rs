@@ -315,7 +315,7 @@ pub(crate) fn lines(
 }
 
 /// What one line tells.
-enum Event {
+pub(crate) enum Event {
     Said(Piece),
     /// Claude used a tool.
     Step,
@@ -324,7 +324,7 @@ enum Event {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Line<'a> {
+pub(crate) struct Line<'a> {
     #[serde(rename = "type", borrow)]
     kind: Cow<'a, str>,
     timestamp: Option<String>,
@@ -374,7 +374,7 @@ struct Block {
 }
 
 impl<'a> Line<'a> {
-    fn read(line: &'a [u8]) -> Option<Self> {
+    pub(crate) fn read(line: &'a [u8]) -> Option<Self> {
         // Most lines, and by far the longest, hold something else.
         const WANTED: [&str; 4] = [
             r#""type":"user""#,
@@ -393,7 +393,12 @@ impl<'a> Line<'a> {
         self.cwd.clone().filter(|folder| folder.is_absolute())
     }
 
-    fn events(&self) -> Vec<Event> {
+    /// It belongs to another agent.
+    pub(crate) fn is_aside(&self) -> bool {
+        self.is_sidechain == Some(true)
+    }
+
+    pub(crate) fn events(&self) -> Vec<Event> {
         let at = self.timestamp.as_deref().and_then(seconds);
         let said = |by, text| {
             Event::Said(Piece {
@@ -406,7 +411,7 @@ impl<'a> Line<'a> {
             let kind = origin.as_ref().and_then(|origin| origin.kind.as_deref());
             meta != Some(true) && kind.is_none_or(|kind| kind == "human")
         };
-        if self.is_sidechain == Some(true) || self.is_compact_summary == Some(true) {
+        if self.is_aside() || self.is_compact_summary == Some(true) {
             return Vec::new();
         }
         match &*self.kind {

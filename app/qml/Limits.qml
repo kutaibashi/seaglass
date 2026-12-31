@@ -129,7 +129,15 @@ Column {
                     label: qsTr("Week")
                 }
             }
-            HoverHandler {
+            Ground {
+                anchors.fill: parent
+                anchors.margins: -5
+                z: -1
+                over: hover.hovered
+                ink: Look.mark(1)
+                light: 0.32
+            }
+            Hand {
                 id: hover
             }
             TapHandler {

@@ -86,6 +86,7 @@ Rectangle {
     }
     MouseArea {
         anchors.fill: parent
+        cursorShape: Qt.ArrowCursor
         acceptedButtons: Qt.AllButtons
         onPressed: box.takeFocus()
         onWheel: wheel => wheel.accepted = true

@@ -46,6 +46,10 @@ keep_running = true
 # Other letters in sessions. Only fonts whose letters are all equally wide fit
 latin_font = "IBM Plex Mono"
 
+# How many lines each session has in the sidebar: 1 only names it, 2 also says what
+# it does or said last, and 3 leaves more room for that
+row_lines = 2
+
 # The height of a line, from 1 to 2.5 times the size of its letters
 line_space = 1.45
 
@@ -102,9 +106,6 @@ fold_output = false
 # Ctrl+Shift+H puts letters on the paths and links in sight. A letter copies
 # one, with Shift it opens it.
 hints = false
-
-# Below each session, the sidebar also shows the last line that was printed there.
-row_details = false
 
 # A sign beside the clock says who waits for you. A click on it leads there.
 tray = false

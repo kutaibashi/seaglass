@@ -14,6 +14,18 @@ Rectangle {
     radius: Look.control
     color: Look.notice
     border.color: Look.rim
+    onVisibleChanged: if (visible && Look.moves)
+        appear.restart()
+
+    NumberAnimation {
+        id: appear
+
+        target: tip
+        property: "opacity"
+        from: 0
+        to: 1
+        duration: 110
+    }
 
     Text {
         id: words

@@ -48,7 +48,7 @@ Item {
 
         Repeater {
             model: cards.choices
-            delegate: Rectangle {
+            delegate: Ground {
                 id: choice
 
                 required property int index
@@ -60,7 +60,9 @@ Item {
                 width: cards.each
                 height: shown.height + 40
                 radius: 8
-                color: area.containsMouse ? Qt.alpha(Look.button, 0.45) : Qt.alpha(Look.button, 0)
+                over: area.containsMouse
+                ink: Look.button
+                light: 0.45
                 border.width: isPicked ? 2 : 0
                 border.color: Look.focus
                 Accessible.role: Accessible.RadioButton
@@ -69,13 +71,6 @@ Item {
                 Accessible.checked: isPicked
                 Accessible.onPressAction: cards.picked(modelData.value)
 
-                Behavior on color {
-                    enabled: Look.moves
-
-                    ColorAnimation {
-                        duration: 110
-                    }
-                }
                 // What has the keyboard has a second line around it.
                 Rectangle {
                     anchors.fill: parent
@@ -147,7 +142,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
-                    color: choice.isPicked ? Look.text : Look.dim
+                    color: choice.isPicked ? Look.text : Look.mix(Look.dim, Look.text, choice.share / choice.light)
                     font.pixelSize: 15
                     text: choice.modelData.text
                 }

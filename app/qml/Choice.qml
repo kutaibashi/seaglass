@@ -15,12 +15,19 @@ T.Button {
     Accessible.description: keys
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()
-    background: Rectangle {
-        radius: Look.control
-        color: choice.strong ? Look.focus : choice.hovered ? Look.buttonHovered : Look.button
+    background: Ground {
+        over: choice.hovered
+        down: choice.pressed
+        base: choice.strong ? Look.focus : Look.button
+        ink: choice.strong ? Look.inkOnFocus : Look.buttonHovered
+        light: choice.strong ? 0.12 : 1
+        // Under a press it goes back a little.
+        deep: choice.strong ? 0.22 : 0.4
         border.width: choice.visualFocus || choice.activeFocus ? 2 : 0
         border.color: choice.strong ? Look.text : Look.focus
     }
+
+    Hand {}
     contentItem: Item {
         Row {
             id: words

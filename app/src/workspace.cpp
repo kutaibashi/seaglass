@@ -216,6 +216,7 @@ void Workspace::readSettings()
     m_tellAway = settings.tell_away;
     m_keepRunning = settings.keep_running;
     m_scrollback = static_cast<int>(settings.scrollback);
+    m_rowLines = settings.row_lines;
     // Letters of different width would leave the grid.
     const QString font = toQt(settings.latin_font);
     const QString latin = QFontDatabase::isFixedPitch(font) ? font : QStringLiteral("IBM Plex Mono");
@@ -528,6 +529,12 @@ void Workspace::setSidebarWidth(int width)
     look();
 }
 
+void Workspace::setEarlierFolded(bool folded)
+{
+    m_desk->set_earlier_folded(folded);
+    look();
+}
+
 QString Workspace::told(const Waiting &waiting, bool byName) const
 {
     if (waiting.count == 0)
@@ -558,6 +565,40 @@ QString Workspace::sinceWords(int minutes)
     return minutes < Day ? tr("%n h", nullptr, minutes / Hour) : tr("%n d", nullptr, minutes / Day);
 }
 
+QString Workspace::wordsOf(const core::SessionData &session)
+{
+    const QString words = toQt(session.words);
+    const QString name = ::isolated(words);
+    const bool asks = session.state == core::StateKind::NeedsYou;
+    switch (session.words_kind) {
+    case core::WordsKind::Said:
+    case core::WordsKind::Question:
+        return fromItsSide(words);
+    case core::WordsKind::Asked:
+        return tr("You: %1").arg(name);
+    case core::WordsKind::Command:
+        return (asks ? tr("Run %1?") : tr("Running %1")).arg(name);
+    case core::WordsKind::Change:
+        return (asks ? tr("May I edit %1?") : tr("Editing %1")).arg(name);
+    case core::WordsKind::Read:
+        return (asks ? tr("May I read %1?") : tr("Reading %1")).arg(name);
+    case core::WordsKind::Search:
+        return (asks ? tr("Look for %1?") : tr("Looking for %1")).arg(name);
+    case core::WordsKind::Page:
+        return (asks ? tr("Open %1?") : tr("Reading %1")).arg(name);
+    case core::WordsKind::LookUp:
+        return (asks ? tr("Search the web for %1?") : tr("Searching the web for %1")).arg(name);
+    case core::WordsKind::Helper:
+        return tr("With a helper: %1").arg(name);
+    case core::WordsKind::Plan:
+        return asks ? tr("Shall I begin with this plan?") : tr("Making a plan");
+    case core::WordsKind::Tool:
+        return (asks ? tr("Use %1?") : tr("Using %1")).arg(name);
+    default:
+        return {};
+    }
+}
+
 void Workspace::look()
 {
     using Row = RowsModel::Row;
@@ -586,6 +627,19 @@ void Workspace::look()
                 project.unread = session.unread;
             }
         }
+    };
+    // A branch belongs to a folder, so it is told once, by the first session there.
+    const auto branchOf = [&](const Row &project) {
+        QString branch;
+        for (const core::SessionData &session : view.sessions) {
+            if (static_cast<int>(session.project) != project.id || session.branch.empty())
+                continue;
+            if (pathOf(session.folder) == project.folder)
+                return toQt(session.branch);
+            if (branch.isEmpty())
+                branch = toQt(session.branch);
+        }
+        return branch;
     };
     const auto addSessions = [&](const Row &project) {
         for (const core::SessionData &session : view.sessions) {
@@ -626,10 +680,12 @@ void Workspace::look()
             row.full = session.full;
             row.offersProject = session.offers_project;
             row.branch = toQt(session.branch);
+            if (row.branch == project.branch)
+                row.branch.clear();
+            row.words = wordsOf(session);
+            row.address = toQt(session.address);
             row.line = toQt(session.line);
-            // On the line of its name, only a time that says something.
-            const bool isAlone = row.profile.isEmpty() && row.last.isEmpty() && row.branch.isEmpty();
-            row.since = isAlone && session.minutes == 0 ? QString() : sinceWords(session.minutes);
+            row.since = sinceWords(session.minutes);
             const auto place = std::distance(view.sessions.data(), &session) + 1;
             row.number = place <= 9 ? static_cast<int>(place) : 0;
             if (!project.folded)
@@ -648,6 +704,7 @@ void Workspace::look()
         row.colour = project.colour;
         row.account = toQt(project.account);
         row.folded = project.folded;
+        row.branch = branchOf(row);
         foldUp(row);
         rows.push_back(row);
         addSessions(row);
@@ -674,6 +731,17 @@ void Workspace::look()
     m_down = view.down;
     m_canReopen = view.can_reopen;
     m_limits = limitsOf(view.limits);
+    m_earlierFolded = view.earlier_folded;
+    QList<Earlier> earlier;
+    for (const core::EarlierData &talk : view.earlier) {
+        const auto project = std::ranges::find(view.projects, talk.project, &core::ProjectData::id);
+        earlier += {toQt(talk.account), toQt(talk.conversation), toQt(talk.folder), fromItsSide(toQt(talk.title)), sinceWords(talk.minutes),
+                    project == view.projects.end() ? 0 : project->colour};
+    }
+    if (earlier != m_earlier) {
+        m_earlier = std::move(earlier);
+        Q_EMIT earlierChanged();
+    }
     m_focused = static_cast<int>(view.focused);
     m_sidebarHidden = view.sidebar_hidden;
     m_sidebarWidth = static_cast<int>(view.sidebar_width);

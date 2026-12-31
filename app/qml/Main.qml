@@ -623,6 +623,11 @@ Window {
                 numbers: keys.showsNumbers
                 onCloseRequested: session => window.closeSession(session)
                 onFolderWanted: folders.open()
+                onConversationsWanted: {
+                    window.peeking = false;
+                    settings.close();
+                    palette.open(false, true);
+                }
                 onSettingsWanted: {
                     window.peeking = false;
                     settings.open();

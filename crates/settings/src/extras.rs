@@ -20,8 +20,6 @@ pub enum Extra {
     FoldOutput,
     /// Letters on the paths and links in sight.
     Hints,
-    /// The branch and the last line in the rows of sessions.
-    RowDetails,
     /// A sign among those of other programs.
     Tray,
     /// Sessions in windows of their own.
@@ -42,7 +40,7 @@ pub enum Extra {
 
 impl Extra {
     /// All of them, in the order of the settings.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 16] = [
         Self::Guide,
         Self::Careful,
         Self::EasyCopy,
@@ -51,7 +49,6 @@ impl Extra {
         Self::CommandOnTop,
         Self::FoldOutput,
         Self::Hints,
-        Self::RowDetails,
         Self::Tray,
         Self::MoreWindows,
         Self::DropDown,
@@ -74,7 +71,6 @@ impl Extra {
             Self::CommandOnTop => "command_on_top",
             Self::FoldOutput => "fold_output",
             Self::Hints => "hints",
-            Self::RowDetails => "row_details",
             Self::Tray => "tray",
             Self::MoreWindows => "more_windows",
             Self::DropDown => "drop_down",

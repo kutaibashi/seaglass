@@ -47,6 +47,7 @@ Item {
     Veil {}
     MouseArea {
         anchors.fill: parent
+        cursorShape: Qt.ArrowCursor
         hoverEnabled: true
         acceptedButtons: Qt.AllButtons
         onWheel: wheel => wheel.accepted = true
@@ -81,7 +82,7 @@ Item {
                 id: rows
 
                 model: first.answers
-                delegate: Rectangle {
+                delegate: Ground {
                     id: row
 
                     required property int index
@@ -97,8 +98,8 @@ Item {
                     Layout.leftMargin: -12
                     Layout.rightMargin: -12
                     implicitHeight: words.implicitHeight + 20
-                    radius: Look.control
-                    color: over.hovered ? Look.button : "transparent"
+                    over: under.hovered
+                    ink: Look.button
                     border.width: activeFocus ? 2 : 0
                     border.color: Look.focus
                     Accessible.role: Accessible.Button
@@ -140,7 +141,7 @@ Item {
                         }
                     }
                     HoverHandler {
-                        id: over
+                        id: under
 
                         cursorShape: Qt.PointingHandCursor
                     }

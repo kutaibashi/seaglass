@@ -19,7 +19,14 @@ Item {
         height: line.upright ? Math.min(parent.height, 72) : 4
         radius: 2
         color: Look.focus
-        visible: area.containsMouse || area.pressed
+        visible: opacity > 0
+        opacity: near.share
+
+        Fade {
+            id: near
+
+            to: area.containsMouse || area.pressed ? 1 : 0
+        }
     }
     MouseArea {
         id: area

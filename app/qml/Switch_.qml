@@ -26,11 +26,16 @@ T.AbstractButton {
         if (!event.isAutoRepeat)
             click();
     }
+    readonly property Fade near: Fade {
+        to: control.hovered ? 1 : 0
+    }
+
+    Hand {}
     background: Rectangle {
         radius: height / 2
         color: control.on ? Look.focus : Look.button
         border.width: 1.5
-        border.color: control.on ? Look.focus : Look.dim
+        border.color: control.on ? Look.focus : Look.mix(Look.dim, Look.text, control.near.share)
 
         Behavior on color {
             enabled: Look.moves
@@ -55,7 +60,7 @@ T.AbstractButton {
             x: control.on !== control.mirrored ? parent.width - width - 5 : 5
             anchors.verticalCenter: parent.verticalCenter
             // Under the finger it gives a little.
-            width: control.down ? 22 : 18
+            width: control.down ? 22 : control.hovered ? 20 : 18
             height: 18
             radius: 9
             color: control.on ? Look.inkOnFocus : Look.dim

@@ -2,6 +2,22 @@
 
 What is new in each version, for people who use Seaglass.
 
+## Not published yet
+
+- The sidebar says what goes on in each session: the last words of Claude, what it does right now, or what it asks you.
+- The ring beside a session turns as long as it works.
+- The mark of an AI is in colour while it works, waits for you or has something new, and grey at rest.
+- Every session tells how long ago something happened there.
+- The branch stands once beside the project. A session on another branch still names its own.
+- Below the projects stand the last conversations that are not open. A press goes on with one, and "All conversations" finds
+  the others.
+- The menu and the close button of a session are on its row under the mouse.
+- A session that runs a server shows its address, such as `localhost:4321`. A press opens it.
+- The mouse shows a hand over everything that can be pressed, and an arrow over panels.
+- What lies under the mouse answers softly everywhere, and signs give a little under a press, unless the desktop wants no
+  animations.
+- `row_lines` gives each session one, two or three lines. It replaces `row_details`, which still counts as three.
+
 ## 0.3.0, 31 December 2026
 
 - Arabic inside a command or an English sentence has natural blanks instead of wide gaps, and a word that was cut at the edge is drawn whole in the

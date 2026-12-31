@@ -2,7 +2,7 @@
 // every state, and Arabic text. Run by tools/hidden-screen.sh with -p.
 //
 //   scene [english] [first] [split] [small] [question] [menu] [palette] [found] [writing] [reading]
-//         [peek] [away] [folded] [group0 to group6]
+//         [peek] [away] [folded] [moving] [group0 to group6]
 
 #include <QGuiApplication>
 #include <QProcess>
@@ -184,6 +184,28 @@ int main(int argc, char *argv[])
     talk('4', "/home/me/Notes", "write the release notes", "أضفت الملف CHANGELOG.md إلى المستودع.");
     home.write("home/.bash_history", told("git push --follow-tags\ncargo test export\nnpm run build\nmv تقرير.pdf ملفات/\n"));
     const QByteArray site = told("موقعي");
+    // What was said in those that are open, and what is done or asked now.
+    const auto open = [&](char number, const char *account, const char *asked, const char *said, const char *step) {
+        const QByteArray id = QByteArray("00000000-0000-4000-8000-0000000000a") + number;
+        saveTalk(home, account, id.constData(), "/home/me", told(asked), told(said));
+        const QByteArray name = QByteArray("home/") + account + "/projects/x/" + id + ".jsonl";
+        const QByteArray begun = step ? QByteArray(R"({"type":"assistant","message":{"content":[{"type":"tool_use","id":"s",)") + step + "}]}}\n" : QByteArray();
+        home.write(name.constData(), home.read(name.constData()) + begun);
+    };
+    open('1', ".claude", "أسماء الملفات تظهر مقلوبة داخل الفقرات العربية. أصلحها من فضلك.", "وجدت السبب.",
+         R"("name":"Edit","input":{"file_path":"/home/me/ArticleBody.astro"})");
+    open('3', ".claude-work", "add CSV export to the tide report", "The columns come first.",
+         R"("name":"Bash","input":{"command":"cargo test export","description":"Checking column order"})");
+    open('4', ".claude", "write the release notes", "أصلحت الملفين، ونجحت الاختبارات كلها.", nullptr);
+    if (!wishes.contains(QStringLiteral("palette")) && !wishes.contains(QStringLiteral("found"))) {
+        // Those that are not open belong to the projects here.
+        talk('1', home.path(site.constData()).toUtf8(), "أسماء الملفات تظهر مقلوبة في المقالات", "عزلت اسم الملف عن الفقرة العربية، فعادت النقطة إلى موضعها.");
+        talk('2', home.path("Harbor").toUtf8(), "add CSV export to the tide report", "The export has one row for each page.");
+        talk('3', home.path(site.constData()).toUtf8(), "Astro يبني الصفحات ببطء", "السبب ضغط الصور. نقلته إلى خطوة مستقلة، وحُفظت الملفات الناتجة.");
+        talk('4', home.path("Notes").toUtf8(), "write the release notes", "أضفت الملف CHANGELOG.md إلى المستودع.");
+    }
+    if (wishes.contains(QStringLiteral("moving")))
+        home.write("config/kdeglobals", "[KDE]\nAnimationDurationFactor=1\n");
     const Desk desk;
     if (wishes.contains(QStringLiteral("small")) || wishes.contains(QStringLiteral("narrow")))
         desk.window->resize(1000, 700);
@@ -244,6 +266,10 @@ int main(int argc, char *argv[])
     QTest::qWait(400);
     again();
     QTest::qWait(400);
+    for (int colour = 5; const RowsModel::Row &row : std::vector(work.rows()->rows())) {
+        if (row.kind == RowsModel::Kind::Project)
+            work.setColour(row.id, colour--);
+    }
     work.showAlone(claude);
     work.show(claude);
     // What was said in the one that is done.

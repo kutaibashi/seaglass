@@ -60,6 +60,8 @@ pub(crate) struct Guess {
 
 /// So many of each kind.
 const MOST_GUESSES: usize = 4;
+/// So many of the newest conversations are at hand, open ones among them.
+const NEWEST: usize = 60;
 
 /// What the window asks for. Each is done once, the search first.
 #[derive(Default)]
@@ -78,6 +80,8 @@ struct Wishes {
 struct Shared {
     wishes: Mutex<Wishes>,
     called: Condvar,
+    /// The conversations that changed last, the newest first.
+    newest: Mutex<Vec<TalkFound>>,
     answers: Sender<Found>,
     guesses: Sender<(Typed, Vec<Guess>)>,
 }
@@ -101,8 +105,9 @@ fn work(shared: &Shared, file: &Path, home: &Path) {
     reader.look();
     let mut open: Option<(String, usize)> = None;
     let mut answered = Instant::now();
-    // Whether an answer would be another one now.
+    // Whether an answer would be another one now, and the newest conversations.
     let mut stale = false;
+    let mut moved = true;
     loop {
         let wishes = shared.next(!reader.queue.is_empty(), AGAIN);
         if wishes.over {
@@ -112,6 +117,7 @@ fn work(shared: &Shared, file: &Path, home: &Path) {
             reader.store.clear();
             reader.queue.clear();
             stale = true;
+            moved = true;
         }
         for ran in wishes.ran {
             reader.store.ran(ran);
@@ -123,7 +129,9 @@ fn work(shared: &Shared, file: &Path, home: &Path) {
         }
         let since = reader.looked.elapsed();
         if since >= AGAIN || wishes.clear || (wishes.learn && since >= SOON) {
-            stale |= reader.look();
+            let forgot = reader.look();
+            stale |= forgot;
+            moved |= forgot;
         }
         if wishes.rest {
             open = None;
@@ -134,6 +142,12 @@ fn work(shared: &Shared, file: &Path, home: &Path) {
             stale |= reader.step();
             // Whoever waits wants to know that this is all.
             stale |= reader.queue.is_empty();
+            moved = true;
+        }
+        if moved && reader.queue.is_empty() {
+            let newest = reader.store.talks(None, NEWEST);
+            *lock(&shared.newest) = newest;
+            moved = false;
         }
         let due = reader.queue.is_empty() || answered.elapsed() >= FRESHEN;
         if let Some((text, most)) = open.as_ref().filter(|_| asked || (stale && due)) {
@@ -332,6 +346,7 @@ impl Library {
         let shared = Arc::new(Shared {
             wishes: Mutex::default(),
             called: Condvar::new(),
+            newest: Mutex::default(),
             answers,
             guesses,
         });
@@ -393,6 +408,12 @@ impl Library {
     /// again.
     pub(crate) fn clear(&self) {
         self.ask(|wishes| wishes.clear = true);
+    }
+
+    /// The conversations that changed last, the newest first. Nothing until all
+    /// have been read.
+    pub(crate) fn newest(&self) -> Vec<TalkFound> {
+        lock(&self.shared.newest).clone()
     }
 
     /// Readable when there is an answer to take.
@@ -582,6 +603,37 @@ mod tests {
         assert_eq!(first.folder, Path::new("/home/me/موقعي"));
         assert_eq!(first.title.text, "أصلح أحمد الموقع");
         assert_eq!(found.talks[1].source.conversation, TWO);
+    }
+
+    #[test]
+    fn the_newest_conversations_are_at_hand_without_a_search() {
+        let mut room = Room::new(|home| {
+            talk(home, ".claude", ONE, &line("user", "first"));
+        });
+        let names = |room: &Room| -> Vec<String> {
+            let newest = room.library.newest().into_iter();
+            newest.map(|talk| talk.source.conversation).collect()
+        };
+        let until = |room: &Room, wanted: &[&str]| {
+            let begin = Instant::now();
+            while names(room) != wanted {
+                assert!(begin.elapsed() < LIMIT, "{:?}", names(room));
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        until(&room, &[ONE]);
+        let home = room.folder.path().to_owned();
+        let file = talk(&home, ".claude", TWO, &line("user", "second"));
+        let later = std::time::SystemTime::now() + Duration::from_secs(60);
+        let opened = std::fs::File::options().append(true).open(&file);
+        opened
+            .and_then(|file| file.set_modified(later))
+            .expect("later");
+        room.until("second", |found| found.talks.len() == 1);
+        until(&room, &[TWO, ONE]);
+        std::fs::remove_file(&file).expect("removed");
+        room.until("second", |found| found.talks.is_empty());
+        until(&room, &[ONE]);
     }
 
     #[test]

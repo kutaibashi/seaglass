@@ -49,6 +49,7 @@ Rectangle {
     }
     MouseArea {
         anchors.fill: parent
+        cursorShape: Qt.ArrowCursor
         acceptedButtons: Qt.AllButtons
         onPressed: field.forceActiveFocus()
         onWheel: wheel => wheel.accepted = true
@@ -183,13 +184,12 @@ Rectangle {
             Accessible.name: isCommand ? plain + ", " + how.words : plain
             Accessible.selected: index === outline.current
 
-            Rectangle {
+            Ground {
                 anchors.fill: parent
                 anchors.leftMargin: 6
                 anchors.rightMargin: 6
-                radius: Look.control
-                color: Look.button
-                visible: row.index === outline.current || over.hovered
+                over: row.index === outline.current || under.hovered
+                ink: Look.button
                 border.color: row.index === outline.current ? Look.focus : "transparent"
             }
             FoldSign {
@@ -247,8 +247,8 @@ Rectangle {
                     text: qsTr("Lines: %1").arg(row.many)
                 }
             }
-            HoverHandler {
-                id: over
+            Hand {
+                id: under
             }
             TapHandler {
                 onTapped: {

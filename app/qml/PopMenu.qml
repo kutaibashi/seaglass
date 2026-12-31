@@ -22,6 +22,16 @@ T.Menu {
         clip: interactive
         currentIndex: menu.currentIndex
     }
+    enter: Transition {
+        enabled: Look.moves
+
+        NumberAnimation {
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: 80
+        }
+    }
     background: Rectangle {
         objectName: "menuGround"
         radius: Look.page

@@ -115,6 +115,7 @@ Rectangle {
     }
     MouseArea {
         anchors.fill: parent
+        cursorShape: Qt.ArrowCursor
         acceptedButtons: Qt.AllButtons
         onPressed: panel.takeFocus()
         onWheel: wheel => wheel.accepted = true
@@ -444,6 +445,7 @@ Rectangle {
 
         MouseArea {
             anchors.fill: parent
+            cursorShape: Qt.ArrowCursor
         }
         ColumnLayout {
             id: asked

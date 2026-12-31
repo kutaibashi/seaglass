@@ -17,6 +17,7 @@
 
 #include "bridge/src/lib.rs.h"
 #include "account_limits.h"
+#include "earlier.h"
 #include "colours.h"
 #include "inside.h"
 #include "rows_model.h"
@@ -48,6 +49,11 @@ class Workspace : public QObject, public QQmlParserStatus
     Q_PROPERTY(int dropped READ dropped NOTIFY apartChanged)
     /// The session that has the keyboard, or 0.
     Q_PROPERTY(int focused READ focused NOTIFY changed)
+    /// The last conversations that are not open, and whether they are folded away.
+    Q_PROPERTY(QList<Earlier> earlier READ earlier NOTIFY earlierChanged)
+    Q_PROPERTY(bool earlierFolded READ earlierFolded WRITE setEarlierFolded NOTIFY changed)
+    /// How many lines a session has in the sidebar, from 1 to 3.
+    Q_PROPERTY(int rowLines READ rowLines NOTIFY settingsChanged)
     /// The limits of the accounts of Claude Code in use.
     Q_PROPERTY(QList<AccountLimits> limits READ limits NOTIFY changed)
     /// How many sessions need the person.
@@ -196,6 +202,10 @@ public:
     bool canReopen() const { return m_canReopen; }
     int focused() const { return m_focused; }
     QList<AccountLimits> limits() const { return m_limits; }
+    QList<Earlier> earlier() const { return m_earlier; }
+    bool earlierFolded() const { return m_earlierFolded; }
+    void setEarlierFolded(bool folded);
+    int rowLines() const { return m_rowLines; }
     /// Where a session works now. Claude Code may have gone to another folder
     /// than the one it was started in.
     QString workFolder(int session) const;
@@ -301,7 +311,7 @@ public:
     /// The keys of an act, as people write them.
     Q_INVOKABLE QString keysOf(Workspace::Act act) const;
     /// Goes on with a conversation, or shows it where it runs.
-    void resume(const QString &account, const QString &conversation, const QString &folder);
+    Q_INVOKABLE void resume(const QString &account, const QString &conversation, const QString &folder);
     /// Puts a command at a prompt. The person runs it, or not.
     /// At the prompt of a session, or of the focused one, which is then shown.
     Q_INVOKABLE void putCommand(const QString &line, int session = 0);
@@ -390,6 +400,8 @@ public:
     static QString wordFor(core::StateKind state, bool reply);
     /// How long something is so, or empty with less than nothing.
     static QString sinceWords(int minutes);
+    /// The last thing in a conversation, as a sentence.
+    static QString wordsOf(const core::SessionData &session);
 
     // For the views.
     core::Desk &desk() { return *m_desk; }
@@ -401,6 +413,7 @@ public:
 Q_SIGNALS:
     void changed();
     void apartChanged();
+    void earlierChanged();
     /// A program in a session wants a page shown beside it, or says something
     /// while the person has that session before them.
     void pageWanted(int session, const QUrl &file, const QString &name);
@@ -481,6 +494,9 @@ private:
     Colours m_night = Colours::of(::Tint::Smoke, true);
     Colours m_day = Colours::of(::Tint::Smoke, false);
     int m_scrollback = 0;
+    int m_rowLines = 2;
+    QList<Earlier> m_earlier;
+    bool m_earlierFolded = false;
     QStringList m_extras;
     QString m_aiAddress;
     QString m_aiModel;
