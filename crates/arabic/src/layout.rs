@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use grid::{Line, Role, Screen};
 
+use crate::command::{self, CELL, is_blank, width_of};
 use crate::isolate::{islands, isolates};
-use crate::letters::{Script, script};
 use crate::paragraphs::{self, join, paragraphs};
 use crate::regions::{Region, RegionKind, regions};
 use crate::shapes::undo_fixed_shapes;
@@ -62,6 +62,15 @@ pub struct Row {
     /// So many cells of the next row are drawn here. In `cell_of` they are
     /// counted on behind the last cell of this row.
     pub taken: u16,
+    /// So many cells of the row above are drawn here, in front of its own. They
+    /// begin the word that was cut at that edge, and are counted first: every
+    /// cell of a stretch stands so many places further on.
+    pub led: u16,
+    /// So many of its last cells are drawn by the next row.
+    pub lent: u16,
+    /// The cells of a typed command. Arabic in it is as wide as its letters, and
+    /// what stands behind it follows.
+    pub loose: Range<u16>,
 }
 
 /// What is known of a paragraph that began above the screen.
@@ -138,9 +147,11 @@ pub fn lay_out(screen: &Screen, options: &Options<'_>) -> Vec<Row> {
         }
     }
     let moves = moves(lines, &regions, &texts, options);
+    let leads = leads(lines, &regions, &texts);
+    let (all_regions, all_texts) = (regions, texts);
     let mut rows: Vec<Row> = Vec::with_capacity(lines.len());
     for (index, line) in lines.iter().enumerate() {
-        let (Some(regions), Some(texts)) = (regions.get(index), texts.get(index)) else {
+        let (Some(regions), Some(texts)) = (all_regions.get(index), all_texts.get(index)) else {
             continue;
         };
         let above = rows.last().and_then(|row| row.stretches.last());
@@ -158,9 +169,120 @@ pub fn lay_out(screen: &Screen, options: &Options<'_>) -> Vec<Row> {
                 .filter(|(_, below)| below.given > 0)
                 .map(|(line, below)| (&**line, below.given)),
         };
-        rows.push(lay_out_row(line, regions, texts, &moved));
+        let lead = |row: usize| leads.get(row).copied().unwrap_or_default();
+        let (led, lent) = (lead(index), lead(index + 1));
+        let mut row = if led == 0 && lent == 0 {
+            lay_out_row(line, regions, texts, &moved)
+        } else {
+            let lead = (index.checked_sub(1)).and_then(|above| {
+                let (regions, texts) = (all_regions.get(above)?, all_texts.get(above)?);
+                lead_of(lines.get(above)?, regions, texts, led)
+            });
+            let above = lead.as_ref().map(|lead| (lead.line, led));
+            let new = command::moved(line, above, lent);
+            let kept = line.bytes_of(line.cells.len() - lent).start;
+            let texts = moved_texts(texts, regions, line, kept, lead.as_ref());
+            let regions = command::moved_regions(regions, led);
+            Row {
+                led: column(led),
+                lent: column(lent),
+                ..lay_out_row(&new, &regions, &texts, &moved)
+            }
+        };
+        if row.side == Side::Left {
+            let typed = command::typed(line);
+            // What the row above gave is typed as well.
+            let start = if led > 0 { 0 } else { typed.start };
+            row.loose = column(start)..column(typed.end + led);
+        }
+        rows.push(row);
     }
     rows
+}
+
+/// How many cells each row draws of the one above it, because a word of a
+/// command was cut there.
+fn leads(lines: &[Arc<Line>], regions: &[Vec<Region>], texts: &[Vec<Text>]) -> Vec<usize> {
+    let mut leads = vec![0; lines.len()];
+    let command = |row: usize, last: bool| {
+        let texts = texts.get(row)?;
+        let text = if last { texts.last() } else { texts.first() }?;
+        let regions = regions.get(row)?;
+        let at_edge = text.region == if last { regions.len() - 1 } else { 0 };
+        (at_edge && text.side == Side::Left && !text.listing).then_some(text.paragraph)
+    };
+    // What a row lends makes room for what it is lent.
+    let mut lent = 0;
+    for (row, pair) in lines.windows(2).enumerate().rev() {
+        let ([above, line], Some(lead)) = (pair, leads.get_mut(row + 1)) else {
+            continue;
+        };
+        let same = command(row, true).is_some() && command(row, true) == command(row + 1, false);
+        *lead = same
+            .then(|| command::led(above, line, lent))
+            .flatten()
+            .unwrap_or_default();
+        lent = *lead;
+    }
+    leads
+}
+
+/// The beginning of a word that the next row draws.
+struct Lead<'a> {
+    /// The line it stands in.
+    line: &'a Line,
+    /// How long it is, in bytes.
+    length: usize,
+    /// The parts of it that belong to a quote that reads from the right.
+    quotes: Vec<Range<usize>>,
+}
+
+/// The last `led` cells of a row.
+fn lead_of<'a>(line: &'a Line, regions: &[Region], texts: &[Text], led: usize) -> Option<Lead<'a>> {
+    let text = texts.last().filter(|_| led > 0)?;
+    let start = regions.get(text.region)?.bytes(line).start;
+    let cut = line.bytes_of(line.cells.len() - led).start;
+    let quotes = (text.right_quotes.iter())
+        .map(|quote| (start + quote.start).max(cut) - cut..(start + quote.end).max(cut) - cut)
+        .filter(|quote| !quote.is_empty())
+        .collect();
+    Some(Lead {
+        line,
+        length: line.text.len() - cut,
+        quotes,
+    })
+}
+
+/// The texts of a line that got a lead, and whose own text ends at `kept` now.
+fn moved_texts(
+    texts: &[Text],
+    regions: &[Region],
+    line: &Line,
+    kept: usize,
+    lead: Option<&Lead<'_>>,
+) -> Vec<Text> {
+    let moved = |text: &Text| {
+        let start = (regions.get(text.region)).map_or(0, |region| region.bytes(line).start);
+        let lead = lead.filter(|_| text.region == 0);
+        let further = lead.map_or(0, |lead| lead.length);
+        let most = kept.saturating_sub(start);
+        let own = text.right_quotes.iter();
+        let own = own.map(|quote| quote.start.min(most) + further..quote.end.min(most) + further);
+        let mut right_quotes: Vec<Range<usize>> =
+            lead.map(|lead| lead.quotes.clone()).unwrap_or_default();
+        for quote in own.filter(|quote| !quote.is_empty()) {
+            match right_quotes.last_mut() {
+                // The quote was cut together with the word.
+                Some(last) if last.end == quote.start => last.end = quote.end,
+                _ => right_quotes.push(quote),
+            }
+        }
+        Text {
+            right_quotes,
+            ..*text
+        }
+    };
+    texts.iter().map(moved).collect()
 }
 
 /// How a row goes on with a line that did not fit in the one above.
@@ -232,39 +354,12 @@ fn moves(
 
 /// How many cells of a line finish the last word of the line above.
 fn rest_of_word(above: &Line, line: &Line) -> Option<usize> {
-    let is_blank = |line: &Line, cell: usize| line.text_of(cell).starts_with(char::is_whitespace);
     if is_blank(above, above.cells.len().checked_sub(1)?) {
         return None;
     }
     (0..line.cells.len())
         .find(|cell| is_blank(line, *cell))
         .filter(|rest| *rest > 0)
-}
-
-/// The width of a cell in the measure of `width_of`.
-const CELL: usize = 100;
-
-/// About how wide some cells of a flow are drawn, rather too much than too
-/// little. The window has the last word: it can set a row a little narrower.
-fn width_of(line: &Line, cells: Range<usize>) -> usize {
-    const LETTER: usize = 85;
-    const BLANK: usize = 45;
-    let is_arabic = |cell: usize| {
-        let letter = line.text_of(cell).chars().next();
-        letter.is_some_and(|letter| script(letter) == Script::Rtl)
-    };
-    cells
-        .map(|cell| {
-            let beside = || is_arabic(cell + 1) || cell.checked_sub(1).is_some_and(is_arabic);
-            if is_arabic(cell) {
-                LETTER
-            } else if line.text_of(cell) == " " && beside() {
-                BLANK
-            } else {
-                CELL
-            }
-        })
-        .sum()
 }
 
 /// What its paragraph says about one text region.
@@ -288,6 +383,9 @@ fn as_received(line: &Line) -> Row {
         side: Side::Left,
         given: 0,
         taken: 0,
+        led: 0,
+        lent: 0,
+        loose: 0..0,
     }
 }
 
@@ -338,6 +436,7 @@ fn lay_out_row(line: &Line, regions: &[Region], texts: &[Text], moved: &Moved<'_
             Side::Left
         }
     };
+    let typed = (line.cells.first()).is_some_and(|cell| cell.role == Role::Input);
     let mut stretches = Stretches::new(line);
     let mut row = Row {
         stretches: Vec::new(),
@@ -345,6 +444,9 @@ fn lay_out_row(line: &Line, regions: &[Region], texts: &[Text], moved: &Moved<'_
         side: Side::Left,
         given: column(moved.given),
         taken: column(moved.taken.map_or(0, |(_, cells)| cells)),
+        led: 0,
+        lent: 0,
+        loose: 0..0,
     };
     for (index, region) in regions.iter().enumerate() {
         let bytes = region.bytes(line);
@@ -377,8 +479,13 @@ fn lay_out_row(line: &Line, regions: &[Region], texts: &[Text], moved: &Moved<'_
                 .filter(|quote| quote.start < quote.end)
                 .map(|quote| quote.start - part.start..quote.end - part.start)
                 .collect();
+            // A quote that was broken at a blank would seem to be moved in.
+            let goes_on = typed && part.start == 0 && quotes.first().is_some_and(|q| q.start == 0);
             for island in islands(&line.text[part.clone()], &quotes) {
-                let island = part.start + island.start..part.start + island.end;
+                let mut island = part.start + island.start..part.start + island.end;
+                if goes_on && line.text[..island.start].trim_start().is_empty() {
+                    island.start = 0;
+                }
                 stretches.add(next..island.start, Kind::Grid, &[]);
                 next = island.end;
                 let marks = isolates(&line.text[island.clone()]);
@@ -841,6 +948,73 @@ mod tests {
             shown(&rows[1]),
             [(Kind::Island, "Qt بلا مشكلة"), (Kind::Grid, "' | wc")]
         );
+    }
+
+    /// Rows of a typed command, as wide as the first one.
+    fn command(texts: &[&str]) -> Vec<Row> {
+        let mut screen = wrapped(texts);
+        for line in &mut screen.lines {
+            for cell in &mut Arc::make_mut(line).cells {
+                cell.role = Role::Input;
+            }
+        }
+        for cell in &mut Arc::make_mut(&mut screen.lines[0]).cells[..2] {
+            cell.role = Role::Prompt;
+        }
+        rows(&screen)
+    }
+
+    #[test]
+    fn a_word_of_a_command_is_drawn_whole_in_the_next_row() {
+        let rows = command(&["$ echo 'مرحبا هذه Qt على W", "indows مرحبا' | wc"]);
+        assert_eq!((rows[0].led, rows[0].lent), (0, 1));
+        assert_eq!((rows[1].led, rows[1].lent), (1, 0));
+        assert_eq!(
+            shown(&rows[0]),
+            [
+                (Kind::Grid, "$ echo '"),
+                (Kind::Island, "مرحبا هذه Qt على"),
+                (Kind::Grid, "")
+            ]
+        );
+        // It is one quote, wherever it was cut.
+        assert_eq!(
+            shown(&rows[1]),
+            [(Kind::Island, "Windows مرحبا"), (Kind::Grid, "' | wc")]
+        );
+        assert_eq!(rows[1].stretches[0].cells, 0..13);
+        assert_eq!(rows[1].stretches[0].cell_of[..3], [0, 1, 2]);
+        assert_eq!(
+            (rows[0].loose.clone(), rows[1].loose.clone()),
+            (2..26, 0..27)
+        );
+    }
+
+    #[test]
+    fn a_word_of_a_command_finds_room_in_every_row() {
+        let rows = command(&[
+            "$ echo مرحبا يا عالم مر",
+            "حبا يا عالم مرحبا يا عا",
+            "لم | wc",
+        ]);
+        let leads: Vec<_> = rows.iter().map(|row| (row.led, row.lent)).collect();
+        assert_eq!(leads, [(0, 2), (2, 2), (2, 0)]);
+        assert_eq!(shown(&rows[1])[0], (Kind::Island, "مرحبا يا عالم مرحبا يا"));
+        assert_eq!(shown(&rows[2])[0], (Kind::Island, "عالم"));
+    }
+
+    #[test]
+    fn a_quote_broken_at_a_blank_is_not_moved_in() {
+        let rows = command(&["$ echo 'مرحبا يا عالم", " هذه تجربة' | wc"]);
+        let first = &rows[1].stretches[0];
+        assert_eq!((first.kind, first.cells.clone()), (Kind::Island, 0..10));
+        assert_eq!(first.text, " هذه تجربة");
+    }
+
+    #[test]
+    fn what_was_printed_keeps_its_cells() {
+        let row = row("Hello my dear مرحبا بكم world");
+        assert_eq!((row.led, row.lent, row.loose), (0, 0, 0..0));
     }
 
     #[test]

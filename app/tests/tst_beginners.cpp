@@ -198,6 +198,37 @@ private Q_SLOTS:
         QVERIFY(taken.size() >= 2);
     }
 
+    void theCommandStaysInSight_data()
+    {
+        QTest::addColumn<int>("lines");
+        // At the top, where there is nearly no room below, and at the lower edge.
+        for (const int lines : {0, 6, 9, 11, 40})
+            QTest::addRow("%d lines above", lines) << lines;
+    }
+    void theCommandStaysInSight()
+    {
+        QFETCH(int, lines);
+        const Home home;
+        with(home, "careful = true\nguide = true\n");
+        home.write("home/old/a.txt", "a");
+        const Desk desk;
+        QVERIFY(ready(desk));
+        if (lines > 0) {
+            type(desk, QStringLiteral("seq %1").arg(lines));
+            QTRY_VERIFY(textRows(desk.view).contains(QString::number(lines)));
+        }
+        type(desk, QStringLiteral("rm -r old"));
+        const QQuickItem *notice = desk.item("notice");
+        QTRY_VERIFY(notice->isVisible());
+        desk.settle(notice);
+        const QRectF box = notice->mapRectToScene({0, 0, notice->width(), notice->height()});
+        const double from = desk.view->typedFrom();
+        QVERIFY(from >= 0);
+        const QRectF command = desk.view->mapRectToScene({0, from, desk.view->width(), desk.view->filled() - from});
+        QVERIFY2(!box.intersects(command), qPrintable(QStringLiteral("%1 to %2, over %3 to %4").arg(box.top()).arg(box.bottom()).arg(command.top()).arg(command.bottom())));
+        QVERIFY(box.top() >= 0 && box.bottom() <= desk.window->height());
+    }
+
     void theBinIsPutInItsPlace()
     {
         if (QStandardPaths::findExecutable(QStringLiteral("gio")).isEmpty())

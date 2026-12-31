@@ -59,6 +59,7 @@ public:
         int cell = 0;
         char32_t sign = 0;
         QColor colour;
+        double x = 0;
     };
     /// Neighbouring cells with a colour behind, under or through them.
     struct Band
@@ -91,6 +92,11 @@ public:
     /// So many cells of the next row are drawn here. They are counted on behind
     /// the last cell of this one, wherever a cell is asked for or told.
     int taken() const { return m_taken; }
+    /// So many cells of the row above are drawn here, before the first of its
+    /// own. They are counted first, wherever a cell is asked for or told.
+    int led() const { return m_led; }
+    /// So many of its last cells are drawn by the row below.
+    int lent() const { return m_lent; }
     /// It is what the person said to Claude. Its ground is left to the view,
     /// which lays one band behind all lines of a message.
     bool isOwn() const { return m_own; }
@@ -137,6 +143,15 @@ private:
         /// How many cells the text is moved in from the right.
         int inset = 0;
         bool flows = false;
+        /// Where it is drawn.
+        double left = 0;
+        double right = 0;
+    };
+    /// From a cell on, how far everything stands from its place on the grid.
+    struct Shift
+    {
+        int from = 0;
+        double by = 0;
     };
     struct Interval
     {
@@ -152,12 +167,21 @@ private:
         std::vector<QString> shown;
     };
     const Look &lookOf(int cell) const;
+    /// Places all letters. Arabic in a command gets so much of its room.
+    void place(const core::RowData &row, double share);
+    /// The left edge of a cell. In a command it moves with the words before it.
+    double edgeOf(int cell) const;
+    /// Whether some cells belong to a command, and need not keep to the grid.
+    bool isLoose(int from, int to) const { return from >= m_looseFrom && to <= m_looseTo; }
+    /// The width of the row.
+    double wide() const { return (m_columns - m_led) * m_style.cell; }
     void addGrid(const QString &text, const std::vector<quint16> &cellOf, int end);
-    void addRunning(const QString &text, const std::vector<quint16> &cellOf, const Running &running);
+    void addRunning(const QString &text, const std::vector<quint16> &cellOf, Running running, double share);
     /// Lays out a text that may hold Arabic. `room` 0 means as wide as it likes.
     /// `fills` widens the blanks until the text fills its room.
-    void addText(const QString &text, std::vector<quint16> cellOf, bool rightToLeft, double left, double room,
-                 Qt::Alignment side, bool fills);
+    /// Tells how wide it is.
+    double addText(const QString &text, std::vector<quint16> cellOf, bool rightToLeft, double left, double room,
+                   Qt::Alignment side, bool fills);
     /// The gaps are what a blank is wider or narrower than a cell.
     std::unique_ptr<QTextLayout> layOut(const QString &text, const std::vector<quint16> &cellOf, bool rightToLeft,
                                         double scale, double latinGap, double arabicGap) const;
@@ -172,6 +196,11 @@ private:
     int m_columns = 0;
     int m_given = 0;
     int m_taken = 0;
+    int m_led = 0;
+    int m_lent = 0;
+    int m_looseFrom = 0;
+    int m_looseTo = 0;
+    std::vector<Shift> m_shifts;
     bool m_startsRight = false;
     bool m_own = false;
     std::vector<Look> m_looks;

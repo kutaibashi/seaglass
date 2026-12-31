@@ -179,8 +179,8 @@ QSGNode *RowPainter::paintBorders(const RowLayout &row) const
     };
     for (const RowLayout::Border &border : row.borders()) {
         // Whole pixels, and neighbours share their edge.
-        const double left = std::round(border.cell * m_style.cell * m_ratio);
-        const double right = std::round((border.cell + 1) * m_style.cell * m_ratio);
+        const double left = std::round(border.x * m_ratio);
+        const double right = std::round((border.x + m_style.cell) * m_ratio);
         add(borderShape(border.sign, {left, 0, right - left, std::round(m_style.line * m_ratio)}, light), border.colour);
     }
     const double thick = light / m_ratio;

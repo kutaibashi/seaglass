@@ -86,6 +86,8 @@ class TerminalView : public QQuickItem
     Q_PROPERTY(QRectF currentArea READ currentArea NOTIFY currentAreaChanged)
     /// Where the last row with anything on it ends.
     Q_PROPERTY(double filled READ filled NOTIFY filledChanged)
+    /// Where the prompt begins at which something is typed, or -1.
+    Q_PROPERTY(double typedFrom READ typedFrom NOTIFY filledChanged)
     /// All rows of the output, how many are above the visible ones, and how many
     /// are visible.
     Q_PROPERTY(int rowsTotal READ rowsTotal NOTIFY placeChanged)
@@ -233,6 +235,7 @@ public:
     /// The current one, or empty when it is out of sight.
     QRectF currentArea() const;
     double filled() const { return m_filled; }
+    double typedFrom() const { return m_typedRow < 0 ? -1 : m_typedRow * m_style.line; }
     /// The pictures of the program, as far as they are inside the text.
     QList<ShownPicture> pictures() const;
     /// Where text on its way to the program is shown. Empty without any.
@@ -371,6 +374,8 @@ private:
     Colours colours() const;
     /// Where the cursor stands, whether it shows or not.
     QRectF cursorArea() const;
+    /// The row that draws the letter at the cursor, and its cell there.
+    std::pair<int, int> cursorPlace() const;
 
     Workspace *m_workspace = nullptr;
     /// Where all of the text goes when it comes, and whether the editor opens it.
@@ -489,6 +494,7 @@ private:
     QString m_aboveAnswers;
     QDeadlineTimer m_answersRest;
     int m_prompt = -1;
+    int m_typedRow = -1;
     /// The first of two letters.
     QString m_hintBegun;
     bool m_keepsOnTop = false;

@@ -135,6 +135,35 @@ private Q_SLOTS:
         QFAIL("no word was cut");
     }
 
+    void aWordCutInACommandIsSelectedWhereItIsDrawn()
+    {
+        const QString prompt = QStringLiteral("\x1b]133;A\x1b\\$ \x1b]133;B\x1b\\");
+        for (int more = 0; more < 12; ++more) {
+            const QString text = QStringLiteral("$ echo '") + QString(more, u'س') + QStringLiteral(" مرحبا يا عالم مرحبا يا عالم مرحبا يا عالم مرحبا على Seaglass وعلى Windows كذلك'");
+            Pointer pointer(QString(text).replace(0, 2, prompt));
+            QVERIFY(pointer.shows(30));
+            const RowLayout *first = pointer.view.rowAt(0);
+            const int columns = first->columns();
+            const int lent = first->lent();
+            if (lent < 2)
+                continue;
+            const auto below = [&](int cell) {
+                return pointer.view.rowAt(1)->letterOf(cell).translated(0, pointer.view.rowAt(1)->letterOf(0).height()).center().toPoint();
+            };
+            // The beginning of the word is in the row below, and belongs to the one above.
+            pointer.drag(below(0), below(lent));
+            QCOMPARE(pointer.copy(), text.sliced(columns - lent, lent + 1));
+            const QList<QRectF> areas = pointer.view.selectedAreas();
+            QVERIFY(!areas.isEmpty());
+            for (const QRectF &area : areas)
+                QVERIFY(area.top() > 0);
+            pointer.drag(pointer.on(0), below(static_cast<int>(text.size()) - columns + lent - 1));
+            QCOMPARE(pointer.copy(), text);
+            return;
+        }
+        QFAIL("no word was cut");
+    }
+
     void theSelectedLettersAreMarked()
     {
         Pointer pointer(Mixed);

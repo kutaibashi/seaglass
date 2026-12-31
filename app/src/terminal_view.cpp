@@ -483,8 +483,9 @@ void TerminalView::show(const core::Frame &frame)
     int last = static_cast<int>(m_rows.size()) - 1;
     while (last > m_cursor.row && (!rowAt(last) || rowAt(last)->shownOrder().trimmed().isEmpty()))
         --last;
-    if (const double filled = (last + 1) * m_style.line; filled != m_filled) {
+    if (const double filled = (last + 1) * m_style.line; filled != m_filled || frame.typed_row != m_typedRow) {
         m_filled = filled;
+        m_typedRow = frame.typed_row;
         Q_EMIT filledChanged();
     }
     if (const QString title = toQt(frame.title); title != m_title) {
@@ -522,6 +523,7 @@ Spoken TerminalView::readScreen() const
     Spoken screen;
     // Without the empty rows below the cursor.
     qsizetype end = 0;
+    const auto [cursorRow, cursorCell] = cursorPlace();
     for (int row = 0; row < static_cast<int>(m_rows.size()); ++row) {
         if (row > 0)
             screen.text += u'\n';
@@ -529,13 +531,13 @@ Spoken TerminalView::readScreen() const
         const RowLayout::Reading reading = layout ? layout->reading() : RowLayout::Reading();
         const qsizetype start = screen.text.size();
         screen.text += reading.text;
-        if (row == m_cursor.row) {
-            const auto before = std::ranges::lower_bound(reading.cellOf, m_cursor.cell) - reading.cellOf.begin();
-            const int blanks = before < reading.text.size() ? 0 : m_cursor.cell - (reading.cellOf.empty() ? 0 : reading.cellOf.back() + 1);
+        if (row == cursorRow) {
+            const auto before = std::ranges::lower_bound(reading.cellOf, cursorCell) - reading.cellOf.begin();
+            const int blanks = before < reading.text.size() ? 0 : cursorCell - (reading.cellOf.empty() ? 0 : reading.cellOf.back() + 1);
             screen.text += QString(std::max(0, blanks), u' ');
             screen.cursor = static_cast<int>(start + before) + std::max(0, blanks);
         }
-        if (row <= m_cursor.row || !reading.text.isEmpty())
+        if (row <= cursorRow || !reading.text.isEmpty())
             end = screen.text.size();
     }
     screen.text.truncate(end);
@@ -578,7 +580,7 @@ QRectF TerminalView::spokenArea(int at) const
     // Behind the letters stand the blanks before the cursor.
     const int cell = place < cells.size() ? cells[place]
                                           : (cells.empty() ? 0 : cells.back() + 1) + static_cast<int>(place - cells.size());
-    return layout->letterOf(std::clamp(cell, 0, std::max(0, m_columns + layout->taken() - 1))).translated(0, row * m_style.line);
+    return layout->letterOf(std::clamp(cell, 0, std::max(0, m_columns + layout->led() + layout->taken() - 1))).translated(0, row * m_style.line);
 }
 
 int TerminalView::spokenAt(const QPointF &place) const
@@ -718,23 +720,36 @@ QRectF TerminalView::composingArea() const
 {
     if (m_composing.isEmpty())
         return {};
-    const RowLayout *layout = rowAt(m_cursor.row);
+    const RowLayout *layout = rowAt(cursorPlace().first);
     const QRectF cursor = cursorArea();
     const double wide = static_cast<double>(composingRow(m_composing, m_style).look_of.size()) * m_style.cell;
     const double left = layout && layout->startsRight() ? cursor.right() - wide : cursor.left();
     return {std::clamp(left, 0.0, std::max(0.0, width() - wide)), cursor.top(), wide, m_style.line};
 }
 
-QRectF TerminalView::cursorArea() const
+std::pair<int, int> TerminalView::cursorPlace() const
 {
     const RowLayout *layout = rowAt(m_cursor.row);
     if (!layout)
+        return {m_cursor.row, m_cursor.cell};
+    // The row below draws the end of this one, before its own letters.
+    const int kept = m_columns - layout->lent();
+    if (layout->lent() > 0 && m_cursor.cell >= kept)
+        return {m_cursor.row + 1, m_cursor.cell - kept};
+    return {m_cursor.row, m_cursor.cell + layout->led()};
+}
+
+QRectF TerminalView::cursorArea() const
+{
+    const auto [row, cell] = cursorPlace();
+    const RowLayout *layout = rowAt(row);
+    if (!layout)
         return {};
-    const double y = m_cursor.row * m_style.line;
+    const double y = row * m_style.line;
     if (m_cursor.block)
-        return layout->letterOf(m_cursor.cell).translated(0, y);
+        return layout->letterOf(cell).translated(0, y);
     constexpr double Width = 2;
-    const double x = layout->cursorX(m_cursor.cell) - Width / 2;
+    const double x = layout->cursorX(cell) - Width / 2;
     return {std::clamp(x, 0.0, std::max(0.0, width() - Width)), y, Width, m_style.line};
 }
 
@@ -1070,9 +1085,15 @@ QList<QRectF> TerminalView::areasOf(int row, int from, int to) const
             areas.append(area.translated(0, at * m_style.line));
     };
     // Those that finish a word of the row above are drawn there.
-    const int given = rowAt(row) ? rowAt(row)->given() : 0;
+    const RowLayout *here = rowAt(row);
+    const int given = here ? here->given() : 0;
     add(row - 1, m_columns + from, m_columns + std::min(to, given));
-    add(row, std::max(from, given), std::min(to, m_columns));
+    // Those before the first cell are the end of the row above, and those of its
+    // own end stand in the row below.
+    const int led = here ? here->led() : 0;
+    const int kept = m_columns - (here ? here->lent() : 0);
+    add(row, std::max(from, given) + led, std::min(to, kept) + led);
+    add(row + 1, std::max(from, kept) - kept, std::min(to, m_columns) - kept);
     return areas;
 }
 
@@ -1335,10 +1356,16 @@ core::MouseEvent TerminalView::mouseAt(QPointF at, core::MouseKind kind, core::M
     event.row = static_cast<quint16>(row);
     event.cell = static_cast<quint16>(layout ? std::max(0, layout->cellAt(at.x())) : 0);
     event.after = layout && layout->isPastMiddle(event.cell, at.x());
-    // The end of a word may belong to the row below.
-    if (event.cell >= m_columns && row < last) {
-        event.cell = static_cast<quint16>(event.cell - m_columns);
+    // The end of a word may belong to the row below, and its beginning to the
+    // one above.
+    if (const int led = layout ? layout->led() : 0; led > event.cell) {
+        event.cell = static_cast<quint16>(m_columns - led + event.cell);
+        --event.row;
+    } else if (event.cell - led >= m_columns && row < last) {
+        event.cell = static_cast<quint16>(event.cell - led - m_columns);
         ++event.row;
+    } else {
+        event.cell = static_cast<quint16>(event.cell - led);
     }
     event.clicks = m_click.count;
     // Claude Code has no use for these two, so they do the same as elsewhere.

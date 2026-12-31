@@ -91,6 +91,18 @@ No Arabic word is cut at the edge while its row has room, and a line goes on bel
     window row_layout aFinishedWordKeepsItsColours
     window row_layout aLineThatGoesOnStartsBelowItsText
     window mouse aFinishedWordIsSelectedWhereItIsDrawn
+Arabic in a command has natural blanks, and a word cut at the edge is drawn whole below
+    core arabic command
+    core arabic layout::a_word_of_a_command_is_drawn_whole_in_the_next_row
+    core arabic layout::a_word_of_a_command_finds_room_in_every_row
+    core arabic layout::a_quote_broken_at_a_blank_is_not_moved_in
+    core arabic layout::what_was_printed_keeps_its_cells
+    core bridge view::a_word_that_goes_to_the_next_row_brings_its_looks
+    window row_layout arabicInACommandHasTheBlanksOfItsFont
+    window row_layout whatAShellPutsAtTheEdgeStaysThere
+    window row_layout aWordCutInACommandIsDrawnWholeBelow
+    window row_layout aRowThatGetsAWordStaysInsideItsEdge
+    window mouse aWordCutInACommandIsSelectedWhereItIsDrawn
 Arabic has the blanks, full stops and signs of its font, and stays inside its box
     window row_layout blanksInAnArabicSentenceAreThoseOfItsFont
     window row_layout aSentenceThatEndsWithAFileNameEndsRightThere
@@ -1004,6 +1016,7 @@ Commands that can't be undone wait for a second word, and the bin is offered ins
     window beginners deletingWaitsForASecondWord
     window beginners theBinIsPutInItsPlace
     window beginners theAnswersFitIntoANarrowWindow
+    window beginners theCommandStaysInSight
     window command_box whatCannotBeUndoneWaitsHereToo
 What Claude Code asks permission for is put in plain words
     core claude asked

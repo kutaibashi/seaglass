@@ -823,10 +823,24 @@ Rectangle {
         width: Math.min(implicitWidth, parent.width - 2 * x)
     }
     Column {
+        id: asked
+
+        readonly property real lowest: parent.height - height - 24 - panel.lifted
+        readonly property real shownFrom: holder.y + view.y
+        /// The command a question is about stays in sight.
+        readonly property bool covers: notice.stops && !commands.visible && view.typedFrom >= 0 && lowest < shownFrom + view.filled + 8
+
         LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
         LayoutMirroring.childrenInherit: true
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 24 + panel.lifted
+        y: {
+            if (!covers)
+                return lowest;
+            const below = shownFrom + view.filled + 8;
+            if (below + height + 8 <= parent.height - panel.lifted)
+                return below;
+            const above = shownFrom + view.typedFrom - height - 8;
+            return above >= header.height + 8 ? above : lowest;
+        }
         anchors.horizontalCenter: parent.horizontalCenter
         width: parent.width
         spacing: 12
@@ -852,6 +866,8 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
         }
         Notice {
+            id: notice
+
             view: view
             anchors.horizontalCenter: parent.horizontalCenter
         }

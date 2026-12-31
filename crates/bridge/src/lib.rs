@@ -105,10 +105,14 @@ mod ffi {
         /// See `arabic::layout::Row`.
         given: u16,
         taken: u16,
+        led: u16,
+        lent: u16,
+        loose_from: u16,
+        loose_to: u16,
         stretches: Vec<StretchData>,
         looks: Vec<LookData>,
         /// For every cell, its place in `looks`. Those taken from the next row
-        /// stand at the end.
+        /// stand at the end, and those of the row above at the beginning.
         look_of: Vec<u16>,
     }
 
@@ -175,6 +179,8 @@ mod ffi {
         /// What is being typed at the prompt, and whether the shell asks for more.
         typed: String,
         typing_more: bool,
+        /// The row where that prompt begins, or -1.
+        typed_row: i32,
         asked: WishData,
         on_top_row: u32,
         /// The Left and Right keys go the other way in this paragraph.

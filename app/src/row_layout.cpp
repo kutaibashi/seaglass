@@ -273,6 +273,10 @@ RowLayout::RowLayout(const core::RowData &row, const Style &style)
     , m_columns(static_cast<int>(row.look_of.size()) - row.taken)
     , m_given(row.given)
     , m_taken(row.taken)
+    , m_led(row.led)
+    , m_lent(row.lent)
+    , m_looseFrom(row.loose_from)
+    , m_looseTo(row.loose_to)
     , m_startsRight(row.right)
 {
     const quint32 own = style.tellsOwn ? ownGround(row, style.colours) : 0;
@@ -316,14 +320,54 @@ RowLayout::RowLayout(const core::RowData &row, const Style &style)
         m_looks.push_back({style.colours.text, style.colours.text, QColor()});
     m_lookOf.assign(row.look_of.begin(), row.look_of.end());
 
+    place(row, 1);
+    if (m_led == 0)
+        return;
+    // The word from the row above may be wider than was guessed.
+    int last = 0;
+    for (const Piece &piece : m_pieces) {
+        const QString text = piece.text->text();
+        for (qsizetype at = 0; at < text.size(); ++at) {
+            if (text[at] != u' ')
+                last = std::max<int>(last, piece.cellOf[static_cast<std::size_t>(at)]);
+        }
+    }
+    const Running *running = runningAt(last);
+    const double end = running ? running->right : edgeOf(last + 1);
+    double arabic = 0;
+    for (const Running &part : m_running)
+        arabic += part.right - part.left;
+    if (end > wide() + 0.01 && arabic > 0)
+        place(row, std::max(0.5, 1 - (end - wide()) / arabic));
+}
+
+void RowLayout::place(const core::RowData &row, double share)
+{
+    m_pieces.clear();
+    m_running.clear();
+    m_borders.clear();
+    m_halves.clear();
+    m_shifts.clear();
     for (const core::StretchData &stretch : row.stretches) {
         const QString text = QString::fromUtf8(stretch.text.data(), static_cast<qsizetype>(stretch.text.size()));
         const std::vector<quint16> cellOf(stretch.cell_of.begin(), stretch.cell_of.end());
         if (stretch.kind == core::Kind::Grid)
             addGrid(text, cellOf, stretch.end);
         else
-            addRunning(text, cellOf, {stretch.start, stretch.body, stretch.end, stretch.inset, stretch.kind == core::Kind::Flow});
+            addRunning(text, cellOf, {stretch.start, stretch.body, stretch.end, stretch.inset, stretch.kind == core::Kind::Flow}, share);
     }
+}
+
+double RowLayout::edgeOf(int cell) const
+{
+    double by = 0;
+    if (cell < m_looseTo || m_looseTo >= m_columns) {
+        for (const Shift &shift : m_shifts) {
+            if (shift.from <= cell)
+                by = shift.by;
+        }
+    }
+    return cell * m_style.cell + by;
 }
 
 const RowLayout::Look &RowLayout::lookOf(int cell) const
@@ -358,36 +402,50 @@ void RowLayout::addGrid(const QString &text, const std::vector<quint16> &cellOf,
         if (isPlain(letter)) {
             // As many letters as the font sets evenly, in one piece.
             std::size_t to = next;
-            while (to < size && cellOf[to] == cellOf[to - 1] + 1 && isPlain(part(to, letterEnd(to)))
+            while (to < size && cellOf[to] == cellOf[to - 1] + 1 && cellOf[to] != m_looseTo && isPlain(part(to, letterEnd(to)))
                    && lookOf(cellOf[to]) == look)
                 ++to;
             const QString run = part(at, to).toString();
             addText(run, {cellOf.begin() + static_cast<std::ptrdiff_t>(at), cellOf.begin() + static_cast<std::ptrdiff_t>(to)},
-                    false, cell * m_style.cell, 0, Qt::AlignLeft, false);
+                    false, edgeOf(cell), 0, Qt::AlignLeft, false);
             at = to;
             continue;
         }
         const QList<uint> signs = letter.toUcs4();
         if (signs.size() == 1 && isBorder(signs[0])) {
-            m_borders.append({cell, signs[0], look.shape});
+            m_borders.append({cell, signs[0], look.shape, edgeOf(cell)});
         } else {
             // Another font draws it, which knows nothing of our cells.
             const int after = next < size ? cellOf[next] : end;
             for (int half = cell + 1; half < after; ++half)
                 m_halves.push_back(half);
-            addText(letter.toString(), std::vector<quint16>(next - at, cellOf[at]), false, cell * m_style.cell,
+            addText(letter.toString(), std::vector<quint16>(next - at, cellOf[at]), false, edgeOf(cell),
                     (after - cell) * m_style.cell, Qt::AlignHCenter, false);
         }
         at = next;
     }
 }
 
-void RowLayout::addRunning(const QString &text, const std::vector<quint16> &cellOf, const Running &running)
+void RowLayout::addRunning(const QString &text, const std::vector<quint16> &cellOf, Running running, double share)
 {
+    running.left = edgeOf(running.start);
+    running.right = running.left + (running.end - running.start) * m_style.cell;
+    if (!running.flows && isLoose(running.start, running.end)) {
+        // As wide as its words. What stands behind it follows.
+        double room = running.right - running.left;
+        if (share < 1)
+            room = std::min(room, addText(text, cellOf, true, running.left, room, Qt::AlignLeft, false) * share);
+        if (share < 1)
+            m_pieces.pop_back();
+        running.right = running.left + addText(text, cellOf, true, running.left, room, Qt::AlignLeft, false);
+        m_running.push_back(running);
+        m_shifts.push_back({running.end, running.right - running.end * m_style.cell});
+        return;
+    }
     m_running.push_back(running);
     const auto split = std::lower_bound(cellOf.begin(), cellOf.end(), static_cast<quint16>(running.body));
     const auto length = static_cast<qsizetype>(split - cellOf.begin());
-    const double right = running.end * m_style.cell;
+    const double right = running.right;
     const double bodyRight = right - running.inset * m_style.cell;
 
     // The marker keeps its cells, counted from the right.
@@ -401,16 +459,16 @@ void RowLayout::addRunning(const QString &text, const std::vector<quint16> &cell
         addText(sign, {first, after}, true, right - (end - running.start) * m_style.cell, (end - *first) * m_style.cell,
                 Qt::AlignHCenter, false);
     }
-    const double left = running.start * m_style.cell;
+    const double left = running.left;
     addText(text.sliced(length), {split, cellOf.end()}, true, left, bodyRight - left,
             running.flows ? Qt::AlignRight : Qt::AlignHCenter, !running.flows);
 }
 
-void RowLayout::addText(const QString &text, std::vector<quint16> cellOf, bool rightToLeft, double left, double room,
-                        Qt::Alignment side, bool fills)
+double RowLayout::addText(const QString &text, std::vector<quint16> cellOf, bool rightToLeft, double left, double room,
+                          Qt::Alignment side, bool fills)
 {
     if (text.isEmpty())
-        return;
+        return 0;
     // What a blank is wider or narrower than a cell.
     double latinGap = 0;
     double arabicGap = fills ? 0 : m_style.blank - m_style.cell;
@@ -453,6 +511,7 @@ void RowLayout::addText(const QString &text, std::vector<quint16> cellOf, bool r
     if (side == Qt::AlignHCenter && !fills)
         baseline -= (1 - scale) * QFontMetricsF(m_style.latin).capHeight() / 2;
     m_pieces.push_back({std::move(layout), x - line.naturalTextRect().left(), baseline, std::move(cellOf)});
+    return width;
 }
 
 std::unique_ptr<QTextLayout> RowLayout::layOut(const QString &text, const std::vector<quint16> &cellOf,
@@ -543,10 +602,14 @@ const RowLayout::Places &RowLayout::places() const
     Places places{std::vector<Interval>(columns), std::vector<Interval>(columns), std::vector<QString>(columns)};
     for (int cell = 0; cell < endOfCells(); ++cell) {
         const auto index = static_cast<std::size_t>(cell);
-        places.letters[index] = {cell * m_style.cell, (cell + 1) * m_style.cell};
+        const double left = edgeOf(cell);
+        places.letters[index] = {left, left + m_style.cell};
         places.shown[index] = QStringLiteral(" ");
     }
     places.areas = places.letters;
+    // What the words of a command left free belongs to the blank behind them.
+    if (!m_shifts.empty() && m_looseTo > 0 && m_looseTo <= m_columns)
+        places.areas[static_cast<std::size_t>(m_looseTo - 1)].right = m_looseTo < m_columns ? edgeOf(m_looseTo) : m_looseTo * m_style.cell;
 
     std::vector<bool> set(columns, false);
     for (const Piece &piece : m_pieces) {
@@ -585,8 +648,8 @@ const RowLayout::Places &RowLayout::places() const
         const auto start = static_cast<std::size_t>(running.start);
         const auto body = static_cast<std::size_t>(running.body);
         const auto end = running.end >= m_columns ? columns : static_cast<std::size_t>(running.end);
-        const double left = running.start * m_style.cell;
-        const double right = running.end * m_style.cell;
+        const double left = running.left;
+        const double right = running.right;
         const double bodyRight = right - running.inset * m_style.cell;
         // Before the text, cells are counted from the right. Where a line goes on
         // there are none: its first blank and what the row above took have no room.
@@ -654,8 +717,8 @@ QRectF RowLayout::letterOf(int cell) const
 QList<QRectF> RowLayout::rectsOf(int from, int to) const
 {
     const auto &areas = places().areas;
-    const int first = std::clamp(from, m_given, endOfCells());
-    const int last = std::clamp(to, first, endOfCells());
+    const int first = std::clamp(from, m_given, endOfCells() - m_lent);
+    const int last = std::clamp(to, first, endOfCells() - m_lent);
     std::vector<Interval> wanted(areas.begin() + first, areas.begin() + last);
     std::sort(wanted.begin(), wanted.end(), [](Interval a, Interval b) { return a.left < b.left; });
     QList<QRectF> rects;
@@ -665,6 +728,13 @@ QList<QRectF> RowLayout::rectsOf(int from, int to) const
         else
             rects.append({area.left, 0, area.right - area.left, m_style.line});
     }
+    if (m_led == 0)
+        return rects;
+    // Its last cells are blank and stand behind the edge.
+    const QRectF room(0, 0, wide(), m_style.line);
+    for (QRectF &rect : rects)
+        rect &= room;
+    rects.removeIf([](const QRectF &rect) { return rect.isEmpty(); });
     return rects;
 }
 
@@ -707,7 +777,7 @@ double RowLayout::cursorX(int cell) const
     }
 
     if (cell == m_columns)
-        return cell * m_style.cell;
+        return edgeOf(cell);
     return start(cell);
 }
 
@@ -716,7 +786,7 @@ int RowLayout::cellAt(double x) const
     const auto &letters = places().letters;
     int best = m_given;
     double nearest = std::numeric_limits<double>::max();
-    for (int cell = m_given; cell < endOfCells(); ++cell) {
+    for (int cell = m_given; cell < endOfCells() - m_lent; ++cell) {
         const Interval &letter = letters[static_cast<std::size_t>(cell)];
         const double distance = std::max({letter.left - x, x - letter.right, 0.0});
         if (distance < nearest) {

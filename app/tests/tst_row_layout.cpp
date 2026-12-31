@@ -48,6 +48,9 @@ rust::Vec<core::RowData> rowsOf(const QString &text, quint16 columns, quint16 ro
     return last;
 }
 
+/// A prompt as Bash and PowerShell mark it. What follows was typed.
+const QString Prompt = QStringLiteral("\x1b]133;A\x1b\\$ \x1b]133;B\x1b\\");
+
 QString reversed(const char16_t *text)
 {
     QString out = QString::fromUtf16(text);
@@ -165,6 +168,94 @@ private Q_SLOTS:
         QCOMPARE(first.xOf(2), second.xOf(2));
         QVERIFY(qAbs(first.letterOf(2).right() - 78 * m_style.cell) < 0.01);
         QVERIFY(first.xOf(0) >= 78 * m_style.cell);
+    }
+
+    void arabicInACommandHasTheBlanksOfItsFont()
+    {
+        const QString command = QStringLiteral("echo 'مرحبا يا npm هنا' | wc");
+        const auto typed = rowsOf(Prompt + command, 80, 2);
+        const RowLayout row(typed[0], m_style);
+        const double blank = QFontMetricsF(m_style.arabic).horizontalAdvance(u' ');
+        for (const int cell : {13, 16, 20})
+            QVERIFY2(qAbs(row.letterOf(cell).width() - blank) < 0.1, qPrintable(QString::number(cell)));
+        // What stands before it stays, and what stands behind it follows.
+        QCOMPARE(row.xOf(7), 7 * m_style.cell);
+        QVERIFY(qAbs(row.xOf(24) - row.letterOf(8).right()) < 0.01);
+        QVERIFY(row.xOf(24) < 24 * m_style.cell - blank);
+        for (int cell = 25; cell < 30; ++cell)
+            QVERIFY(qAbs(row.xOf(cell) - row.xOf(24) - (cell - 24) * m_style.cell) < 0.01);
+        // So does the cursor.
+        QVERIFY(qAbs(row.cursorX(29) - row.letterOf(28).right()) < 0.01);
+        for (int cell = 0; cell < 80; ++cell)
+            QCOMPARE(row.cellAt(row.letterOf(cell).center().x()), cell);
+        const QList<QRectF> all = row.rectsOf(0, 80);
+        QCOMPARE(all.size(), 1);
+        QVERIFY(qAbs(all[0].width() - 80 * m_style.cell) < 0.01);
+        // What a program printed may be a table.
+        const auto printed = rowsOf(QStringLiteral("$ ") + command, 80, 2);
+        QCOMPARE(RowLayout(printed[0], m_style).xOf(24), 24 * m_style.cell);
+    }
+
+    void whatAShellPutsAtTheEdgeStaysThere()
+    {
+        const auto rows = rowsOf(Prompt + QStringLiteral("echo مرحبا يا عالم     12:30"), 34, 2);
+        const RowLayout row(rows[0], m_style);
+        QVERIFY(row.letterOf(20).left() < 19 * m_style.cell);
+        QCOMPARE(row.xOf(25), 25 * m_style.cell);
+        QCOMPARE(row.rectsOf(0, 34).size(), 1);
+    }
+
+    void aWordCutInACommandIsDrawnWholeBelow()
+    {
+        const QString command = QStringLiteral("echo 'السلام عليكم، هذه Qt على Windows.'");
+        const auto rows = rowsOf(Prompt + command, 35, 3);
+        const RowLayout first(rows[0], m_style);
+        const RowLayout second(rows[1], m_style);
+        QCOMPARE(first.lent(), 2);
+        QCOMPARE(second.led(), 2);
+        QCOMPARE(second.shownOrder().trimmed(), QStringLiteral("Windows.'"));
+        QCOMPARE(second.xOf(0), 0.0);
+        QCOMPARE(second.reading().text, QStringLiteral("Windows.'"));
+        QVERIFY(first.reading().text.endsWith(QStringLiteral("على")));
+        // No place in the first row means a letter that is not there.
+        for (double x = 0; x < 35 * m_style.cell; x += 3)
+            QVERIFY(first.cellAt(x) < 33);
+        for (const QRectF &part : second.rectsOf(0, 37))
+            QVERIFY(part.right() <= 35 * m_style.cell + 0.01);
+        // Arabic letters keep their size, whatever blanks follow them.
+        const auto arabic = rowsOf(Prompt + QStringLiteral("git commit -m \"إصلاح الفراغات في الأوامر\" --amend"), 42, 3);
+        const RowLayout below(arabic[1], m_style);
+        QCOMPARE(below.led(), 7);
+        const double word = QFontMetricsF(m_style.arabic).horizontalAdvance(QStringLiteral("الأوامر"));
+        const double drawn = below.letterOf(0).right() - below.letterOf(6).left();
+        QVERIFY2(qAbs(drawn - word) < 1, qPrintable(QStringLiteral("%1, not %2").arg(drawn).arg(word)));
+    }
+
+    void aRowThatGetsAWordStaysInsideItsEdge_data()
+    {
+        QTest::addColumn<int>("columns");
+        for (int columns = 18; columns < 40; ++columns)
+            QTest::addRow("%d", columns) << columns;
+    }
+    void aRowThatGetsAWordStaysInsideItsEdge()
+    {
+        QFETCH(int, columns);
+        const QString command = QStringLiteral("echo 'السلام عليكم ورحمة الله وبركاته، هذه تجربة طويلة على Windows بلا مشكلة، والسلام ختام' | wc -l");
+        for (const bool naskh : {false, true}) {
+            const Style style = Style::make(17, Colours::of(Tint::Smoke, true), naskh);
+            const auto rows = rowsOf(Prompt + command, static_cast<quint16>(columns), 9);
+            int moved = 0;
+            for (const core::RowData &data : rows) {
+                const RowLayout row(data, style);
+                moved += row.led();
+                const int end = columns + row.led() - row.lent();
+                for (int cell = 0; cell < end; ++cell) {
+                    if (!row.reading().text.isEmpty() && cell <= row.reading().cellOf.back())
+                        QVERIFY2(row.letterOf(cell).right() <= columns * style.cell + 0.02, qPrintable(QString::number(cell)));
+                }
+            }
+            QVERIFY(moved > 0);
+        }
     }
 
     void aWordCutAtTheEdgeIsDrawnWhole()

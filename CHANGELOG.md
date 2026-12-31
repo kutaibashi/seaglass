@@ -2,6 +2,12 @@
 
 What is new in each version, for people who use Seaglass.
 
+## Not published yet
+
+- Arabic inside a command has natural blanks instead of wide gaps, and a word that was cut at the edge is drawn whole in the
+  next row.
+- The question before a command that can't be undone no longer covers that command.
+
 ## 0.2.2, 30 December 2026
 
 Claude Code shows pictures in its conversation by itself: small under your message, above the box while the cursor is on

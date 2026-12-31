@@ -1,6 +1,7 @@
 //! Arabic in a terminal: which words, paragraphs and sides a screen has, and
 //! what text to draw for them.
 
+mod command;
 pub mod isolate;
 pub mod layout;
 pub mod letters;

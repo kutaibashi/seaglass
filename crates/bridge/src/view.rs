@@ -53,6 +53,8 @@ struct Sent {
     line: Arc<Line>,
     /// The next line, if some of its cells are drawn here.
     next: Option<Arc<Line>>,
+    /// The line above, if some of its cells are.
+    above: Option<Arc<Line>>,
     row: Row,
     /// The cell of a cursor the program painted, which we draw ourselves.
     painted: Option<u16>,
@@ -87,6 +89,9 @@ impl View {
             on_top_row: screen.on_top.as_ref().map_or(0, |on_top| on_top.row),
             typed: (screen.typed.as_ref()).map_or_else(String::new, |typed| typed.text.clone()),
             typing_more: screen.typed.as_ref().is_some_and(|typed| typed.more),
+            typed_row: (screen.typed.as_ref())
+                .and_then(|typed| i32::try_from(typed.row).ok())
+                .unwrap_or(-1),
             title: screen.title.clone(),
             waiting: self.waiting(screen),
             choices: self.choices(screen),
@@ -359,6 +364,7 @@ impl View {
         let mut above: Option<&Arc<Line>> = None;
         for (index, (row, (line, id))) in laid_out.into_iter().zip(sources).enumerate() {
             let ground_goes_on = above.is_some_and(|above| ground_goes_on(above, line));
+            let upper = above.filter(|_| row.led > 0);
             above = Some(line);
             let next = screen.lines.get(index + 1).filter(|_| row.taken > 0);
             let painted = painted
@@ -368,6 +374,7 @@ impl View {
                 known.row == row
                     && known.line == *line
                     && known.next.as_ref() == next
+                    && known.above.as_ref() == upper
                     && known.painted == painted
                     && known.ground_goes_on == ground_goes_on
             });
@@ -383,6 +390,9 @@ impl View {
                 if let Some(next) = next {
                     take_looks(&mut data, next);
                 }
+                if let Some(upper) = upper {
+                    lead_looks(&mut data, upper);
+                }
                 data.ground_goes_on = ground_goes_on;
                 if let Some(cell) = painted {
                     clear_cell(&mut data, cell);
@@ -391,6 +401,7 @@ impl View {
                 Sent {
                     line: Arc::clone(line),
                     next: next.map(Arc::clone),
+                    above: upper.map(Arc::clone),
                     row,
                     painted,
                     ground_goes_on,
@@ -521,6 +532,16 @@ fn take_looks(data: &mut ffi::RowData, next: &Line) {
         .extend(cells.map(|cell| before.saturating_add(cell.look)));
 }
 
+/// Adds the looks of the cells a row draws of the one above, in front.
+fn lead_looks(data: &mut ffi::RowData, above: &Line) {
+    let before = u16::try_from(data.looks.len()).unwrap_or(u16::MAX);
+    data.looks.extend(above.looks.iter().map(look_data));
+    let first = above.cells.len().saturating_sub(usize::from(data.led));
+    let looks = above.cells.iter().skip(first);
+    let looks = looks.map(|cell| before.saturating_add(cell.look));
+    data.look_of.splice(0..0, looks);
+}
+
 /// Whether a line is full of one ground, and the next goes on with it.
 fn ground_goes_on(above: &Line, line: &Line) -> bool {
     let ground = above.look_of(0).bg;
@@ -550,6 +571,10 @@ fn row_data(row: &Row, line: &Line, serial: u64) -> ffi::RowData {
         ground_goes_on: false,
         given: row.given,
         taken: row.taken,
+        led: row.led,
+        lent: row.lent,
+        loose_from: row.loose.start,
+        loose_to: row.loose.end,
         stretches: row.stretches.iter().map(stretch_data).collect(),
         looks: line.looks.iter().map(look_data).collect(),
         look_of: line.cells.iter().map(|cell| cell.look).collect(),
@@ -1093,6 +1118,31 @@ mod tests {
         assert_eq!((rows[0].taken, rows[1].given), (0, 0));
         now.cursor = cursor_at(1, 3, false);
         assert_eq!(view.frame(&now).rows[0].taken, 5);
+    }
+
+    #[test]
+    fn a_word_that_goes_to_the_next_row_brings_its_looks() {
+        let mut now = screen(&[(1, "$ echo مرحبا يا مو"), (2, "ضعهما هنا"), (3, "one two")]);
+        Arc::make_mut(&mut now.lines[0]).wraps = true;
+        for line in &mut now.lines[..2] {
+            for cell in &mut Arc::make_mut(line).cells {
+                cell.role = Role::Input;
+            }
+        }
+        let mut view = View::default();
+        let rows = view.frame(&now).rows;
+        assert_eq!((rows[0].lent, rows[1].led), (2, 2));
+        assert_eq!(rows[1].look_of.len(), now.lines[1].cells.len() + 2);
+        assert_eq!(rows[1].look_of[..3], [1, 1, 0]);
+        assert!(!view.frame(&now).rows[1].fresh);
+        // Another colour there is one more reason to send this row again.
+        Arc::make_mut(&mut now.lines[0]).looks[0].bold = false;
+        let rows = view.frame(&now).rows;
+        assert!(rows[1].fresh && !rows[1].looks[1].bold);
+        assert!(!rows[2].fresh);
+        // It stays while more is typed, as in any text.
+        now.cursor = cursor_at(1, 9, true);
+        assert!(!view.frame(&now).rows[1].fresh);
     }
 
     #[test]

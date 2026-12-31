@@ -9,6 +9,8 @@ pub struct Typed {
     pub text: String,
     /// The shell asks for more, because the command isn't whole yet.
     pub more: bool,
+    /// The row where its prompt begins.
+    pub row: usize,
 }
 
 impl Screen {
@@ -17,7 +19,10 @@ impl Screen {
     #[must_use]
     pub fn typed_from(&self, first: usize) -> Option<Typed> {
         let here = usize::from(self.cursor?.row);
-        let mut typed = Typed::default();
+        let mut typed = Typed {
+            row: first,
+            ..Typed::default()
+        };
         // A line that is full goes on in the next row.
         let mut wrapped = true;
         for (row, line) in self.lines.iter().enumerate().skip(first) {
