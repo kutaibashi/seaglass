@@ -50,15 +50,20 @@ Window {
             break;
         case Workspace.Act.Switch:
             settings.close();
-            palette.open(true);
+            palette.open(Library.Kind.Sessions);
             break;
         case Workspace.Act.Palette:
             settings.close();
-            palette.open(false);
+            palette.open();
             break;
         case Workspace.Act.Read:
             changes.close();
             reading.toggle();
+            break;
+        case Workspace.Act.Messages:
+            if (side.visible && !side.beside)
+                side.close();
+            stage.current?.toggleMessages();
             break;
         case Workspace.Act.Changes:
             reading.close();
@@ -237,6 +242,10 @@ Window {
     function giveFocus() {
         if (settings.opened) {
             settings.takeFocus();
+            return;
+        }
+        if (palette.visible) {
+            palette.takeFocus();
             return;
         }
         stage.takeFocus();
@@ -515,6 +524,7 @@ Window {
             LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
             LayoutMirroring.childrenInherit: true
             workspace: workspace
+            searching: palette.visible
             onWanted: window.perform(Workspace.Act.Palette)
             onSidebarWanted: {
                 palette.close();
@@ -565,6 +575,12 @@ Window {
                 }
                 onEverywhereRequested: words => palette.look(words)
                 onPageRequested: file => window.showFile(file)
+                onPlaceWanted: (session, place) => {
+                    if (own[session])
+                        window.come();
+                    changes.close();
+                    reading.showAt(session, place);
+                }
                 onReadingWanted: session => {
                     if (own[session])
                         window.come();
@@ -626,7 +642,7 @@ Window {
                 onConversationsWanted: {
                     window.peeking = false;
                     settings.close();
-                    palette.open(false, true);
+                    palette.open(Library.Kind.Talks);
                 }
                 onSettingsWanted: {
                     window.peeking = false;
@@ -695,9 +711,13 @@ Window {
 
             LayoutMirroring.enabled: below.fromRight
             LayoutMirroring.childrenInherit: true
+            // It covers the bar it comes from.
             anchors.fill: parent
-            anchors.topMargin: top.height
+            barX: top.barX
+            barWidth: top.barWidth
+            settings: settings
             workspace: workspace
+            onStartAsked: words => workspace.startClaude(words)
             onClosed: {
                 window.peeking = false;
                 keys.holdEnter();
@@ -729,7 +749,11 @@ Window {
                 keys.holdEnter();
                 window.giveFocus();
             }
-            onAsked: (what, yes, then) => question.ask(what, [], yes, then)
+            onAsked: (what, yes, then) => {
+                // It may come from the search, which would lie over the question.
+                palette.close();
+                question.ask(what, [], yes, then);
+            }
             onClaudeWanted: claudeStart.open()
         }
         SavedCommand {

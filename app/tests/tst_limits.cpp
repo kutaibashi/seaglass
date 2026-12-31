@@ -114,22 +114,41 @@ private Q_SLOTS:
             return item && item->isVisible() ? item : nullptr;
         };
         type(desk, QStringLiteral("CLAUDE_CONFIG_DIR=~/.claude claude"));
+        // The sidebar has them.
+        QTRY_VERIFY(shown("limits"));
+        QVERIFY(!shown("pageLimits"));
+        desk.press(KeyB, Both);
         QTRY_VERIFY(shown("pageLimits"));
         QCOMPARE(shown("pageSessionLimit")->property("used").toInt(), 12);
         QCOMPARE(shown("pageWeekLimit")->property("used").toInt(), 48);
-        // Nobody says it twice.
-        QVERIFY(!shown("limits"));
         desk.settle(shown("pageLimits"));
         QTest::mouseMove(desk.window, desk.centre(shown("pageLimits")));
         QTRY_VERIFY(shown("pageLimitsTip"));
         QVERIFY(shown("pageLimitsTip")->property("text").toString().contains(QStringLiteral("48%")));
-        // Without Claude on the page, the sidebar has them again, as long as they are known.
-        desk.window->resize(1110, 700);
-        QTRY_VERIFY(!shown("pageLimits") && shown("limits"));
+        desk.window->resize(800, 700);
+        QTRY_VERIFY(!shown("pageLimits"));
         desk.window->resize(1200, 780);
-        QTRY_VERIFY(shown("pageLimits") && !shown("limits"));
+        QTRY_VERIFY(shown("pageLimits"));
+        desk.press(KeyB, Both);
+        QTRY_VERIFY(!shown("pageLimits"));
         type(desk, QStringLiteral("quit"));
         QTRY_VERIFY(!shown("pageLimits"));
+    }
+
+    void limitsThatAreNearComeToThePage()
+    {
+        const Home home;
+        prepare(home);
+        home.write("home/bin/claude", home.read("home/bin/claude").replace("48% used", "76% used"));
+        const Desk desk;
+        QVERIFY(ready(desk));
+        type(desk, QStringLiteral("CLAUDE_CONFIG_DIR=~/.claude claude"));
+        const auto told = [&] {
+            const QQuickItem *item = desk.item("pageLimits");
+            return item && item->isVisible();
+        };
+        QTRY_VERIFY(told());
+        QCOMPARE(desk.item("pageWeekLimit")->property("used").toInt(), 76);
     }
 
     void aNearlyFullConversationSaysSo()
@@ -146,10 +165,11 @@ private Q_SLOTS:
         };
         type(desk, QStringLiteral("full 290"));
         QTRY_COMPARE(desk.workspace->panes()->rows()[0].full, 79);
-        QVERIFY(!full());
-        type(desk, QStringLiteral("full 330"));
+        const auto number = [&] { return Desk::in(full(), "meterNumber")->property("text").toString(); };
         QTRY_VERIFY(full());
-        QCOMPARE(full()->property("text").toString(), QStringLiteral("89% full"));
+        QCOMPARE(number(), QStringLiteral("79%"));
+        type(desk, QStringLiteral("full 330"));
+        QTRY_COMPARE(number(), QStringLiteral("89%"));
         desk.settle(full());
         QTest::mouseMove(desk.window, desk.centre(full()));
         QTRY_VERIFY(desk.item("fullTip") && desk.item("fullTip")->isVisible());

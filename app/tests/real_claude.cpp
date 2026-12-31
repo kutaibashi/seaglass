@@ -189,6 +189,8 @@ int main(int argc, char *argv[])
     if (!desktop.begin())
         return 2;
 
+    // So that the conversation can be taken away afterwards.
+    const QString known = qEnvironmentVariable("SEAGLASS_CHECK_WINDOW");
     const bool vim = app.arguments().contains(QStringLiteral("--vim"));
     Check check;
     const QString answer = QStringLiteral("الملف جاهز في src/app.ts الآن");
@@ -207,8 +209,9 @@ int main(int argc, char *argv[])
             || app.arguments().contains(QStringLiteral("--shell-only")))
             return check.failed() ? 1 : 0;
         type(desk, QStringLiteral("claude --model haiku --strict-mcp-config --permission-mode default"
-                                  " --settings '{\"disableAllHooks\":true%1}'")
-                       .arg(vim ? QStringLiteral(",\"editorMode\":\"vim\"") : QString()));
+                                  " --settings '{\"disableAllHooks\":true%1}'%2")
+                       .arg(vim ? QStringLiteral(",\"editorMode\":\"vim\"") : QString(),
+                            known.isEmpty() ? QString() : QStringLiteral(" --session-id ") + known));
         if (!check.until(25, "the sidebar knows that Claude Code runs there and rests", desk,
                          [&] { return rowOf(desk, claude).claude && stateOf(desk, claude) == core::StateKind::Idle; })) {
             std::printf("Claude Code may be asking something. Answer it yourself in this folder, or name\n"

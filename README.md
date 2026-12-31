@@ -127,8 +127,8 @@ that delete things wait for a second word.
 
 ### One search for everything
 
-`Ctrl+Shift+P` looks through your sessions and projects, every saved conversation with Claude, the commands you ran, and
-everything the window can do.
+`Ctrl+Shift+P` looks through your sessions and projects, every saved conversation with Claude, the commands you ran, the
+files of the project, the settings, and everything the window can do.
 
 ![A search that finds actions, conversations and commands](docs/pictures/found.webp)
 
@@ -246,7 +246,8 @@ All of it is optional. The first start asks what you came for and turns on what 
 - Changed code has the colours of its language, and looking at it runs nothing of the project
 - Notes on changed lines that go into your message
 - How much of the five-hour and weekly limits is used, for each account
-- A word when a conversation is nearly full
+- How full each conversation is, before Claude Code shortens it
+- A list of everything you asked in a conversation (`Ctrl+Shift+M`)
 - The computer stays awake during a reply
 - Messages saved for all projects or for one
 - Old conversations are found, read, and continued in their folder and account
@@ -258,7 +259,9 @@ All of it is optional. The first start asks what you came for and turns on what 
 <details open>
 <summary><b>Finding</b></summary>
 
-- One search for sessions, projects, actions, conversations and commands (`Ctrl+Shift+P`)
+- One search for sessions, projects, actions, settings, conversations, commands and files (`Ctrl+Shift+P`)
+- Beside the list, what the chosen one is and what you can do with it
+- Settings changed right in the search
 - A quick way to any session or project (`Ctrl+Shift+K`)
 - Search in a session, with the number of hits, marks in the scroll bar and patterns (`Ctrl+Shift+F`)
 - It also says which other sessions have the words

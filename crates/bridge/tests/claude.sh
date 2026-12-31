@@ -33,6 +33,11 @@ do
             printf '{"type":"assistant","message":{"model":"opus","content":[],"usage":{"input_tokens":%s}}}\n' \
                 "${status#full }000" >> "$account/projects/x/$id.jsonl"
             status=idle ;;
+        cut\ *)
+            printf '{"type":"assistant","message":{"model":"opus","content":[]}}\n%s\n' \
+                '{"type":"system","subtype":"compact_boundary","timestamp":"2026-12-31T01:00:00.000Z","compactMetadata":{"trigger":"auto","preTokens":'"${status#cut }"'000}}' \
+                >> "$account/projects/x/$id.jsonl"
+            status=idle ;;
         server) sleep 300 & status=idle ;;
     esac
 done

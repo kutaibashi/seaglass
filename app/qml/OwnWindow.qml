@@ -41,6 +41,9 @@ Window {
             if (!field?.pastePictures?.() && (field instanceof TextInput || field instanceof TextEdit))
                 field.paste();
             break;
+        case Workspace.Act.Messages:
+            panel?.toggleMessages();
+            break;
         case Workspace.Act.Close:
             closeRequested();
             break;

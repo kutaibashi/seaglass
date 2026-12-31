@@ -9,6 +9,10 @@ Item {
     required property Workspace workspace
     readonly property bool waits: workspace.waitingElsewhere > 0
     readonly property bool fromRight: Application.layoutDirection === Qt.RightToLeft
+    /// The search stands where the bar was, and over the buttons if it reaches them.
+    property bool searching: false
+    readonly property alias barX: bar.x
+    readonly property alias barWidth: bar.width
 
     /// The person wants to look for something.
     signal wanted
@@ -33,6 +37,7 @@ Item {
         height: 36
         x: isCentred ? (parent.width - width) / 2 : top.fromRight ? parent.width - width - Look.gap : Look.gap
         anchors.verticalCenter: parent.verticalCenter
+        opacity: top.searching ? 0 : 1
         // Only what speaks to the person is round.
         radius: top.waits ? height / 2 : Look.control
         color: top.waits ? Look.waiting : Look.mark(0.4 + 0.3 * near.share)

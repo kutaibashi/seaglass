@@ -27,18 +27,19 @@ use term::{
 
 use crate::amount::{LONGEST, amount, paths};
 use crate::chores::chores;
+use crate::chosen::Chosen;
 use crate::errand::line_of;
 use crate::ffi::{
-    ActKind, AlertData, AlertKind, AwayData, ConversationData, DeskView, EarlierData, Elsewhere,
-    FoundData, GuessData, GuessesData, GuideData, HeldCommand, InTheBox, LimitData, MaySend, News,
-    NoticeData, NoticeKind, Offer, OfferKind, ProjectData, RanData, Sending, SendingState,
-    SessionData, SettingsData, StateKind, TalkData, TaskData, TextData, Tint, WaitingData,
-    WishData, WishKind, WordsKind,
+    ActKind, AlertData, AlertKind, AwayData, ChosenData, ConversationData, DeskView, EarlierData,
+    Elsewhere, FileData, FoundData, GuessData, GuessesData, GuideData, HeldCommand, InTheBox,
+    LimitData, MaySend, News, NoticeData, NoticeKind, Offer, OfferKind, ProjectData, RanData,
+    Sending, SendingState, SessionData, SettingsData, StateKind, TalkData, TaskData, TextData,
+    Tint, WaitingData, WishData, WishKind, WordsKind,
 };
 use crate::fixes::{Fix, FixKind, fix_for};
 use crate::guide::{Outcome, guide, lessons_of};
 use crate::learned::Learned;
-use crate::library::{Library, Typed, spans};
+use crate::library::{Library, Sought, Typed, spans};
 use crate::message::{InputBox, Message, Next, Why};
 use crate::moving::{Places, sockets};
 use crate::rows::words;
@@ -114,6 +115,7 @@ pub struct Desk {
     counting: (u32, u32),
     /// What the person knows by now.
     learned: Learned,
+    chosen: Chosen,
     /// This program was never used here.
     first: bool,
     /// For tests: the person is always gone for so much longer.
@@ -382,6 +384,7 @@ impl Desk {
             over: false,
             counting: (0, 0),
             learned: Learned::open(data.join("learned")),
+            chosen: Chosen::open(data.join("chosen")),
             gone_longer: Duration::from_secs(
                 std::env::var("SEAGLASS_TEST_AWAY")
                     .ok()
@@ -2001,10 +2004,31 @@ impl Desk {
 
     // What was said and run at any time.
 
-    pub(crate) fn search(&self, text: &str, most: u32) {
+    pub(crate) fn search(&self, text: &str, most: u32, folder: &str) {
         if let Some(library) = &self.library {
-            library.search(text, most as usize);
+            library.search(Sought {
+                text: text.to_owned(),
+                most: most as usize,
+                folder: folder.into(),
+            });
         }
+    }
+
+    pub(crate) fn chose(&mut self, name: &str) {
+        self.chosen.chose(name, now());
+    }
+
+    pub(crate) fn often_chosen(&self) -> Vec<ChosenData> {
+        self.chosen.list(now())
+    }
+
+    /// Opens a session where the focused one is, with Claude Code in it. The
+    /// words wait there and are not sent.
+    pub(crate) fn start_claude(&mut self, words: &str) -> u32 {
+        let id = self.open_session();
+        (self.plans).insert(SessionId(id), Typing::Run("claude".to_owned()));
+        self.keep_draft(id, words);
+        id
     }
 
     pub(crate) fn end_search(&self) {
@@ -2013,7 +2037,8 @@ impl Desk {
         }
     }
 
-    pub(crate) fn clear_library(&self) {
+    pub(crate) fn clear_library(&mut self) {
+        self.chosen.forget();
         if let Some(library) = &self.library {
             library.clear();
         }
@@ -2080,6 +2105,7 @@ impl Desk {
             return FoundData::default();
         };
         let text = |path: &Path| path.to_string_lossy().into_owned();
+        let many = |many: usize| u32::try_from(many).unwrap_or(u32::MAX);
         let talks = found.talks.into_iter().map(|talk| TalkData {
             session: self
                 .where_it_runs(&talk.source.account, &talk.source.conversation)
@@ -2098,12 +2124,24 @@ impl Desk {
             folder: found.ran.folder.as_deref().map(text).unwrap_or_default(),
             at: found.ran.at,
             failed: found.ran.code.is_some_and(|code| code != 0),
+            ended: found.ran.code.is_some(),
+            code: found.ran.code.unwrap_or_default(),
+            took: found.ran.took,
+        });
+        let files = found.files.into_iter().map(|file| FileData {
+            spans: spans(&file.path, &file.marks),
+            path: file.path,
         });
         FoundData {
             fresh: true,
             text: found.text,
             talks,
             commands: commands.collect(),
+            files: files.collect(),
+            root: text(&found.root),
+            talks_many: many(found.talks_many),
+            commands_many: many(found.commands_many),
+            files_many: many(found.files_many),
             learning: found.learning,
         }
     }
@@ -2758,6 +2796,12 @@ fn nearest(folder: &Path, home: &Path) -> PathBuf {
     found.unwrap_or(home).to_owned()
 }
 
+/// In seconds since 1970.
+fn now() -> i64 {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH);
+    i64::try_from(since.unwrap_or_default().as_secs()).unwrap_or_default()
+}
+
 fn minutes(since: Instant) -> u32 {
     u32::try_from(since.elapsed().as_secs() / 60).unwrap_or(u32::MAX)
 }
@@ -2857,6 +2901,7 @@ fn act_kind(act: Act) -> ActKind {
         Act::Changes => ActKind::Changes,
         Act::Fold => ActKind::Fold,
         Act::Hints => ActKind::Hints,
+        Act::Messages => ActKind::Messages,
         Act::GoTo(place) => match place {
             1 => ActKind::Go1,
             2 => ActKind::Go2,
@@ -4426,7 +4471,7 @@ mod tests {
         fn found(&mut self, text: &str, done: impl Fn(&FoundData) -> bool) -> FoundData {
             let begin = Instant::now();
             loop {
-                self.desk.search(text, 5);
+                self.desk.search(text, 5, "");
                 self.desk.tick(true);
                 std::thread::sleep(Duration::from_millis(20));
                 let found = self.desk.take_found();
@@ -4573,6 +4618,27 @@ mod tests {
     }
 
     #[test]
+    fn claude_starts_with_words_that_wait() {
+        let mut room = Room::new();
+        let folder = room.home().join("موقعي");
+        let project = room.desk.change(|layout| layout.add_project(&folder)).0;
+        let account = room.home().join(".claude-work");
+        std::fs::create_dir_all(account.join("projects")).expect("a folder");
+        room.desk.set_account(project, &account.to_string_lossy());
+        let id = room.open("موقعي");
+        let new = room.desk.start_claude("أصلح الملف");
+        assert_ne!(new, id);
+        room.start(new);
+        room.until("Claude is known", |room| {
+            room.live(new).tracker.assistant_known()
+        });
+        assert_eq!(room.data(new).folder, room.data(id).folder);
+        // They stand in the box, and nothing was sent.
+        assert_eq!(room.desk.draft(new), "أصلح الملف");
+        assert_eq!(room.desk.draft(id), "");
+    }
+
+    #[test]
     fn closing_asks_only_when_something_would_stop() {
         let mut room = Room::new();
         let id = room.open("");
@@ -4710,6 +4776,24 @@ mod tests {
         room.until("nothing", |room| {
             room.desk.view().limits.is_empty() && room.data(id).full == 0
         });
+    }
+
+    #[test]
+    fn a_conversation_is_full_where_claude_code_really_shortens_it() {
+        let mut room = Room::new();
+        let id = room.open("موقعي");
+        room.run_claude(id);
+        room.type_in(id, "full 160\n");
+        room.until("by its own answer", |room| room.data(id).full == 43);
+        room.type_in(id, "cut 200\n");
+        room.type_in(id, "full 160\n");
+        room.until("by what happened", |room| room.data(id).full == 80);
+        room.type_in(id, "quit\n");
+        room.until("nothing", |room| room.data(id).full == 0);
+        // It is remembered without the conversation, too.
+        let kept = std::fs::read_to_string(room.folder.path().join("seaglass/rooms"));
+        let kept = kept.expect("kept");
+        assert!(kept.contains("shortened\t") && kept.contains("\t200000\n"));
     }
 
     #[test]

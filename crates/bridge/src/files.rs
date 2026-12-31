@@ -1,7 +1,9 @@
 //! Completes the word at the end of a command with the files there.
 
+use std::collections::VecDeque;
 use std::fs::FileType;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 /// In a larger folder, nobody would see the rest.
 const MOST_LOOKED_AT: usize = 5000;
@@ -10,6 +12,56 @@ const MOST_LOOKED_AT: usize = 5000;
 /// Windows that is PowerShell.
 const BETWEEN: &[char] = if cfg!(windows) { &['/', '\\'] } else { &['/'] };
 const PROTECTS: char = if cfg!(windows) { '`' } else { '\\' };
+
+/// Where Git keeps nothing, so many files are looked at, and so long.
+const MOST_WALKED: usize = 20_000;
+const LONGEST_WALK: Duration = Duration::from_secs(2);
+/// What programs made or fetched there. Nobody looks for that by name.
+const MADE: [&str; 5] = ["node_modules", "target", "vendor", "__pycache__", "venv"];
+
+/// The files of the project that a folder belongs to, and where their paths
+/// begin. Without a project, those below the folder. Below the person's own
+/// folder is everything they have, so nothing is listed there.
+pub(crate) fn listed(folder: &Path, home: &Path) -> (PathBuf, Vec<String>) {
+    let is_top = folder.parent().is_none();
+    if folder == home || is_top || !folder.is_absolute() || term::leads_away(folder) {
+        return (folder.to_owned(), Vec::new());
+    }
+    let (root, mut files) =
+        changes::belonging(folder, home).unwrap_or_else(|_| (folder.to_owned(), walked(folder)));
+    files.retain(|file| !file.contains(char::is_control) && !term::has_hidden_controls(file));
+    (root, files)
+}
+
+/// The nearest files first, so that whatever is cut off lies deep.
+fn walked(folder: &Path) -> Vec<String> {
+    let begin = Instant::now();
+    let mut files = Vec::new();
+    let mut folders = VecDeque::from([String::new()]);
+    let mut seen = 0;
+    while let Some(below) = folders.pop_front() {
+        let entries = std::fs::read_dir(folder.join(&below));
+        for entry in entries.into_iter().flatten().flatten() {
+            seen += 1;
+            if seen > MOST_WALKED || begin.elapsed() > LONGEST_WALK {
+                return files;
+            }
+            let (Ok(name), Ok(kind)) = (entry.file_name().into_string(), entry.file_type()) else {
+                continue;
+            };
+            if name.starts_with('.') || MADE.contains(&&*name) {
+                continue;
+            }
+            // Links are not followed: they may lead in a circle.
+            if kind.is_dir() {
+                folders.push_back(format!("{below}{name}/"));
+            } else if kind.is_file() {
+                files.push(format!("{below}{name}"));
+            }
+        }
+    }
+    files
+}
 
 /// The commands that the files there would make of this one: the whole line, and
 /// what became of its last word. `folder` is where it would run.
@@ -119,6 +171,43 @@ fn quoted(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_files_of_a_folder_are_listed() {
+        let home = tempfile::tempdir().expect("a folder");
+        let folder = home.path().join("موقعي");
+        for file in [
+            "src/صفحة.css",
+            "a.md",
+            "node_modules/x/y.js",
+            ".hidden/z",
+            "deep/er/b.md",
+        ] {
+            let file = folder.join(file);
+            let above = file.parent().expect("a folder");
+            std::fs::create_dir_all(above).expect("made");
+            std::fs::write(file, "").expect("written");
+        }
+        let names = |folder: &Path| {
+            let (root, mut files) = listed(folder, home.path());
+            files.sort_unstable();
+            (root, files)
+        };
+        let known = ["a.md", "deep/er/b.md", "src/صفحة.css"].map(str::to_owned);
+        assert_eq!(names(&folder), (folder.clone(), known.to_vec()));
+        // Everything a person has would be too much.
+        assert_eq!(names(home.path()).1, [""; 0]);
+        assert_eq!(names(Path::new("/")).1, [""; 0]);
+        // Git knows better what belongs to it, from wherever one asks.
+        let made = std::process::Command::new("git")
+            .args(["init", "-q"])
+            .arg(&folder)
+            .status();
+        assert!(made.is_ok_and(|made| made.success()));
+        std::fs::write(folder.join(".gitignore"), "node_modules\n*.css\n").expect("written");
+        let known = [".gitignore", ".hidden/z", "a.md", "deep/er/b.md"].map(str::to_owned);
+        assert_eq!(names(&folder.join("src")), (folder.clone(), known.to_vec()));
+    }
 
     #[cfg(windows)]
     #[test]

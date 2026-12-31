@@ -4,6 +4,7 @@
 #include <QPointer>
 #include <QSocketNotifier>
 #include <QStringList>
+#include <QVariantList>
 #include <QtQml/qqmlregistration.h>
 
 #include <memory>
@@ -40,6 +41,11 @@ class Recent : public QObject
     Q_PROPERTY(int commands READ commands NOTIFY changed)
     /// An address that holds all of the picture, or empty.
     Q_PROPERTY(QString picture READ picture NOTIFY changed)
+    /// Everything the person said in the conversation, the last one first: `place`,
+    /// `when` and `text`.
+    Q_PROPERTY(QVariantList messages READ messages NOTIFY changed)
+    /// The answer to the last question is there.
+    Q_PROPERTY(bool known READ known NOTIFY changed)
 
 public:
     using QObject::QObject;
@@ -56,9 +62,16 @@ public:
     int files() const { return m_files; }
     int commands() const { return m_commands; }
     QString picture() const { return m_picture; }
+    QVariantList messages() const { return m_messages; }
+    bool known() const { return m_known; }
 
     /// Tells what a session is about.
     Q_INVOKABLE void look(int session);
+    /// Tells what a conversation is about that no session holds.
+    Q_INVOKABLE void read(const QString &account, const QString &conversation);
+    /// Lists what the person said in the conversation there. What is known of it
+    /// stays until the answer comes.
+    Q_INVOKABLE void list(int session);
     /// Tells what happened there while the person was away.
     Q_INVOKABLE void tell(int session);
     /// Finds the picture that the conversation there calls `[Image #number]`.
@@ -94,6 +107,8 @@ private:
     QString m_away;
     QString m_event;
     QString m_picture;
+    QVariantList m_messages;
+    bool m_known = false;
     int m_files = 0;
     int m_commands = 0;
     bool m_asks = false;

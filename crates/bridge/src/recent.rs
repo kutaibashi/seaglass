@@ -5,11 +5,11 @@
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
-use claude::{done_since, file_of, last_words, picture};
+use claude::{done_since, file_of, last_words, messages, picture};
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 
 use crate::desk::plain;
-use crate::ffi::RecentData;
+use crate::ffi::{MessageData, RecentData};
 use crate::post::{Receiver, Sender, post};
 
 /// Of a message of the person.
@@ -22,6 +22,8 @@ enum What {
     /// The words, and what was done from this place in the file on.
     Since(u64),
     Picture(u32),
+    /// Everything the person said.
+    Messages,
 }
 
 struct Wish {
@@ -68,6 +70,17 @@ fn answer(file: &Path, what: &What) -> Option<RecentData> {
     if let What::Picture(number) = what {
         let found = picture(file, *number).ok()??;
         answer.picture = format!("data:{};base64,{}", found.kind, found.data);
+        return Some(answer);
+    }
+    if let What::Messages = what {
+        let said = messages(file).ok()?.into_iter();
+        answer.messages = said
+            .map(|message| MessageData {
+                place: message.place,
+                at: message.at,
+                text: plain(&message.text, LONGEST_MESSAGE),
+            })
+            .collect();
         return Some(answer);
     }
     let words = last_words(file).ok()?;
@@ -139,6 +152,11 @@ impl Recent {
     /// Asks for `[Image #number]`.
     pub(crate) fn picture(&self, turn: u32, account: &str, conversation: &str, number: u32) {
         self.wish(turn, account, conversation, What::Picture(number));
+    }
+
+    /// Asks for everything the person said.
+    pub(crate) fn messages(&self, turn: u32, account: &str, conversation: &str) {
+        self.wish(turn, account, conversation, What::Messages);
     }
 
     fn wish(&self, turn: u32, account: &str, conversation: &str, what: What) {
@@ -220,5 +238,11 @@ mod tests {
         assert_eq!((told.turn, told.known), (4, false));
         recent.picture(5, &at, ID, 1);
         assert_eq!(answer(&mut recent).picture, "");
+        recent.messages(6, &at, ID);
+        let told = answer(&mut recent);
+        assert_eq!(told.messages.len(), 1);
+        // The reading page knows its reply by the same place.
+        assert_eq!(told.messages[0].place, first.len() as u64);
+        assert_eq!(told.messages[0].text, "أصلح الملف");
     }
 }

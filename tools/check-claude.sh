@@ -9,6 +9,20 @@
 #   FOLDER  where Claude Code runs; you must have told it before that you trust it
 set -eu
 folder=$(realpath "${1:-.}")
+# The two conversations get names of their own, so that exactly they can be
+# deleted at the end. Otherwise they stand among those of the person.
+SEAGLASS_CHECK_ENGINE=$(cat /proc/sys/kernel/random/uuid)
+SEAGLASS_CHECK_WINDOW=$(cat /proc/sys/kernel/random/uuid)
+export SEAGLASS_CHECK_ENGINE SEAGLASS_CHECK_WINDOW
+tidy() {
+    for id in "$SEAGLASS_CHECK_ENGINE" "$SEAGLASS_CHECK_WINDOW"; do
+        [ ${#id} = 36 ] || continue
+        for account in "$HOME"/.claude*/; do
+            rm -f -- "$account"projects/*/"$id.jsonl"
+        done
+    done
+}
+trap tidy EXIT
 cargo run --quiet --locked -p term --example check_claude -- "$folder"
 cargo run --quiet --locked -p claude --example check_asking
 echo

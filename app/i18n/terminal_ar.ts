@@ -467,6 +467,17 @@ For programs in a session, if the settings allow it:
     </message>
 </context>
 <context>
+    <name>FoundPreview</name>
+    <message>
+        <source>Changed</source>
+        <translation>تغيّر</translation>
+    </message>
+    <message>
+        <source>Files: %1</source>
+        <translation>الملفات: %1</translation>
+    </message>
+</context>
+<context>
     <name>Guide</name>
     <message>
         <source>Start with Claude Code</source>
@@ -642,12 +653,24 @@ For programs in a session, if the settings allow it:
         <translation>جلسة جديدة</translation>
     </message>
     <message>
+        <source>Opens in the folder of this session.</source>
+        <translation>تُفتح في مجلد هذه الجلسة.</translation>
+    </message>
+    <message>
         <source>New session beside this one</source>
         <translation>جلسة جديدة بجانب هذه</translation>
     </message>
     <message>
+        <source>Up to four stand side by side.</source>
+        <translation>حتى أربع جلسات جنبًا إلى جنب.</translation>
+    </message>
+    <message>
         <source>Add a project</source>
         <translation>إضافة مشروع</translation>
+    </message>
+    <message>
+        <source>You choose a folder. Its sessions stand together in the sidebar.</source>
+        <translation>تختار مجلدًا، فتجتمع جلساته في الشريط الجانبي.</translation>
     </message>
     <message>
         <source>Show or hide the sidebar</source>
@@ -662,20 +685,48 @@ For programs in a session, if the settings allow it:
         <translation>جعل هذا المجلد مشروعًا</translation>
     </message>
     <message>
+        <source>Its sessions stand together in the sidebar then.</source>
+        <translation>تجتمع جلساته بعدها في الشريط الجانبي.</translation>
+    </message>
+    <message>
         <source>Write a long message</source>
         <translation>كتابة رسالة طويلة</translation>
+    </message>
+    <message>
+        <source>A box with room for many lines and for pictures. You send it when it is ready.</source>
+        <translation>مربّع يتسع لأسطر كثيرة وصور. ترسل الرسالة حين تكتمل.</translation>
     </message>
     <message>
         <source>Read Claude&apos;s reply as a page</source>
         <translation>قراءة رد Claude في صفحة</translation>
     </message>
     <message>
+        <source>Opens the newest reply beside the session, with real tables and code you can copy.</source>
+        <translation>تفتح آخر رد بجانب الجلسة، بجداول حقيقية وشيفرة يمكنك نسخها.</translation>
+    </message>
+    <message>
         <source>Read a Markdown file as a page</source>
         <translation>قراءة ملف Markdown في صفحة</translation>
     </message>
     <message>
+        <source>You choose the file. It opens beside the session.</source>
+        <translation>تختار الملف، فيُفتح بجانب الجلسة.</translation>
+    </message>
+    <message>
         <source>Show what changed in the files</source>
         <translation>عرض ما تغيّر في الملفات</translation>
+    </message>
+    <message>
+        <source>Everything since the last commit. You can write notes on lines and give them to Claude.</source>
+        <translation>كل ما تغيّر منذ آخر إيداع. يمكنك كتابة ملاحظات على السطور وإعطاؤها لـ Claude.</translation>
+    </message>
+    <message>
+        <source>Your messages in this conversation</source>
+        <translation>رسائلك في هذه المحادثة</translation>
+    </message>
+    <message>
+        <source>Everything you asked here. A press opens that place in the reading page.</source>
+        <translation>كل ما طلبته هنا. الضغط يفتح ذلك الموضع في صفحة القراءة.</translation>
     </message>
     <message>
         <source>Find in this session</source>
@@ -684,6 +735,10 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Flip the direction of the paragraph</source>
         <translation>عكس اتجاه الفقرة</translation>
+    </message>
+    <message>
+        <source>For a paragraph that reads from the wrong side.</source>
+        <translation>لفقرة تُقرأ من الجهة الخاطئة.</translation>
     </message>
     <message>
         <source>Bigger text</source>
@@ -706,8 +761,16 @@ For programs in a session, if the settings allow it:
         <translation>حفظ أمر لاستعماله لاحقًا</translation>
     </message>
     <message>
+        <source>It offers the last one. A command can have blanks to fill in later.</source>
+        <translation>يُعرض عليك آخر أمر. يمكن أن تكون في الأمر فراغات تملؤها لاحقًا.</translation>
+    </message>
+    <message>
         <source>Ask the helper</source>
         <translation>اسأل المساعد</translation>
+    </message>
+    <message>
+        <source>With Claude, its last reply. Otherwise what the last command printed.</source>
+        <translation>مع Claude: آخر رد له. وفي غيره: ما طبعه آخر أمر.</translation>
     </message>
     <message>
         <source>Save the text of this session in a file</source>
@@ -722,8 +785,16 @@ For programs in a session, if the settings allow it:
         <translation>عرض الأوامر مع طي نواتجها</translation>
     </message>
     <message>
+        <source>One line for each command. A press opens its output.</source>
+        <translation>سطر واحد لكل أمر. الضغط يفتح مخرجاته.</translation>
+    </message>
+    <message>
         <source>Put letters on paths and links</source>
         <translation>وضع حروف على المسارات والروابط</translation>
+    </message>
+    <message>
+        <source>A letter copies what it stands on, and with Shift it opens.</source>
+        <translation>الحرف ينسخ ما يقع عليه، ومع Shift يفتحه.</translation>
     </message>
     <message>
         <source>Go to the first session, and to the others with 2 to 9</source>
@@ -750,6 +821,10 @@ For programs in a session, if the settings allow it:
         <translation>الإعدادات</translation>
     </message>
     <message>
+        <source>Ends what runs in all sessions. If something does, it asks first.</source>
+        <translation>ينهي ما يعمل في كل الجلسات، ويسألك أولًا إن كان فيها ما يعمل.</translation>
+    </message>
+    <message>
         <source>Look for anything there is</source>
         <translation>البحث في كل شيء</translation>
     </message>
@@ -758,12 +833,200 @@ For programs in a session, if the settings allow it:
         <translation>الانتقال إلى جلسة أخرى أو مشروع آخر</translation>
     </message>
     <message>
+        <source>All</source>
+        <translation>الكل</translation>
+    </message>
+    <message>
+        <source>Sessions</source>
+        <translation>الجلسات</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>الإجراءات</translation>
+    </message>
+    <message>
+        <source>Conversations</source>
+        <translation>المحادثات</translation>
+    </message>
+    <message>
+        <source>Commands</source>
+        <translation>الأوامر</translation>
+    </message>
+    <message>
+        <source>Files</source>
+        <translation>الملفات</translation>
+    </message>
+    <message>
+        <source>Needs you</source>
+        <translation>بانتظارك</translation>
+    </message>
+    <message>
+        <source>Go back to</source>
+        <translation>العودة إلى</translation>
+    </message>
+    <message>
+        <source>Projects</source>
+        <translation>المشاريع</translation>
+    </message>
+    <message>
+        <source>In this session</source>
+        <translation>في هذه الجلسة</translation>
+    </message>
+    <message>
+        <source>Earlier conversations</source>
+        <translation>محادثات سابقة</translation>
+    </message>
+    <message>
+        <source>Nothing fits. You can still</source>
+        <translation>لا نتائج. ما زال بإمكانك</translation>
+    </message>
+    <message>
+        <source>Start Claude with “%1”</source>
+        <translation>بدء Claude بعبارة «%1»</translation>
+    </message>
+    <message>
         <source>command</source>
         <translation>أمر</translation>
     </message>
     <message>
         <source>message</source>
         <translation>رسالة</translation>
+    </message>
+    <message>
+        <source>What do you want to do?</source>
+        <translation>ماذا تريد أن تفعل؟</translation>
+    </message>
+    <message>
+        <source>Sessions and projects</source>
+        <translation>الجلسات والمشاريع</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <translation>المحفوظات</translation>
+    </message>
+    <message>
+        <source>Conversations with Claude</source>
+        <translation>المحادثات مع Claude</translation>
+    </message>
+    <message>
+        <source>Commands from before</source>
+        <translation>أوامر سابقة</translation>
+    </message>
+    <message>
+        <source>Files of the project</source>
+        <translation>ملفات المشروع</translation>
+    </message>
+    <message>
+        <source>on</source>
+        <translation>مفعّل</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>معطّل</translation>
+    </message>
+    <message>
+        <source>New session there</source>
+        <translation>جلسة جديدة هناك</translation>
+    </message>
+    <message>
+        <source>Working for</source>
+        <translation>يعمل منذ</translation>
+    </message>
+    <message>
+        <source>Context</source>
+        <translation>السياق</translation>
+    </message>
+    <message>
+        <source>Account</source>
+        <translation>الحساب</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>المجلد</translation>
+    </message>
+    <message>
+        <source>Go there</source>
+        <translation>الانتقال إليها</translation>
+    </message>
+    <message>
+        <source>Read the reply</source>
+        <translation>قراءة الرد</translation>
+    </message>
+    <message>
+        <source>Do it</source>
+        <translation>تنفيذ</translation>
+    </message>
+    <message>
+        <source>Turn off</source>
+        <translation>تعطيل</translation>
+    </message>
+    <message>
+        <source>Turn on</source>
+        <translation>تفعيل</translation>
+    </message>
+    <message>
+        <source>Change</source>
+        <translation>تغيير</translation>
+    </message>
+    <message>
+        <source>Show in the settings</source>
+        <translation>عرضه في الإعدادات</translation>
+    </message>
+    <message>
+        <source>Put it at the prompt</source>
+        <translation>وضعه في سطر الأوامر</translation>
+    </message>
+    <message>
+        <source>Put it into the message</source>
+        <translation>وضعه في الرسالة</translation>
+    </message>
+    <message>
+        <source>Delete it</source>
+        <translation>حذفه</translation>
+    </message>
+    <message>
+        <source>Go on with it</source>
+        <translation>متابعتها</translation>
+    </message>
+    <message>
+        <source>Only read it</source>
+        <translation>قراءتها فقط</translation>
+    </message>
+    <message>
+        <source>Took</source>
+        <translation>استغرق</translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation>%1 ث</translation>
+    </message>
+    <message>
+        <source>Ended</source>
+        <translation>انتهى</translation>
+    </message>
+    <message>
+        <source>well</source>
+        <translation>بنجاح</translation>
+    </message>
+    <message>
+        <source>failed, code %1</source>
+        <translation>فشل، الرمز %1</translation>
+    </message>
+    <message>
+        <source>Save it</source>
+        <translation>حفظه</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>فتح</translation>
+    </message>
+    <message>
+        <source>A new session in this folder. Your words stand in its box, and you send them.</source>
+        <translation>جلسة جديدة في هذا المجلد. كلماتك في مربّعها، وأنت من يرسلها.</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>بدء</translation>
     </message>
     <message>
         <source>Go to the sidebar</source>
@@ -828,6 +1091,10 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Go to the session below</source>
         <translation>انتقال إلى الجلسة في الأسفل</translation>
+    </message>
+    <message>
+        <source>yesterday</source>
+        <translation>أمس</translation>
     </message>
 </context>
 <context>
@@ -967,6 +1234,21 @@ For programs in a session, if the settings allow it:
     </message>
 </context>
 <context>
+    <name>MessagesPanel</name>
+    <message>
+        <source>Your messages in this conversation</source>
+        <translation>رسائلك في هذه المحادثة</translation>
+    </message>
+    <message>
+        <source>Close the list</source>
+        <translation>إغلاق القائمة</translation>
+    </message>
+    <message>
+        <source>Nothing was asked here yet.</source>
+        <translation>لم تطلب شيئًا هنا بعد.</translation>
+    </message>
+</context>
+<context>
     <name>Notice</name>
     <message>
         <source>This text has several lines, and the shell would run each one at once.</source>
@@ -1047,36 +1329,20 @@ For programs in a session, if the settings allow it:
 <context>
     <name>Palette</name>
     <message>
-        <source>What do you want to do?</source>
-        <translation>ماذا تريد أن تفعل؟</translation>
-    </message>
-    <message>
-        <source>Sessions and projects</source>
-        <translation>الجلسات والمشاريع</translation>
-    </message>
-    <message>
-        <source>Actions</source>
-        <translation>الإجراءات</translation>
-    </message>
-    <message>
-        <source>Saved</source>
-        <translation>المحفوظات</translation>
-    </message>
-    <message>
-        <source>Conversations with Claude</source>
-        <translation>المحادثات مع Claude</translation>
-    </message>
-    <message>
-        <source>Commands from before</source>
-        <translation>أوامر سابقة</translation>
-    </message>
-    <message>
         <source>Go to a session or project</source>
         <translation>انتقال إلى جلسة أو مشروع</translation>
     </message>
     <message>
         <source>Search or run anything</source>
         <translation>بحث أو تنفيذ أي شيء</translation>
+    </message>
+    <message>
+        <source>Find a file of the project</source>
+        <translation>البحث عن ملف في المشروع</translation>
+    </message>
+    <message>
+        <source>What to look through</source>
+        <translation>أين تبحث</translation>
     </message>
     <message>
         <source>Older conversations are still being read.</source>
@@ -1087,16 +1353,8 @@ For programs in a session, if the settings allow it:
         <translation>لا نتائج مطابقة.</translation>
     </message>
     <message>
-        <source>%1 only opens the conversation for reading.</source>
-        <translation>يفتح %1 المحادثة للقراءة فقط.</translation>
-    </message>
-    <message>
-        <source>%1 deletes it.</source>
-        <translation>%1 لحذفه.</translation>
-    </message>
-    <message>
-        <source>%1 saves it to use again.</source>
-        <translation>%1 لحفظه واستعماله لاحقًا.</translation>
+        <source>Type a part of its name.</source>
+        <translation>اكتب جزءًا من اسمه.</translation>
     </message>
 </context>
 <context>
@@ -1406,6 +1664,34 @@ For programs in a session, if the settings allow it:
         <translation>مربّع الكتابة مخصّص للجلسات التي يعمل فيها Claude Code.</translation>
     </message>
     <message>
+        <source>Your messages are listed in sessions with Claude Code.</source>
+        <translation>تُعرض رسائلك في الجلسات التي يعمل فيها Claude Code.</translation>
+    </message>
+    <message>
+        <source>Context</source>
+        <translation>السياق</translation>
+    </message>
+    <message>
+        <source>Your messages in this conversation</source>
+        <translation>رسائلك في هذه المحادثة</translation>
+    </message>
+    <message>
+        <source>Read the reply as a page</source>
+        <translation>قراءة الرد في صفحة</translation>
+    </message>
+    <message>
+        <source>What changed</source>
+        <translation>ما تغيّر</translation>
+    </message>
+    <message>
+        <source>Find in this session</source>
+        <translation>البحث في هذه الجلسة</translation>
+    </message>
+    <message>
+        <source>Menu</source>
+        <translation>القائمة</translation>
+    </message>
+    <message>
         <source>Enter starts it again.</source>
         <translation>مفتاح Enter يشغّلها من جديد.</translation>
     </message>
@@ -1418,10 +1704,6 @@ For programs in a session, if the settings allow it:
         <translation>يقول برنامج: %1</translation>
     </message>
     <message>
-        <source>Changes</source>
-        <translation>التغييرات</translation>
-    </message>
-    <message>
         <source>Files: %1</source>
         <translation>الملفات: %1</translation>
     </message>
@@ -1432,10 +1714,6 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Week</source>
         <translation>الأسبوع</translation>
-    </message>
-    <message>
-        <source>%1% full</source>
-        <translation>امتلأت %1%</translation>
     </message>
     <message>
         <source>Give this session the whole place</source>
@@ -1815,6 +2093,14 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Explain all</source>
         <translation>اشرح كل شيء</translation>
+    </message>
+    <message>
+        <source>Lines that are easy to read</source>
+        <translation>أسطر مريحة للقراءة</translation>
+    </message>
+    <message>
+        <source>On a wide screen, the text keeps to about 100 letters a line, in the middle</source>
+        <translation>على الشاشة العريضة يبقى النص في الوسط، بنحو 100 حرف في السطر</translation>
     </message>
     <message>
         <source>Bring a session down with one key</source>

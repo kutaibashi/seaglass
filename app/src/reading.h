@@ -105,6 +105,8 @@ public:
 
     /// Opens the conversation of a session. Returns false when it has none.
     Q_INVOKABLE bool openFor(int session);
+    /// The same with the reply to the message that ends at `place`.
+    Q_INVOKABLE bool openAt(int session, double place);
     /// Opens any conversation beside a session. `session` is the one that holds
     /// the conversation, or 0.
     Q_INVOKABLE void openTalk(int host, int session, const QString &account, const QString &conversation,
@@ -217,6 +219,8 @@ private:
     quint64 m_place = 0;
     /// The person comes back to that place.
     bool m_returns = false;
+    /// The reply to the message there is wanted.
+    std::optional<quint64> m_after;
     QString m_shown;
     QString m_question;
     QString m_time;

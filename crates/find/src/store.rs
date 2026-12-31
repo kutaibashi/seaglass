@@ -291,6 +291,12 @@ impl Store {
     /// The conversations that fit, the best first. Without a wish, the latest.
     #[must_use]
     pub fn talks(&self, wanted: Option<&Wanted>, most: usize) -> Vec<TalkFound> {
+        self.talks_counted(wanted, most).0
+    }
+
+    /// The same, and how many there are in all.
+    #[must_use]
+    pub fn talks_counted(&self, wanted: Option<&Wanted>, most: usize) -> (Vec<TalkFound>, usize) {
         let mut found: Vec<_> = self
             .talks
             .iter()
@@ -306,9 +312,9 @@ impl Store {
                 .cmp(&(b.0, b.1, b.2))
                 .then_with(|| name(a.3).cmp(&name(b.3)))
         });
+        let many = found.len();
         found.truncate(most);
-        found
-            .into_iter()
+        let found = (found.into_iter())
             .map(|(rank, _, at, source, talk, said)| TalkFound {
                 source: source.clone(),
                 folder: talk.folder.clone(),
@@ -317,7 +323,8 @@ impl Store {
                 at: at.0,
                 rank,
             })
-            .collect()
+            .collect();
+        (found, many)
     }
 
     /// What a person who typed this may want to run, the likeliest first: what
@@ -345,6 +352,12 @@ impl Store {
     /// The commands that fit, the best first. Without a wish, the latest.
     #[must_use]
     pub fn commands(&self, wanted: Option<&Wanted>, most: usize) -> Vec<RanFound> {
+        self.commands_counted(wanted, most).0
+    }
+
+    /// The same, and how many there are in all.
+    #[must_use]
+    pub fn commands_counted(&self, wanted: Option<&Wanted>, most: usize) -> (Vec<RanFound>, usize) {
         let latest = self.commands.values().rev();
         let Some(wanted) = wanted else {
             let found = latest.take(most).map(|command| RanFound {
@@ -352,7 +365,7 @@ impl Store {
                 marks: Vec::new(),
                 rank: Rank::Exact,
             });
-            return found.collect();
+            return (found.collect(), self.commands.len());
         };
         let mut found: Vec<_> = latest
             .filter_map(|command| {
@@ -362,15 +375,16 @@ impl Store {
             .collect();
         // Those that fit equally well stay in order.
         found.sort_by_key(|(rank, _)| *rank);
+        let many = found.len();
         found.truncate(most);
-        found
-            .into_iter()
+        let found = (found.into_iter())
             .map(|(rank, command)| RanFound {
                 ran: command.ran.clone(),
                 marks: wanted.marks(&command.ran.line),
                 rank,
             })
-            .collect()
+            .collect();
+        (found, many)
     }
 
     fn apply(&mut self, record: Record<'_>, size: usize) {
@@ -887,6 +901,7 @@ mod tests {
         assert_eq!((&*found[0].line.text, found[0].title.marks.len()), ("", 1));
         assert_eq!(names(&store, ""), ["folded", "new", "old", "titled"]);
         assert_eq!(store.talks(None, 2).len(), 2);
+        assert!(store.talks_counted(None, 2).1 > 2);
         assert_eq!(names(&store, "مفقود"), [""; 0]);
     }
 
@@ -1010,6 +1025,9 @@ mod tests {
         }
         assert_eq!(store.commands(None, usize::MAX).len(), 20_000);
         assert_eq!(store.commands(None, 1)[0].ran.line, "echo 24999");
+        assert_eq!(store.commands_counted(None, 1).1, 20_000);
+        let some = Wanted::new("echo 2499");
+        assert_eq!(store.commands_counted(some.as_ref(), 2).1, 12);
         assert_eq!(lines(&store, "4999"), ["echo 24999", "echo 14999"]);
         assert_eq!(Store::open(&file).commands(None, usize::MAX).len(), 20_000);
     }

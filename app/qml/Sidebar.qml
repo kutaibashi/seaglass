@@ -878,7 +878,6 @@ Rectangle {
         id: limits
 
         workspace: side.workspace
-        told: side.stage?.limitsTold ?? []
         visible: hasAny
         anchors.left: parent.left
         anchors.right: parent.right

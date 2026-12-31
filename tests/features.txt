@@ -796,6 +796,7 @@ What you said to Claude stands on a band of its own
 The page of Claude says above it what changed and how much of the limits is used
     window changes thePageOfClaudeCountsWhatChanged
     window limits aWidePageTellsTheLimitsOfItsAccount
+    window limits limitsThatAreNearComeToThePage
 Ctrl+Shift+L shows the newest reply as a page beside the session
     core claude conversation
     core bridge reading
@@ -855,8 +856,30 @@ Ctrl+Shift+P finds sessions, projects, actions, conversations and commands at on
     window palette namesInWordsCannotAct
     window palette otherKeysOfTheWindowCloseIt
     window palette inArabicItMirrors
+    window palette inANarrowWindowTheListStandsAlone
     tour palette
     claude the palette finds the conversation by a word in it
+The search begins with who needs the person and where they were, and names nothing twice
+    core bridge chosen
+    window palette whereOneWasComesFirst
+    window palette anOpenConversationStandsOnce
+Beside the list of the search stands what the chosen one is
+    window palette anOpenConversationStandsOnce
+    window palette aCommandShowsAllThatIsKnownOfIt
+Tab goes through the kinds in the search
+    window palette tabGoesThroughTheKinds
+A setting is changed in the search
+    window palette aSettingIsChangedWhereItIsFound
+A file of the project is found, and opens or goes into the message
+    core bridge library
+    core bridge files::the_files_of_a_folder_are_listed
+    window palette aFileOpensOrGoesIntoTheMessage
+Where nothing fits, Claude begins with the words, and they are not sent
+    core bridge desk::claude_starts_with_words_that_wait
+    window palette whereNothingFitsClaudeBegins
+What is chosen often comes first in the search, until that is forgotten
+    core bridge chosen
+    window palette whatIsChosenOftenComesFirst
 While no session is open, the page offers what to go on with
     window palette withoutASessionThereIsWhatToBeginWith
 Every action is found in both languages and done
@@ -883,6 +906,10 @@ Ctrl+Shift+F finds in the session, counts and marks
     window find theBarNeverHidesThePlace
     window find claudeSaysWhereOlderMessagesAre
     tour find
+Ctrl+Shift+M lists what the person asked, and leads to the reply
+    window reading whatOneAskedIsListedAndOpensItsReply
+Text on a wide page keeps to lines that are easy to read, if wanted
+    window extras linesStayShortOnAWidePage
 A Markdown file opens as a page, and leads on to others and back
     core bridge reading::a_file_is_read_and_followed
     window reading aMarkdownFileOpensAsAPage
@@ -902,9 +929,10 @@ A conversation says when it is nearly full, before Claude Code shortens it
     core claude asking
     claude it tells how much a model can hold
     core bridge desk::a_full_conversation_and_the_limits_are_told
+    core bridge desk::a_conversation_is_full_where_claude_code_really_shortens_it
     window limits aNearlyFullConversationSaysSo
     tour claude-limits
-How much of Claude's limits is used stands below the projects, for each account whose page does not say it
+How much of Claude's limits is used stands below the projects, for each account
     core claude limits
     claude Claude Code tells its limits
     window limits theTimeOfANewBeginningIsShort

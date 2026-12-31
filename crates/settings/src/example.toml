@@ -99,6 +99,9 @@ copy_on_select = false
 # The command stays above its output when it leaves at the top.
 command_on_top = false
 
+# On a wide screen, text keeps to about 100 letters a line, in the middle.
+easy_width = false
+
 # Ctrl+Shift+Y shows the commands with their output folded away, and only the
 # lines that have the words you type.
 fold_output = false
@@ -179,5 +182,6 @@ copy_output = "Ctrl+Shift+O"
 changes = "Ctrl+Shift+G"
 fold = "Ctrl+Shift+Y"
 show_hints = "Ctrl+Shift+H"
+messages = "Ctrl+Shift+M"
 # Goes to the first session in the sidebar. 2 to 9 with the same keys go to the others
 go_to = "Ctrl+Shift+1"

@@ -180,6 +180,27 @@ impl Git {
         run(git, most)?.all_well()
     }
 
+    /// All files, those that are new and not ignored among them.
+    pub(crate) fn files(&self) -> Result<Vec<String>, Problem> {
+        let words = [
+            "ls-files",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+            "-z",
+        ];
+        let (answer, _) = run(self.ask(&words), LONGEST_LIST)?.all_well()?;
+        let mut names: Vec<_> = answer
+            .split(|byte| *byte == 0)
+            .filter(|name| !name.is_empty() && !name.ends_with(b"/"))
+            .filter_map(|name| String::from_utf8(name.to_vec()).ok())
+            .collect();
+        names.sort_unstable();
+        // One in a merge is told more than once.
+        names.dedup();
+        Ok(names)
+    }
+
     /// The files that Git does not know yet, except those it was told to
     /// ignore and those that are older than `since`.
     pub(crate) fn unknown(

@@ -16,6 +16,7 @@ use term::{
 
 mod amount;
 mod chores;
+mod chosen;
 mod desk;
 mod differ;
 mod errand;
@@ -895,6 +896,25 @@ mod ffi {
         /// 0 when it is not known.
         at: i64,
         failed: bool,
+        /// How it ended is known, and how many seconds it took.
+        ended: bool,
+        code: i32,
+        took: u32,
+    }
+
+    /// A file of the project that fits a search.
+    #[derive(Debug)]
+    struct FileData {
+        /// From the top of the project on.
+        path: String,
+        spans: Vec<Span>,
+    }
+
+    /// Something the person chose in the search, and how much that counts now.
+    #[derive(Debug)]
+    struct ChosenData {
+        name: String,
+        weight: f64,
     }
 
     /// The answer to a search.
@@ -904,6 +924,13 @@ mod ffi {
         text: String,
         talks: Vec<TalkData>,
         commands: Vec<RanData>,
+        files: Vec<FileData>,
+        /// Where the paths of files begin.
+        root: String,
+        /// How many of each there are in all.
+        talks_many: u32,
+        commands_many: u32,
+        files_many: u32,
         /// Not everything has been read yet.
         learning: bool,
     }
@@ -1025,6 +1052,17 @@ mod ffi {
         commands: u32,
         /// A picture as an address that holds all of it, or empty.
         picture: String,
+        /// Everything the person said, the oldest first, if that was asked.
+        messages: Vec<MessageData>,
+    }
+
+    /// See `claude::Message`.
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    struct MessageData {
+        place: u64,
+        at: i64,
+        /// Its beginning, on one line.
+        text: String,
     }
 
     /// See `claude::Reply`.
@@ -1178,6 +1216,7 @@ mod ffi {
         Changes,
         Fold,
         Hints,
+        Messages,
         /// To a session, by its place in the sidebar. The first stands for all.
         Go1,
         Go2,
@@ -1382,7 +1421,14 @@ mod ffi {
         fn quit(self: &mut Desk, stop: bool);
 
         /// Looks for conversations and commands. The answer comes later.
-        fn search(self: &Desk, text: &str, most: u32);
+        /// Files are looked for in the project of `folder`, if it isn't empty.
+        fn search(self: &Desk, text: &str, most: u32, folder: &str);
+        /// Remembers that the person chose something in the search.
+        fn chose(self: &mut Desk, name: &str);
+        fn often_chosen(self: &Desk) -> Vec<ChosenData>;
+        /// Opens a session with Claude Code where the focused one is. The words
+        /// wait there as a draft.
+        fn start_claude(self: &mut Desk, words: &str) -> u32;
         /// Nobody looks at the answers any more.
         fn end_search(self: &Desk);
         /// Readable when there is an answer, or -1 when there never will be.
@@ -1400,7 +1446,7 @@ mod ffi {
         fn guess_fd(self: &Desk) -> i32;
         fn take_guesses(self: &mut Desk) -> GuessesData;
         /// Forgets the commands, and learns the conversations again.
-        fn clear_library(self: &Desk);
+        fn clear_library(self: &mut Desk);
         fn fit(wanted: &str, text: &str) -> Fit;
         /// Whether a text begins on the right, by the rule of the terminal.
         fn starts_right(text: &str) -> bool;
@@ -1509,6 +1555,8 @@ mod ffi {
         fn since(self: &Recent, turn: u32, account: &str, conversation: &str, begin: u64);
         /// Reads a picture that the conversation calls `[Image #number]`.
         fn picture(self: &Recent, turn: u32, account: &str, conversation: &str, number: u32);
+        /// Reads everything the person said in a conversation.
+        fn messages(self: &Recent, turn: u32, account: &str, conversation: &str);
         /// Readable when there is an answer.
         fn wake_fd(self: &Recent) -> i32;
         fn take(self: &mut Recent) -> RecentData;

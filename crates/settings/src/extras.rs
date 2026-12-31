@@ -16,6 +16,8 @@ pub enum Extra {
     CopyOnSelect,
     /// The command stays above its output.
     CommandOnTop,
+    /// Text keeps to a width that is easy to read, in the middle.
+    EasyWidth,
     /// The commands are shown with their output folded away.
     FoldOutput,
     /// Letters on the paths and links in sight.
@@ -40,13 +42,14 @@ pub enum Extra {
 
 impl Extra {
     /// All of them, in the order of the settings.
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::Guide,
         Self::Careful,
         Self::EasyCopy,
         Self::Tasks,
         Self::CopyOnSelect,
         Self::CommandOnTop,
+        Self::EasyWidth,
         Self::FoldOutput,
         Self::Hints,
         Self::Tray,
@@ -69,6 +72,7 @@ impl Extra {
             Self::Tasks => "tasks",
             Self::CopyOnSelect => "copy_on_select",
             Self::CommandOnTop => "command_on_top",
+            Self::EasyWidth => "easy_width",
             Self::FoldOutput => "fold_output",
             Self::Hints => "hints",
             Self::Tray => "tray",

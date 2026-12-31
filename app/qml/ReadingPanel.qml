@@ -38,6 +38,11 @@ Rectangle {
         reading.openTalk(session > 0 ? session : workspace.focused, session, account, conversation, folder);
         takeFocus();
     }
+    /// Shows the reply to a message of a session.
+    function showAt(session: int, place: real) {
+        if (reading.openAt(session, place))
+            takeFocus();
+    }
     /// Shows a Markdown file.
     function showFile(file: url) {
         reading.openFile(workspace.focused, file);

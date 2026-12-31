@@ -183,6 +183,41 @@ pub fn replies(file: &Path, most: usize) -> io::Result<Vec<Reply>> {
     }
 }
 
+/// A message of the person.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Message {
+    /// Where it ends in the file, as in [`Reply`].
+    pub place: u64,
+    /// When, in seconds since 1970. 0 when that is not known.
+    pub at: i64,
+    /// The words.
+    pub text: String,
+}
+
+/// Everything the person said in a conversation, the oldest first.
+///
+/// # Errors
+///
+/// When the file can't be read.
+pub fn messages(file: &Path) -> io::Result<Vec<Message>> {
+    let mut found = Vec::new();
+    lines(file, 0, |line, after| {
+        for event in Line::read(line).iter().flat_map(Line::events) {
+            if let Event::Said(piece) = event
+                && piece.by == Speaker::Person
+            {
+                found.push(Message {
+                    place: after,
+                    at: piece.at,
+                    text: piece.text,
+                });
+            }
+        }
+        true
+    })?;
+    Ok(found)
+}
+
 /// A message and what followed it.
 #[derive(Default)]
 struct Turn {
@@ -334,7 +369,7 @@ pub(crate) struct Line<'a> {
     is_compact_summary: Option<bool>,
     is_sidechain: Option<bool>,
     origin: Option<Origin>,
-    message: Option<Message>,
+    message: Option<Words>,
     attachment: Option<Attachment>,
 }
 
@@ -344,7 +379,7 @@ struct Origin {
 }
 
 #[derive(Deserialize)]
-struct Message {
+struct Words {
     content: Content,
 }
 
@@ -481,7 +516,7 @@ fn typed(content: &Content) -> Option<String> {
 }
 
 /// Seconds since 1970 of a time like `2026-12-29T00:59:30.250Z`.
-fn seconds(time: &str) -> Option<i64> {
+pub(crate) fn seconds(time: &str) -> Option<i64> {
     let number = |range: std::ops::Range<usize>| -> Option<i64> { time.get(range)?.parse().ok() };
     let (year, month, day) = (number(0..4)?, number(5..7)?, number(8..10)?);
     let (hour, minute, second) = (number(11..13)?, number(14..16)?, number(17..19)?);

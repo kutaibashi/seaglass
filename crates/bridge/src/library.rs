@@ -11,10 +11,10 @@ use std::time::{Duration, Instant};
 use arabic::letters::is_mark;
 use arabic::side::{Hint, Side, side};
 use claude::{Saved, Speaker, accounts, conversations, read_from};
-use find::{News, Ran, RanFound, Rank, Said, Source, Store, TalkFound, Wanted};
+use find::{News, Ran, RanFound, Rank, Said, Source, Store, TalkFound, Wanted, fold};
 
 use crate::ffi::{Fit, Span};
-use crate::files::completed;
+use crate::files::{completed, listed};
 use crate::post::{Receiver, Sender, lock, post};
 
 /// How much of a conversation is read before searches get their turn.
@@ -35,8 +35,34 @@ pub(crate) struct Found {
     pub(crate) talks: Vec<TalkFound>,
     /// The commands that fit, the best first.
     pub(crate) commands: Vec<RanFound>,
+    /// The files of the project that fit, and where their paths begin.
+    pub(crate) files: Vec<FileFound>,
+    pub(crate) root: PathBuf,
+    /// How many of each there are in all.
+    pub(crate) talks_many: usize,
+    pub(crate) commands_many: usize,
+    pub(crate) files_many: usize,
     /// It has not read everything yet.
     pub(crate) learning: bool,
+}
+
+/// A file that fits.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct FileFound {
+    /// From the top of the project on.
+    pub(crate) path: String,
+    /// The parts that fit.
+    pub(crate) marks: Vec<Range<usize>>,
+}
+
+/// What is looked for.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Sought {
+    pub(crate) text: String,
+    /// So many of each kind.
+    pub(crate) most: usize,
+    /// Files are looked for in the project it belongs to, if it isn't empty.
+    pub(crate) folder: PathBuf,
 }
 
 /// What a person may want to type, and where.
@@ -60,14 +86,15 @@ pub(crate) struct Guess {
 
 /// So many of each kind.
 const MOST_GUESSES: usize = 4;
+/// So many files at least, so that those chosen before are among them.
+const FILES: usize = 60;
 /// So many of the newest conversations are at hand, open ones among them.
 const NEWEST: usize = 60;
 
 /// What the window asks for. Each is done once, the search first.
 #[derive(Default)]
 struct Wishes {
-    /// A text, and how many of each kind.
-    search: Option<(String, usize)>,
+    search: Option<Sought>,
     /// Nobody looks at answers any more.
     rest: bool,
     guess: Option<Typed>,
@@ -100,10 +127,11 @@ fn work(shared: &Shared, file: &Path, home: &Path) {
         home: home.to_owned(),
         queue: VecDeque::new(),
         looked: Instant::now(),
+        files: None,
     };
     reader.take_history();
     reader.look();
-    let mut open: Option<(String, usize)> = None;
+    let mut open: Option<Sought> = None;
     let mut answered = Instant::now();
     // Whether an answer would be another one now, and the newest conversations.
     let mut stale = false;
@@ -135,6 +163,8 @@ fn work(shared: &Shared, file: &Path, home: &Path) {
         }
         if wishes.rest {
             open = None;
+            // By the next time, there may be others.
+            reader.files = None;
         }
         let asked = wishes.search.is_some();
         open = wishes.search.or(open);
@@ -150,10 +180,15 @@ fn work(shared: &Shared, file: &Path, home: &Path) {
             moved = false;
         }
         let due = reader.queue.is_empty() || answered.elapsed() >= FRESHEN;
-        if let Some((text, most)) = open.as_ref().filter(|_| asked || (stale && due)) {
-            shared.answers.send(reader.answer(text, *most));
+        if let Some(sought) = open.as_ref().filter(|_| asked || (stale && due)) {
+            if !sought.text.trim().is_empty() {
+                reader.list(&sought.folder);
+            }
+            shared.answers.send(reader.answer(sought));
             answered = Instant::now();
             stale = false;
+            // Most often this is known before the first letter comes.
+            reader.list(&sought.folder);
         }
     }
 }
@@ -165,6 +200,14 @@ struct Reader {
     queue: VecDeque<(Source, Saved)>,
     /// When it last looked for new things.
     looked: Instant,
+    files: Option<Files>,
+}
+
+/// The files of a project, each with its path folded.
+struct Files {
+    folder: PathBuf,
+    root: PathBuf,
+    paths: Vec<(String, String)>,
 }
 
 impl Reader {
@@ -297,17 +340,65 @@ impl Reader {
         guesses
     }
 
-    fn answer(&self, text: &str, most: usize) -> Found {
+    fn list(&mut self, folder: &Path) {
+        let known = self.files.as_ref().map(|files| &*files.folder);
+        if folder.as_os_str().is_empty() || known == Some(folder) {
+            return;
+        }
+        let (root, paths) = listed(folder, &self.home);
+        self.files = Some(Files {
+            folder: folder.to_owned(),
+            root,
+            paths: (paths.into_iter())
+                .map(|path| {
+                    let folded = fold(&path);
+                    (path, folded)
+                })
+                .collect(),
+        });
+    }
+
+    /// Those whose name fits come first, then those with a short path.
+    fn files(&self, wanted: &Wanted, most: usize) -> (Vec<FileFound>, usize) {
+        let paths = self.files.iter().flat_map(|files| &files.paths);
+        let name = |path: &str| path.rfind('/').map_or(0, |at| at + 1);
+        let mut found: Vec<_> = paths
+            .filter_map(|(path, folded)| {
+                let rank = wanted.rank(path, folded)?;
+                let named = wanted.rank(&path[name(path)..], &folded[name(folded)..]);
+                Some((named.is_none(), rank, path.len(), path))
+            })
+            .collect();
+        found.sort_unstable();
+        let many = found.len();
+        let found = (found.into_iter().take(most))
+            .map(|(.., path)| FileFound {
+                marks: wanted.marks(path),
+                path: path.clone(),
+            })
+            .collect();
+        (found, many)
+    }
+
+    fn answer(&self, sought: &Sought) -> Found {
+        let Sought { text, most, .. } = sought;
         let wanted = Wanted::new(text);
         let mut found = Found {
-            text: text.to_owned(),
+            text: text.clone(),
             learning: !self.queue.is_empty(),
             ..Found::default()
         };
         // Signs that nothing can be found by find nothing.
         if wanted.is_some() || text.trim().is_empty() {
-            found.talks = self.store.talks(wanted.as_ref(), most);
-            found.commands = self.store.commands(wanted.as_ref(), most);
+            let wanted = wanted.as_ref();
+            (found.talks, found.talks_many) = self.store.talks_counted(wanted, *most);
+            (found.commands, found.commands_many) = self.store.commands_counted(wanted, *most);
+        }
+        if let (Some(wanted), Some(files)) = (&wanted, &self.files)
+            && files.folder == sought.folder
+        {
+            (found.files, found.files_many) = self.files(wanted, (*most).max(FILES));
+            found.root.clone_from(&files.root);
         }
         found
     }
@@ -369,9 +460,9 @@ impl Library {
 
     /// Looks for something. A newer search takes the place of an older one, and
     /// is answered again while more is learned, until [`Library::rest`].
-    pub(crate) fn search(&self, text: &str, most: usize) {
+    pub(crate) fn search(&self, sought: Sought) {
         self.ask(|wishes| {
-            wishes.search = Some((text.to_owned(), most));
+            wishes.search = Some(sought);
             wishes.rest = false;
             // What was said a moment ago counts, too.
             wishes.learn = true;
@@ -564,14 +655,19 @@ mod tests {
         /// Waits until the answer is as wanted.
         fn until(&mut self, text: &str, done: impl Fn(&Found) -> bool) -> Found {
             let begin = Instant::now();
-            self.library.search(text, 5);
+            let sought = || Sought {
+                text: text.to_owned(),
+                most: 5,
+                folder: self.folder.path().join("site"),
+            };
+            self.library.search(sought());
             loop {
                 if let Some(found) = self.library.take_found().filter(|found| found.text == text) {
                     if done(&found) {
                         return found;
                     }
                     if !found.learning {
-                        self.library.search(text, 5);
+                        self.library.search(sought());
                     }
                 }
                 assert!(begin.elapsed() < LIMIT, "never came: {text}");
@@ -603,6 +699,26 @@ mod tests {
         assert_eq!(first.folder, Path::new("/home/me/موقعي"));
         assert_eq!(first.title.text, "أصلح أحمد الموقع");
         assert_eq!(found.talks[1].source.conversation, TWO);
+    }
+
+    #[test]
+    fn the_files_of_the_project_are_found_by_name_first() {
+        let mut room = Room::new(|home| {
+            let folder = home.join("site/header");
+            std::fs::create_dir_all(&folder).expect("made");
+            for file in ["header/a.css", "الرأس.md", "my header.css", "b.css"] {
+                std::fs::write(home.join("site").join(file), "").expect("written");
+            }
+        });
+        room.until("", |found| found.files.is_empty());
+        let found = room.until("header", |found| found.files.len() == 2);
+        let paths: Vec<_> = found.files.iter().map(|file| &*file.path).collect();
+        assert_eq!(paths, ["my header.css", "header/a.css"]);
+        assert_eq!(found.files[0].marks.first(), Some(&(3..9)));
+        assert_eq!(found.root, room.folder.path().join("site"));
+        assert_eq!(room.until("css", |_| true).files_many, 3);
+        let found = room.until("الراس", |found| found.files.len() == 1);
+        assert_eq!((found.talks_many, found.commands_many), (0, 0));
     }
 
     #[test]
@@ -796,9 +912,14 @@ mod tests {
             format!("{}, {}", of("VmRSS"), of("VmHWM"))
         };
         let mut library = Library::open(&file, &home).expect("it opens");
+        let sought = |text: &str| Sought {
+            text: text.to_owned(),
+            most: 20,
+            folder: PathBuf::new(),
+        };
         let mut find = |text: &str| {
             let begin = std::time::Instant::now();
-            library.search(text, 20);
+            library.search(sought(text));
             let mut first = None;
             loop {
                 if let Some(found) = library.take_found().filter(|found| found.text == text) {
@@ -821,7 +942,7 @@ mod tests {
         drop(library);
         let begin = std::time::Instant::now();
         let mut library = Library::open(&file, &home).expect("it opens");
-        library.search("الملف", 20);
+        library.search(sought("الملف"));
         while library.take_found().is_none_or(|found| found.learning) {
             std::thread::sleep(Duration::from_micros(200));
         }

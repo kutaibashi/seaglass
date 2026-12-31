@@ -17,10 +17,10 @@ pub use asked::{Asked, asked};
 pub use asking::{Asker, find_program};
 pub use choices::{Choice, choices};
 pub use conversation::{
-    Part, Piece, Reply, Saved, Speaker, accounts, began, conversations, first_message, read_from,
-    replies,
+    Message, Part, Piece, Reply, Saved, Speaker, accounts, began, conversations, first_message,
+    messages, read_from, replies,
 };
-pub use fullness::{Held, Room, held};
+pub use fullness::{Held, Room, Shortened, Shortenings, held, remember, usual};
 pub use limits::{Limit, limits};
 pub use recent::{
     Deed, Done, LastWords, Latest, Picture, Step, done_since, last_words, latest, picture,

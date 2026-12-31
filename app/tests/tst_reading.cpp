@@ -16,6 +16,7 @@ namespace {
 
 constexpr quint32 KeyL = 38;
 constexpr quint32 KeyP = 25;
+constexpr quint32 KeyM = 50;
 constexpr quint32 KeyC = 46;
 
 /// Says something in the conversation of the made-up Claude Code.
@@ -398,7 +399,8 @@ private Q_SLOTS:
         desk.press(KeyP, Both);
         write(desk, QStringLiteral("الخادم"));
         QTRY_COMPARE(desk.all("found").size(), 1);
-        QTRY_VERIFY(desk.item("foot")->property("text").toString().contains(QStringLiteral("Ctrl+Enter")));
+        QTRY_COMPARE(desk.all("deed").size(), 2);
+        QCOMPARE(desk.all("deed").last()->property("text").toString(), QStringLiteral("Only read it"));
         desk.press(KeyEnter, Qt::ControlModifier, Qt::Key_Return, QStringLiteral("\r"));
         QTRY_COMPARE(words(desk), QStringLiteral("عاد الخادم إلى العمل"));
         QVERIFY(field(desk)->hasActiveFocus());
@@ -409,6 +411,63 @@ private Q_SLOTS:
         QTRY_COMPARE(textRows(desk.view).last(), QStringLiteral("me>"));
         escape(desk);
         QVERIFY(!reading(desk));
+    }
+
+    void whatOneAskedIsListedAndOpensItsReply()
+    {
+        const Home home;
+        prepare(home);
+        answer(home, QStringLiteral("أصلح الخادم"), QStringLiteral("عاد الخادم إلى العمل"));
+        answer(home, QStringLiteral("and the header"), QStringLiteral("The header is fixed"));
+        say(home, "user", QStringLiteral("now the footer"));
+        const Desk desk;
+        QVERIFY(ready(desk));
+        const auto list = [&]() -> QQuickItem * {
+            QQuickItem *found = desk.item("messages");
+            return found && found->isVisible() ? found : nullptr;
+        };
+        // Without Claude there is nothing to list.
+        desk.press(KeyM, Both);
+        QVERIFY(!list());
+        type(desk, QStringLiteral("CLAUDE_CONFIG_DIR=~/.claude claude"));
+        QVERIFY(Desk::shows(desk.view, QStringLiteral("status idle")));
+        QTRY_VERIFY(desk.workspace->runsClaude(desk.workspace->focused()));
+        const double wide = desk.view->width();
+        desk.press(KeyM, Both);
+        QVERIFY(list() && list()->hasActiveFocus());
+        const auto said = [&] {
+            QStringList told;
+            for (const QQuickItem *text : desk.all("messageText"))
+                told += text->property("text").toString().remove(QChar(0x200e)).remove(QChar(0x200f));
+            return told;
+        };
+        QTRY_COMPARE(said(), QStringList({QStringLiteral("now the footer"), QStringLiteral("and the header"), QStringLiteral("أصلح الخادم")}));
+        // The text makes room for it.
+        QTRY_VERIFY(desk.view->width() < wide - 300);
+        const auto left = [&](const QQuickItem *item) { return item->mapToScene({0, 0}).x(); };
+        QVERIFY(left(list()) > left(desk.view) + desk.view->width());
+        desk.press(108, {}, Qt::Key_Down);
+        desk.press(108, {}, Qt::Key_Down);
+        desk.press(KeyEnter, {}, Qt::Key_Return, QStringLiteral("\r"));
+        QTRY_COMPARE(words(desk), QStringLiteral("عاد الخادم إلى العمل"));
+        // One that has no reply yet shows the newest there is.
+        QQuickItem *newest = desk.all("messageText").constFirst();
+        desk.settle(newest);
+        desk.click(newest);
+        QTRY_COMPARE(words(desk), QStringLiteral("The header is fixed"));
+        desk.press(KeyM, Both);
+        QTRY_VERIFY(!list());
+        escape(desk);
+        QTRY_VERIFY(!reading(desk));
+        QTRY_COMPARE(desk.view->width(), wide);
+        QVERIFY(desk.view->hasActiveFocus());
+        // The head has a button for it.
+        desk.settle(desk.item("pageMessages"));
+        desk.click(desk.item("pageMessages"));
+        QVERIFY(list());
+        desk.press(1, {}, Qt::Key_Escape);
+        QVERIFY(!list());
+        QVERIFY(desk.view->hasActiveFocus());
     }
 
     void aMarkdownFileOpensAsAPage()

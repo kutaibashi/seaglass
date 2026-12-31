@@ -8,7 +8,10 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime};
 
-use claude::{Asker, Held, Latest, Limit, Room, file_of, first_message, held, latest, limits};
+use claude::{
+    Asker, Held, Latest, Limit, Room, Shortened, Shortenings, file_of, first_message, held, latest,
+    limits, usual,
+};
 
 use crate::post::lock;
 
@@ -145,6 +148,9 @@ struct Read {
     held: Option<Held>,
     first: Option<String>,
     latest: Latest,
+    shortenings: Shortenings,
+    /// It was read for them.
+    whole: bool,
 }
 
 fn work(shared: &Shared, asker: Option<Asker>, file: PathBuf) {
@@ -158,14 +164,23 @@ fn work(shared: &Shared, asker: Option<Asker>, file: PathBuf) {
             return;
         }
         read.retain(|talk, _| talks.contains(talk) || resting.contains(talk));
-        for talk in talks.iter().chain(&resting) {
-            look(&mut read, talk);
+        for talk in &talks {
+            look(&mut read, talk, true);
+        }
+        for talk in &resting {
+            look(&mut read, talk, false);
+        }
+        for (talk, read) in &read {
+            rooms.remember(&talk.0, &read.shortenings.last);
         }
         let full = |rooms: &Rooms| {
             let share = |(talk, read): (&Talk, &Read)| {
                 let held = read.held.as_ref()?;
-                let room = rooms.of(&talk.0, &held.model)?;
-                Some((talk.clone(), room.share(held.tokens)?))
+                let room = rooms.of(&talk.0, &held.model);
+                // Its own past counts first, then that of the others.
+                let own = usual(&read.shortenings.last, &held.model);
+                let usual = own.or_else(|| rooms.usual(&talk.0, &held.model));
+                Some((talk.clone(), Room::share_of(room, usual, held.tokens)?))
             };
             read.iter().filter_map(share).collect()
         };
@@ -213,8 +228,9 @@ fn work(shared: &Shared, asker: Option<Asker>, file: PathBuf) {
     }
 }
 
-/// Reads how much a conversation holds, if its file has changed.
-fn look(read: &mut HashMap<Talk, Read>, talk: &Talk) {
+/// Reads how much a conversation holds, if its file has changed. The whole file is
+/// read only for one that runs.
+fn look(read: &mut HashMap<Talk, Read>, talk: &Talk, runs: bool) {
     let file = match read.get(talk) {
         Some(known) => known.file.clone(),
         None => match file_of(&talk.0, &talk.1) {
@@ -228,7 +244,8 @@ fn look(read: &mut HashMap<Talk, Read>, talk: &Talk) {
         return;
     };
     let (size, changed) = (facts.len(), facts.modified().ok());
-    let same = |known: &Read| known.size == size && known.changed == changed;
+    let same =
+        |known: &Read| known.size == size && known.changed == changed && (known.whole || !runs);
     if read.get(talk).is_some_and(same) {
         return;
     }
@@ -237,6 +254,12 @@ fn look(read: &mut HashMap<Talk, Read>, talk: &Talk) {
     let first = read.get_mut(talk).and_then(|known| known.first.take());
     let first = first.or_else(|| first_message(&file).ok().flatten());
     let latest = latest(&file).unwrap_or_default();
+    let before = read.get_mut(talk);
+    let mut shortenings = before.map_or_else(Shortenings::default, |known| {
+        std::mem::take(&mut known.shortenings)
+    });
+    // Without them, there is still what Claude Code says.
+    let _unknown = runs && shortenings.look(&file).is_err();
     let new = Read {
         file,
         size,
@@ -244,9 +267,14 @@ fn look(read: &mut HashMap<Talk, Read>, talk: &Talk) {
         held,
         first,
         latest,
+        shortenings,
+        whole: runs,
     };
     read.insert(talk.clone(), new);
 }
+
+/// How the lines about shortened conversations begin in the file.
+const MOMENT: &str = "shortened\t";
 
 /// How much each model can hold, for each account. Asked once for each version
 /// of Claude Code.
@@ -255,6 +283,9 @@ struct Rooms {
     /// The version these are from: the program behind its link.
     version: String,
     known: BTreeMap<(String, String), Room>,
+    /// When conversations of each account were shortened. This stays true for
+    /// another version.
+    shortened: BTreeMap<String, Vec<Shortened>>,
     failed: HashMap<(String, String), Instant>,
 }
 
@@ -265,7 +296,21 @@ impl Rooms {
         let text = std::fs::read_to_string(&file).unwrap_or_default();
         let mut lines = text.lines();
         let same = lines.next() == Some(&version);
-        let known = lines.filter(|_| same).filter_map(|line| {
+        let (moments, lines): (Vec<_>, Vec<_>) = lines.partition(|line| line.starts_with(MOMENT));
+        let mut shortened: BTreeMap<String, Vec<Shortened>> = BTreeMap::new();
+        for line in moments {
+            let mut parts = line.split('\t').skip(1);
+            let mut next = || parts.next();
+            if let (Some(account), Some(model), Some(at), Some(tokens)) =
+                (next(), next(), next(), next())
+                && let (Ok(at), Ok(tokens)) = (at.parse(), tokens.parse())
+            {
+                let model = model.to_owned();
+                let known = shortened.entry(account.to_owned()).or_default();
+                known.push(Shortened { at, model, tokens });
+            }
+        }
+        let known = lines.into_iter().filter(|_| same).filter_map(|line| {
             let mut parts = line.split('\t');
             let mut next = || parts.next().map(str::to_owned);
             let name = (next()?, next()?);
@@ -275,6 +320,7 @@ impl Rooms {
         });
         Self {
             known: known.collect(),
+            shortened,
             file,
             version,
             failed: HashMap::new(),
@@ -289,6 +335,27 @@ impl Rooms {
         self.known.get(&Self::name(account, model))
     }
 
+    fn usual(&self, account: &Path, model: &str) -> Option<u64> {
+        let known = self.shortened.get(&*account.to_string_lossy())?;
+        usual(known, model)
+    }
+
+    /// Learns from what happened in one conversation.
+    fn remember(&mut self, account: &Path, last: &[Shortened]) {
+        if last.is_empty() {
+            return;
+        }
+        let account = account.to_string_lossy().into_owned();
+        let known = self.shortened.entry(account).or_default();
+        let before = known.clone();
+        for moment in last {
+            claude::remember(known, moment.clone());
+        }
+        if *known != before {
+            self.save();
+        }
+    }
+
     fn learn(&mut self, asker: &Asker, account: &Path, model: &str, goes_on: impl Fn() -> bool) {
         let name = Self::name(account, model);
         let waits = self.failed.get(&name);
@@ -301,9 +368,18 @@ impl Rooms {
             return;
         };
         self.known.insert(name, room);
+        self.save();
+    }
+
+    fn save(&self) {
         let mut text = format!("{}\n", self.version);
         for ((account, model), room) in &self.known {
             text += &format!("{account}\t{model}\t{}\t{}\n", room.tokens, room.spare);
+        }
+        for (account, known) in &self.shortened {
+            for Shortened { at, model, tokens } in known {
+                text += &format!("{MOMENT}{account}\t{model}\t{at}\t{tokens}\n");
+            }
         }
         // Without the file, it is asked again the next time.
         let _asked_again = std::fs::write(&self.file, text).is_err();

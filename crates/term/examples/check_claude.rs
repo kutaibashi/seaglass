@@ -141,6 +141,9 @@ fn main() -> ExitCode {
         "--settings",
         r#"{"disableAllHooks":true}"#,
     ];
+    // So that the conversation can be taken away afterwards.
+    let known = std::env::var("SEAGLASS_CHECK_ENGINE").ok();
+    let known = known.iter().flat_map(|id| ["--session-id", id]);
     let folder = match std::env::args_os().nth(1) {
         Some(folder) => Ok(folder.into()),
         None => std::env::current_dir(),
@@ -149,7 +152,7 @@ fn main() -> ExitCode {
         .map_err(|error| error.to_string())
         .and_then(|folder| {
             Session::start(SessionOptions {
-                program: program.iter().map(Into::into).collect(),
+                program: program.into_iter().chain(known).map(Into::into).collect(),
                 folder,
                 cols: 100,
                 rows: 45,

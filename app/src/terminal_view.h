@@ -227,6 +227,8 @@ public:
     QRectF pictureWords() const { return m_pictureWords; }
     double pointedY() const { return m_mouse.y(); }
     /// What the menu was opened at.
+    /// The wheel was turned beside the text.
+    Q_INVOKABLE void turn(int delta);
     Q_INVOKABLE void followLink();
     Q_INVOKABLE void copyAddress();
     bool findKnown() const { return m_matches.known; }

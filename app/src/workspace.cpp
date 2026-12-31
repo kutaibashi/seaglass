@@ -77,7 +77,8 @@ Workspace::Workspace(QObject *parent)
     , m_desk(openDesk())
 {
     static_assert(static_cast<int>(State::Failed) == static_cast<int>(core::StateKind::Failed));
-    static_assert(static_cast<int>(Act::Changes) == static_cast<int>(core::ActKind::Changes));
+    static_assert(static_cast<int>(Act::Messages) == static_cast<int>(core::ActKind::Messages));
+    static_assert(static_cast<int>(Act::Go1) == static_cast<int>(core::ActKind::Go1));
     readSettings();
     // Whoever starts it in a folder wants to work there.
     const QString here = QDir::currentPath();
@@ -743,6 +744,10 @@ void Workspace::look()
         Q_EMIT earlierChanged();
     }
     m_focused = static_cast<int>(view.focused);
+    m_visited.removeAll(m_focused);
+    m_visited.removeIf([&](int session) { return std::ranges::find(panes, session, &Row::id) == panes.end(); });
+    if (m_focused > 0)
+        m_visited.prepend(m_focused);
     m_sidebarHidden = view.sidebar_hidden;
     m_sidebarWidth = static_cast<int>(view.sidebar_width);
     m_rows.become(rows);
@@ -914,6 +919,19 @@ void Workspace::openAt(const QString &folder)
 {
     m_desk->open_in_folder(toRust(folder.toUtf8()));
     look();
+}
+
+int Workspace::startClaude(const QString &words)
+{
+    const auto session = static_cast<int>(m_desk->start_claude(toRust(words.toUtf8())));
+    m_withWords += session;
+    look();
+    return session;
+}
+
+bool Workspace::beganWithWords(int session)
+{
+    return m_withWords.removeAll(session) > 0;
 }
 
 void Workspace::runAt(const QString &folder, const QStringList &command, const QString &title)

@@ -118,6 +118,80 @@ Item {
     function change(name: string, value: var) {
         workspace.changeSetting(name, typeof value === "string" ? JSON.stringify(value) : String(value));
     }
+    /// All settings, for the search. `also` is what else a person may call one.
+    function entries(): var {
+        const all = [];
+        for (const [setting, control] of controls()) {
+            const key = control.objectName;
+            const entry = {key: key, text: setting.text, note: setting.note, also: key.replace(/_/g, " ").replace(/([A-Z])/g, " $1"), type: "open"};
+            const several = (control as Picker) ?? (control as Cards) ?? (control as Chooser);
+            if (control as Switch_) {
+                entry.type = "switch";
+                entry.on = (control as Switch_).on;
+            } else if (several) {
+                entry.type = control as Chooser ? "open" : "picker";
+                entry.choices = several.choices.map(choice => ({value: choice.value, text: choice.text}));
+                entry.value = several.value;
+                entry.shown = several.choices.find(choice => choice.value === several.value)?.text ?? "";
+            } else if (control as Stepper) {
+                const stepper = control as Stepper;
+                entry.type = "stepper";
+                entry.value = stepper.value;
+                entry.smallest = stepper.smallest;
+                entry.largest = stepper.largest;
+                entry.shown = String(Math.round(stepper.value * 10) / 10);
+            }
+            all.push(entry);
+        }
+        return all;
+    }
+    /// Every setting with what changes it.
+    function controls(): var {
+        const all = [];
+        for (const one of Array.from(rows.children)) {
+            for (const child of Array.from((one as Group)?.children ?? [])) {
+                const setting = child as Setting;
+                if (setting?.control)
+                    all.push([setting, setting.control]);
+            }
+        }
+        return all;
+    }
+    function controlOf(key: string): Item {
+        return controls().map(([_, control]) => control).find(control => control.objectName === key) ?? null;
+    }
+    /// Turns a setting over, or gives it the next of its choices.
+    function press(key: string) {
+        const control = controlOf(key);
+        const several = (control as Picker) ?? (control as Cards);
+        // A closed page can't be pressed, but it can say so.
+        if (control as Switch_)
+            (control as Switch_).clicked();
+        else if (several)
+            several.picked(several.choices[(several.at + 1) % several.choices.length].value);
+    }
+    function pick(key: string, value: var) {
+        const control = controlOf(key);
+        ((control as Picker) ?? (control as Cards) ?? (control as Stepper))?.picked(value);
+    }
+    /// Opens the page where a setting stands.
+    function show(key: string) {
+        if (!opened)
+            open();
+        const control = controlOf(key);
+        for (const one of Array.from(rows.children)) {
+            const group = one as Group;
+            if (group && Array.from(group.children).some(child => control && (child as Setting)?.control === control))
+                choose(group.itemId);
+        }
+        // Its place is known with the next frame.
+        Qt.callLater(() => {
+            if (opened && control) {
+                control.forceActiveFocus(Qt.TabFocusReason);
+                reveal(control);
+            }
+        });
+    }
     function reveal(item: Item) {
         last = item;
         if (item === field || item === names || item === done) {
@@ -1297,6 +1371,12 @@ Item {
 
                     Heading {
                         text: qsTr("Reading output")
+                    }
+                    Extra {
+                        key: "easy_width"
+                        picture: "easyWidth"
+                        text: qsTr("Lines that are easy to read")
+                        note: qsTr("On a wide screen, the text keeps to about 100 letters a line, in the middle")
                     }
                     Extra {
                         key: "command_on_top"

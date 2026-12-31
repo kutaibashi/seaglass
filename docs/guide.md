@@ -61,12 +61,17 @@ come back, with its output, until the window closes.
 ## While Claude works
 
 The computer does not go to sleep by itself during a reply. Below the projects stands how much of your limits is used, the
-five hours and the week, for each account in use; rest on it to see when they begin anew, click it to ask again. When a
-conversation is 80% full, its session says so, before Claude Code shortens it by itself. For both, the window asks Claude Code
-itself every five minutes while it runs. That reaches no model and costs nothing.
+five hours and the week, for each account in use; rest on it to see when they begin anew, click it to ask again. The head of a
+session shows how full its conversation is. From 80% on it is marked, before Claude Code shortens the conversation by
+itself. For both, the window asks Claude Code itself every five minutes while it runs. That reaches no model and costs
+nothing.
 
-What you said to Claude stands on a band of its own, so that your place in a long conversation is easy to find. The head of a
-session says how many files changed and how much of the limits is used.
+What you said to Claude stands on a band of its own, so that your place in a long conversation is easy to find.
+`Ctrl+Shift+M` lists everything you asked, the newest first; a press opens that place in the reading page.
+
+The head of a session has buttons for that list, the reply as a page, what changed with its numbers, finding, and the menu.
+The limits stand there, too, once 75% of them are used or while the sidebar is hidden. On a wide screen, "Lines that are easy
+to read" in the settings keeps the text to about 100 letters a line, in the middle.
 
 ## Arabic in a session
 
@@ -107,9 +112,19 @@ them. Until then they are kept, like a draft.
 one. `{{name}}` in a command is a blank that is asked for. A message goes into the box and is never sent, a command goes to
 the prompt and is never run.
 
-**Everything else:** `Ctrl+Shift+P` finds sessions, projects, actions, what was said in every saved conversation, and the
-commands you ran. `Enter` goes there: a conversation goes on where it was, a command is put at the prompt and never run.
-`Ctrl+Enter` opens a conversation only for reading. أحمد is found by احمد, too. `Ctrl+Shift+F` finds in the session alone,
+**Everything else:** `Ctrl+Shift+P` opens the search. Before you type, it offers who needs you and the session you came from,
+so `Enter` goes back. Typing finds sessions, projects, actions, settings, what was said in every saved conversation, the
+commands you ran, and the files of the project. `Tab` goes through these kinds. Beside the list stands what the chosen one
+is, with a button for each thing you can do:
+
+- A conversation goes on where it was, or opens only for reading.
+- A command is put at the prompt and never run.
+- A setting changes right there.
+- A file opens in your editor, or its path goes into the message.
+- Where nothing fits, Claude can begin with your words. They wait in the box, and you send them.
+
+What you choose often comes first. That is kept on this computer only, and clearing the search forgets it. أحمد is found by
+احمد, too. `Ctrl+Shift+F` finds in the session alone,
 also with patterns, and says which other sessions have it.
 
 **Output:** a command that failed has a sign beside it and in the scroll bar; rest on it to see when it ran and how long.
@@ -132,6 +147,7 @@ also with patterns, and says which other sessions have it.
 | `Ctrl+Shift+E` | Write a long message to Claude |
 | `Ctrl+Shift+L` | Read Claude's reply as a page |
 | `Ctrl+Shift+G` | Show what changed in the files |
+| `Ctrl+Shift+M` | Your messages in this conversation |
 | `Ctrl+Shift+,` | Settings |
 | `F2` in the sidebar | Rename the session |
 | `Ctrl+Shift+C` / `V` | Copy / paste |

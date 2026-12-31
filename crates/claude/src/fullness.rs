@@ -6,7 +6,7 @@ use std::path::Path;
 use memchr::memmem;
 use serde::Deserialize;
 
-use crate::conversation::lines;
+use crate::conversation::{lines, seconds};
 
 /// How much of the end of a file is looked at first, and at most.
 const FIRST_LOOK: u64 = 256 * 1024;
@@ -47,6 +47,18 @@ impl Room {
         (spare < all).then_some(Self { tokens: all, spare })
     }
 
+    /// The same when it is known at what size Claude Code really shortens a
+    /// conversation. That no longer counts where one has grown well past it.
+    #[must_use]
+    pub fn share_of(room: Option<&Self>, usual: Option<u64>, held: u64) -> Option<u8> {
+        let whole = usual.filter(|usual| held <= usual.saturating_add(usual / 10));
+        let Some(whole) = whole else {
+            return room?.share(held);
+        };
+        let share = held.saturating_mul(100) / whole.max(1);
+        Some(u8::try_from(share).unwrap_or(100).min(100))
+    }
+
     /// How full it is, in percent. `None` when more is in it than fits: then
     /// this is not its room.
     #[must_use]
@@ -77,6 +89,129 @@ fn number(text: &str) -> Option<u64> {
         value = value.checked_add(u64::from(digit.checked_sub(b'0')?).checked_mul(place)?)?;
     }
     Some(value)
+}
+
+/// So many of the last ones are remembered, for each model.
+const LAST: usize = 3;
+
+/// A moment when Claude Code shortened a conversation by itself. It says how
+/// much fits better than Claude Code does when it is asked: that answer knows
+/// nothing of the size it chose for the person.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Shortened {
+    /// When, in seconds since 1970.
+    pub at: i64,
+    /// The model that had read it last.
+    pub model: String,
+    /// How much it held.
+    pub tokens: u64,
+}
+
+/// The last of these moments in a conversation's file, which is read once and
+/// then only where it grew.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Shortenings {
+    /// The last ones, the oldest first.
+    pub last: Vec<Shortened>,
+    read: u64,
+    model: String,
+}
+
+impl Shortenings {
+    /// Reads what is new in the file.
+    ///
+    /// # Errors
+    ///
+    /// When the file can't be read.
+    pub fn look(&mut self, file: &Path) -> io::Result<()> {
+        if std::fs::metadata(file)?.len() < self.read {
+            *self = Self::default();
+        }
+        let Self { last, read, model } = self;
+        *read = lines(file, *read, |line, _| {
+            if let Some(name) = model_in(line) {
+                model.clear();
+                model.push_str(name);
+            } else if let Some((at, tokens)) = shortened(line) {
+                let moment = Shortened {
+                    at,
+                    model: model.clone(),
+                    tokens,
+                };
+                remember(last, moment);
+            }
+            true
+        })?;
+        Ok(())
+    }
+}
+
+/// Adds a moment and forgets those of the same model that are too old.
+pub fn remember(last: &mut Vec<Shortened>, moment: Shortened) {
+    if moment.model.is_empty() || last.contains(&moment) {
+        return;
+    }
+    let model = moment.model.clone();
+    last.push(moment);
+    last.sort_by_key(|known| known.at);
+    let many = last.iter().filter(|known| known.model == model).count();
+    if many > LAST
+        && let Some(oldest) = last.iter().position(|known| known.model == model)
+    {
+        last.remove(oldest);
+    }
+}
+
+/// How much a model holds before Claude Code shortens it, by these moments. One
+/// that was much earlier or later than the others doesn't count.
+#[must_use]
+pub fn usual(last: &[Shortened], model: &str) -> Option<u64> {
+    let mut found: Vec<_> = (last.iter())
+        .filter(|known| known.model == model)
+        .map(|known| known.tokens)
+        .collect();
+    if found.len() < LAST {
+        // Of one or two, the last.
+        return found.pop();
+    }
+    found.sort_unstable();
+    found.get(LAST / 2).copied()
+}
+
+/// The model in a line of a reply. Not read as a whole, because there are many.
+fn model_in(line: &[u8]) -> Option<&str> {
+    const NAME: &[u8] = br#""model":""#;
+    let has = |words: &[u8]| memmem::find(line, words).is_some();
+    if !has(br#""type":"assistant""#) || has(br#""isSidechain":true"#) {
+        return None;
+    }
+    let rest = &line[memmem::find(line, NAME)? + NAME.len()..];
+    let name = &rest[..memmem::find(rest, b"\"")?];
+    std::str::from_utf8(name)
+        .ok()
+        .filter(|name| !name.starts_with('<'))
+}
+
+/// When and at what size a line says that it was shortened by itself.
+fn shortened(line: &[u8]) -> Option<(i64, u64)> {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Boundary {
+        subtype: String,
+        timestamp: String,
+        compact_metadata: About,
+    }
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct About {
+        trigger: String,
+        pre_tokens: u64,
+    }
+    memmem::find(line, br#""subtype":"compact_boundary""#)?;
+    let told: Boundary = serde_json::from_slice(line).ok()?;
+    let about = told.compact_metadata;
+    let is_one = told.subtype == "compact_boundary" && about.trigger == "auto";
+    (is_one && about.pre_tokens > 0).then_some((seconds(&told.timestamp)?, about.pre_tokens))
 }
 
 #[derive(Deserialize)]
@@ -171,6 +306,14 @@ mod tests {
         assert_eq!(room.share(399_000), Some(100));
         // That was another model's room.
         assert_eq!(room.share(500_000), None);
+        // What really happened counts more than the answer.
+        let of = |usual, held| Room::share_of(Some(&room), usual, held);
+        assert_eq!(of(None, 293_600), Some(80));
+        assert_eq!(of(Some(200_000), 180_000), Some(90));
+        assert_eq!(of(Some(200_000), 215_000), Some(100));
+        assert_eq!(of(Some(200_000), 293_600), Some(80));
+        assert_eq!(Room::share_of(None, Some(100), 50), Some(50));
+        assert_eq!(Room::share_of(None, None, 50), None);
         // Without shortening, all of it is used.
         let plain = Room::read("**Tokens:** 1.25k / 1M (0%)").expect("a room");
         assert_eq!((plain.tokens, plain.spare), (1_000_000, 0));
@@ -182,6 +325,49 @@ mod tests {
             assert_eq!(Room::read(wrong), None, "{wrong}");
         }
         assert_eq!(number("348.6k |"), Some(348_600));
+    }
+
+    #[test]
+    fn what_was_shortened_before_says_how_much_fits() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("talk.jsonl");
+        let reply = |model: &str| {
+            format!(
+                r#"{{"type":"assistant","isSidechain":false,"message":{{"model":"{model}","content":[]}}}}"#
+            ) + "\n"
+        };
+        let cut = |hour: u32, trigger: &str, tokens: u64| {
+            format!(
+                r#"{{"type":"system","subtype":"compact_boundary","timestamp":"2026-12-31T{hour:02}:00:00.000Z","compactMetadata":{{"trigger":"{trigger}","preTokens":{tokens}}}}}"#
+            ) + "\n"
+        };
+        let mut text = reply("opus") + &cut(1, "auto", 967_000);
+        std::fs::write(&file, &text).expect("written");
+        let mut known = Shortenings::default();
+        known.look(&file).expect("read");
+        assert_eq!(usual(&known.last, "opus"), Some(967_000));
+        assert_eq!(usual(&known.last, "haiku"), None);
+        // The person's own shortening says nothing, nor does what stands in a text.
+        text += &cut(2, "manual", 5);
+        text += &reply("<synthetic>");
+        text += &(r#"{"type":"user","message":{"content":"\"subtype\":\"compact_boundary\""}}"#
+            .to_owned()
+            + "\n");
+        text += &cut(3, "auto", 367_000);
+        std::fs::write(&file, &text).expect("written");
+        known.look(&file).expect("read");
+        assert_eq!(usual(&known.last, "opus"), Some(367_000));
+        // A single one that is out of the way changes nothing.
+        text += &(cut(4, "auto", 369_000) + &cut(5, "auto", 236_000));
+        std::fs::write(&file, &text).expect("written");
+        known.look(&file).expect("read");
+        assert_eq!(known.last.len(), 3);
+        assert_eq!(usual(&known.last, "opus"), Some(367_000));
+        // Another file in its place is read from its beginning.
+        std::fs::write(&file, reply("haiku") + &cut(6, "auto", 90)).expect("written");
+        known.look(&file).expect("read");
+        assert_eq!(usual(&known.last, "opus"), None);
+        assert_eq!(usual(&known.last, "haiku"), Some(90));
     }
 
     #[test]

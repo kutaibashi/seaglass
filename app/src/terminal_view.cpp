@@ -52,37 +52,6 @@ QString &lastChosen()
     return text;
 }
 
-/// An address as a shell reads it: in quotes where it would not stay one word.
-/// In Fish a backslash means something in quotes too, so it stands outside of them.
-/// On Windows it is written for PowerShell, which takes round quotes for straight ones.
-QString asWord(const QString &address)
-{
-#ifdef Q_OS_WIN
-    constexpr QStringView Plain = u"_+=:./\\-";
-#else
-    constexpr QStringView Plain = u"_@%+=:,./-";
-#endif
-    const bool isPlain = std::ranges::all_of(address, [&](QChar letter) {
-        return letter.isLetterOrNumber() || letter.isMark() || Plain.contains(letter);
-    });
-    if (isPlain)
-        return address;
-    QString whole(u'\'');
-    for (const QChar letter : address) {
-#ifdef Q_OS_WIN
-        if (letter == u'\'' || (letter >= QChar(0x2018) && letter <= QChar(0x201b)))
-            whole += letter;
-        whole += letter;
-#else
-        if (letter == u'\'' || letter == u'\\')
-            whole += QStringLiteral("'\\%1'").arg(letter);
-        else
-            whole += letter;
-#endif
-    }
-    return whole + u'\'';
-}
-
 /// What a link leads to, as a person reads it.
 QString addressOf(const core::Link &link)
 {
@@ -1545,6 +1514,13 @@ void TerminalView::wheelEvent(QWheelEvent *event)
         (*m_session)->send_wheel(
             lines, mouseAt(event->position(), core::MouseKind::Move, core::MouseButton::None, event->modifiers()));
     }
+}
+
+void TerminalView::turn(int delta)
+{
+    const QPointF middle(width() / 2, height() / 2);
+    QWheelEvent event(middle, mapToGlobal(middle), QPoint(), QPoint(0, delta), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+    wheelEvent(&event);
 }
 
 void TerminalView::lookForLink()

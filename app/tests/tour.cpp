@@ -811,15 +811,16 @@ private Q_SLOTS:
         m_home->write(Talk, "{\"type\":\"assistant\",\"message\":{\"model\":\"opus\",\"content\":[],"
                             "\"usage\":{\"input_tokens\":330000}}}\n");
         QTRY_VERIFY(partOf(m_claude, "full"));
-        QCOMPARE(textOf(partOf(m_claude, "full")), QStringLiteral("89% full"));
-        // A wide page of Claude has them in its head, and nobody says it twice.
+        QTRY_COMPARE(textOf(partOf(m_claude, "meterNumber")), QStringLiteral("89%"));
+        // Without the sidebar, the page tells them.
+        work().setSidebarHidden(true);
         QTRY_VERIFY(partOf(m_claude, "pageLimits") && partOf(m_claude, "pageLimits")->isVisible());
-        QVERIFY(!part("limits"));
         m_desk->settle(partOf(m_claude, "pageLimits"));
         QTest::mouseMove(m_desk->window, Desk::centre(partOf(m_claude, "pageLimits")));
         QTRY_VERIFY(partOf(m_claude, "pageLimitsTip"));
         picture();
-        // While another session is in sight, they stand below the projects.
+        // Otherwise they stand below the projects.
+        work().setSidebarHidden(false);
         work().show(m_first);
         QTRY_VERIFY(part("limits"));
         QCOMPARE(textOf(part("limitsAccount")), QStringLiteral("work"));

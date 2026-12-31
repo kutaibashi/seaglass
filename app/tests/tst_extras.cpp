@@ -223,6 +223,34 @@ private Q_SLOTS:
         QVERIFY(!desk.item("fix")->isVisible());
     }
 
+    void linesStayShortOnAWidePage()
+    {
+        const Home home;
+        prepare(home);
+        const Desk desk;
+        QVERIFY(ready(desk));
+        desk.window->resize(1900, 700);
+        QTRY_COMPARE(desk.window->width(), 1900);
+        const auto letters = [&] { return desk.view->width() / desk.view->cellSize().width(); };
+        QTRY_VERIFY(letters() > 110);
+        QVERIFY(desk.workspace->changeSetting(QStringLiteral("easy_width"), QStringLiteral("true")));
+        QTRY_VERIFY(letters() >= 100 && letters() < 102);
+        // It stands in the middle, and the wheel turns the text from the empty sides, too.
+        const QQuickItem *panel = desk.panel(desk.workspace->focused());
+        const double left = desk.view->mapToItem(panel, {0, 0}).x();
+        QVERIFY(std::abs(left - (panel->width() - left - desk.view->width())) <= 1);
+        type(desk, QStringLiteral("seq 200"));
+        QVERIFY(Desk::shows(desk.view, QStringLiteral("\n200")));
+        QVERIFY(ready(desk));
+        const QPoint side = panel->mapToScene({left / 2, 300}).toPoint();
+        QWheelEvent wheel(side, desk.window->mapToGlobal(side), {}, {0, 1200}, Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        QCoreApplication::sendEvent(desk.window, &wheel);
+        QTRY_VERIFY(textRows(desk.view).last() != QStringLiteral("me>"));
+        // Where there is no more room, nothing is taken from it.
+        desk.window->resize(900, 700);
+        QTRY_VERIFY(desk.view->width() > panel->width() - 50);
+    }
+
     void withoutThemTheKeysGoToTheProgram()
     {
         const Home home;

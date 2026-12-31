@@ -155,6 +155,7 @@ public:
         Changes,
         Fold,
         Hints,
+        Messages,
         /// To a session, by its place in the sidebar. The first stands for all.
         Go1,
         Go9 = Go1 + 8,
@@ -201,6 +202,8 @@ public:
     double down() const { return m_down; }
     bool canReopen() const { return m_canReopen; }
     int focused() const { return m_focused; }
+    /// Where the person was, the last one first.
+    QList<int> visited() const { return m_visited; }
     QList<AccountLimits> limits() const { return m_limits; }
     QList<Earlier> earlier() const { return m_earlier; }
     bool earlierFolded() const { return m_earlierFolded; }
@@ -319,6 +322,11 @@ public:
     void guess(int session, const QString &line);
     Q_INVOKABLE void openIn(int project);
     Q_INVOKABLE void openAt(const QString &folder);
+    /// Opens a session with Claude Code where the focused one is. The words wait
+    /// in its writing box, which opens as soon as Claude is there.
+    Q_INVOKABLE int startClaude(const QString &words);
+    /// Whether a session was opened that way. It is told once.
+    Q_INVOKABLE bool beganWithWords(int session);
     /// Opens a session that runs a command, and goes when that went well.
     void runAt(const QString &folder, const QStringList &command, const QString &title);
     /// Where a session is.
@@ -463,6 +471,8 @@ private:
     double m_down = 0.5;
     bool m_canReopen = false;
     int m_focused = 0;
+    QList<int> m_visited;
+    QList<int> m_withWords;
     struct Waiting
     {
         int count = 0;

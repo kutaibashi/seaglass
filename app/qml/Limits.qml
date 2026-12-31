@@ -3,15 +3,12 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Seaglass
 
-/// How much of Claude's limits each account in use has used up, except those
-/// that a page tells.
+/// How much of Claude's limits each account in use has used up.
 Column {
     id: limits
 
     required property Workspace workspace
-    /// The accounts that a page tells.
-    property var told: []
-    readonly property bool hasAny: workspace.limits.some(limits => !told.includes(limits.name))
+    readonly property bool hasAny: workspace.limits.length > 0
 
     LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
@@ -76,7 +73,6 @@ Column {
             required property accountLimits modelData
 
             objectName: "limits"
-            visible: !limits.told.includes(modelData.name)
             width: limits.width
             height: meters.y + meters.height
             Accessible.role: Accessible.StaticText

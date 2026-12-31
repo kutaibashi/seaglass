@@ -97,3 +97,31 @@ QUrl urlOf(const core::Link &link)
         : link.kind == core::LinkKind::Mail  ? QUrl(QStringLiteral("mailto:") + place)
                                              : QUrl(place);
 }
+
+QString asWord(const QString &address)
+{
+#ifdef Q_OS_WIN
+    constexpr QStringView Plain = u"_+=:./\\-";
+#else
+    constexpr QStringView Plain = u"_@%+=:,./-";
+#endif
+    const bool isPlain = std::ranges::all_of(address, [&](QChar letter) {
+        return letter.isLetterOrNumber() || letter.isMark() || Plain.contains(letter);
+    });
+    if (isPlain)
+        return address;
+    QString whole(u'\'');
+    for (const QChar letter : address) {
+#ifdef Q_OS_WIN
+        if (letter == u'\'' || (letter >= QChar(0x2018) && letter <= QChar(0x201b)))
+            whole += letter;
+        whole += letter;
+#else
+        if (letter == u'\'' || letter == u'\\')
+            whole += QStringLiteral("'\\%1'").arg(letter);
+        else
+            whole += letter;
+#endif
+    }
+    return whole + u'\'';
+}

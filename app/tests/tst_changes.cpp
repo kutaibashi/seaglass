@@ -149,12 +149,12 @@ private Q_SLOTS:
         };
         home.write("home/src/new.ts", "one\ntwo\n");
         type(desk, QStringLiteral("CLAUDE_CONFIG_DIR=~/.claude claude"));
-        QTRY_COMPARE(numbers(), QStringList({QStringLiteral("Files: 1"), QStringLiteral("+2")}));
+        QTRY_COMPARE(numbers(), QStringList({QStringLiteral("1"), QStringLiteral("+2")}));
         // While it works, it counts again and again.
         type(desk, QStringLiteral("busy"));
         QVERIFY(Desk::shows(desk.view, QStringLiteral("status busy")));
         home.write("home/src/app.ts", "all is gone\n");
-        QTRY_COMPARE_WITH_TIMEOUT(numbers(), QStringList({QStringLiteral("Files: 2"), QStringLiteral("+3"), QStringLiteral("\u221240")}), 9000);
+        QTRY_COMPARE_WITH_TIMEOUT(numbers(), QStringList({QStringLiteral("2"), QStringLiteral("+3"), QStringLiteral("\u221240")}), 9000);
         // A press shows them. Beside them, the page is too narrow for the numbers.
         QVERIFY(!panel(desk));
         desk.settle(counts());

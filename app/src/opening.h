@@ -29,3 +29,8 @@ bool isPage(const QUrl &address, int line);
 
 /// The address of a link that was found.
 QUrl urlOf(const core::Link &link);
+
+/// An address as a shell reads it: in quotes where it would not stay one word.
+/// In Fish a backslash means something in quotes too, so it stands outside of them.
+/// On Windows it is written for PowerShell, which takes round quotes for straight ones.
+QString asWord(const QString &address);

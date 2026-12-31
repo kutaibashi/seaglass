@@ -2,7 +2,8 @@
 // every state, and Arabic text. Run by tools/hidden-screen.sh with -p.
 //
 //   scene [english] [first] [split] [small] [question] [menu] [palette] [found] [writing] [reading]
-//         [peek] [away] [folded] [moving] [group0 to group6]
+//         [peek] [away] [folded] [moving] [group0 to group6] [messages]
+//         [type=WORDS] [tab=TIMES] [down=TIMES]
 
 #include <QGuiApplication>
 #include <QProcess>
@@ -346,6 +347,21 @@ int main(int argc, char *argv[])
     if (wishes.contains(QStringLiteral("found")) || wishes.contains(QStringLiteral("find"))) {
         for (const QChar letter : QString::fromUtf8(told("ملف")))
             desk.press(0, {}, Qt::Key_unknown, letter);
+    }
+    if (wishes.contains(QStringLiteral("messages")))
+        desk.press(50, Both);
+    // What is done in the search, one after the other.
+    for (const QString &wish : wishes) {
+        const QString word = wish.section(u'=', 1);
+        if (wish.startsWith(QStringLiteral("type="))) {
+            for (const QChar letter : word)
+                desk.press(0, {}, Qt::Key_unknown, letter == u'_' ? QStringLiteral(" ") : QString(letter));
+            QTest::qWait(700);
+        }
+        for (int time = 0; wish.startsWith(QStringLiteral("tab=")) && time < word.toInt(); ++time)
+            desk.press(23, {}, Qt::Key_Tab);
+        for (int time = 0; wish.startsWith(QStringLiteral("down=")) && time < word.toInt(); ++time)
+            desk.press(116, {}, Qt::Key_Down);
     }
     return QGuiApplication::exec();
 }

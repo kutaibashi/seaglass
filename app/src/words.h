@@ -1,8 +1,11 @@
 #pragma once
 
 #include <QByteArray>
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
+#include <QGuiApplication>
+#include <QLocale>
 #include <QString>
 
 #include "rust/cxx.h"
@@ -30,13 +33,22 @@ inline QString pathOf(const rust::String &place)
     return QDir::fromNativeSeparators(toQt(place));
 }
 
-/// When something was, short. Digits stay Western in every language.
+/// When something was, short: the time, "yesterday", or the day. Digits stay
+/// Western in every language.
 inline QString timeOf(std::int64_t seconds)
 {
     if (seconds <= 0)
         return {};
     const QDateTime at = QDateTime::fromSecsSinceEpoch(seconds);
-    return at.date() == QDate::currentDate() ? at.toString(QStringLiteral("HH:mm")) : at.toString(QStringLiteral("yyyy-MM-dd"));
+    const QDate day = at.date();
+    const QDate today = QDate::currentDate();
+    if (day == today)
+        return at.toString(QStringLiteral("HH:mm"));
+    if (day == today.addDays(-1))
+        return QCoreApplication::translate("Library", "yesterday");
+    const QLocale language(QGuiApplication::isRightToLeft() ? QLocale::Arabic : QLocale::English);
+    const QString words = QString::number(day.day()) + u' ' + language.monthName(day.month(), QLocale::ShortFormat);
+    return day.year() == today.year() ? words : words + u' ' + QString::number(day.year());
 }
 
 /// A line that is mostly Arabic reads from the right, also if it begins with a

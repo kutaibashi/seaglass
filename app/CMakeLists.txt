@@ -76,9 +76,11 @@ qt_add_qml_module(terminal
     qml/KeyCap.qml
     qml/LineBetween.qml
     qml/LinkTip.qml
+    qml/FoundPreview.qml
     qml/FoldSign.qml
     qml/FoldedOutput.qml
     qml/Look.qml
+    qml/MessagesPanel.qml
     qml/Main.qml
     qml/Notice.qml
     qml/Offer.qml

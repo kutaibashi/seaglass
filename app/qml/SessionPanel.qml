@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import Seaglass
 
 /// One session: what it is, how it stands, and its terminal.
@@ -33,6 +34,7 @@ Rectangle {
     property bool moves: apart
     readonly property bool alone: apart || workspace.shown.length === 1
     readonly property alias view: view
+    readonly property bool fromRight: Application.layoutDirection === Qt.RightToLeft
     /// What the writing box takes from the lower edge.
     readonly property real raised: guide.height + (writing.visible ? writing.height + 14 : commands.visible ? commands.height + 14 : 0)
     /// The same with the search, while that is down there.
@@ -54,13 +56,22 @@ Rectangle {
     signal helpRequested(TerminalView view, bool claude)
     /// The person wants to read a file as a page.
     signal pageRequested(url file)
+    /// The person wants to read the reply to a message of theirs.
+    signal placeWanted(real place)
 
+    /// Lists what the person asked here, or puts the list away.
+    function toggleMessages() {
+        if (claude)
+            messages.toggle();
+        else
+            workspace.advise(qsTr("Your messages are listed in sessions with Claude Code."));
+    }
     function findHere(words: string, pattern: bool) {
         find.openWith(words, pattern);
     }
     function takeFocus() {
         // Its search and its writing box are parts of a session.
-        if (find.hasKeyboard || writing.hasKeyboard || folded.hasKeyboard || commands.hasKeyboard)
+        if (find.hasKeyboard || writing.hasKeyboard || messages.hasKeyboard || folded.hasKeyboard || commands.hasKeyboard)
             return;
         if (folded.visible)
             folded.takeFocus();
@@ -91,8 +102,19 @@ Rectangle {
 
     /// Those of the account that is in use here, if they are known.
     readonly property var limits: claude ? workspace.limits.find(limits => limits.name === account) ?? null : null
-    /// It says how much of them is used, so nobody else has to.
-    readonly property bool tellsLimits: limits !== null && width >= 860
+    /// The sidebar tells them all the time. Here they come when they are nearly used
+    /// up, or when nobody else tells them.
+    readonly property bool tellsLimits: limits !== null && width >= 860 && (workspace.sidebarHidden || apart || Math.max(limits.session, limits.week) >= 75)
+    /// There is room for the buttons. Otherwise the menu has them.
+    readonly property bool wide: width >= 640
+
+    // It was opened with words for Claude, which wait in the writing box.
+    onClaudeChanged: {
+        if (!claude)
+            messages.close();
+        else if (workspace.beganWithWords(itemId))
+            writing.open();
+    }
 
     Tally {
         id: tally
@@ -103,13 +125,16 @@ Rectangle {
         busy: panel.state_ === Workspace.State.Working
     }
 
-    /// How much of one limit is used. The number comes when it matters, and all
+    /// How much of something is used. The number comes when it matters, and all
     /// of it when the mouse is there.
     component Meter: Row {
         id: meter
 
         required property int used
         required property string label
+        /// The number is always there.
+        property bool counts: false
+        property bool draws: true
         readonly property color ink: used >= 95 ? Look.failed : used >= 80 ? Look.text : Look.dim
 
         anchors.verticalCenter: parent.verticalCenter
@@ -124,6 +149,7 @@ Rectangle {
         }
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
+            visible: meter.draws
             width: 48
             height: 4
             radius: 2
@@ -139,13 +165,20 @@ Rectangle {
             }
         }
         Text {
+            objectName: "meterNumber"
             anchors.verticalCenter: parent.verticalCenter
-            visible: meter.used >= 80
+            visible: meter.counts || meter.used >= 80
             color: meter.ink
             font.pixelSize: 14
-            font.weight: Font.DemiBold
+            font.weight: meter.used >= 80 ? Font.DemiBold : Font.Normal
             text: meter.used + "%"
         }
+    }
+    /// A button in the head.
+    component Tool: IconButton {
+        anchors.verticalCenter: parent.verticalCenter
+        implicitWidth: 32
+        implicitHeight: 30
     }
 
     objectName: "panel"
@@ -160,6 +193,8 @@ Rectangle {
         anchors.fill: parent
         cursorShape: Qt.ArrowCursor
         onPressed: view.forceActiveFocus()
+        // Beside narrow text there is much of it.
+        onWheel: wheel => view.turn(wheel.angleDelta.y)
     }
     Item {
         id: header
@@ -267,48 +302,28 @@ Rectangle {
                 text: qsTr("Make this folder a project")
                 onClicked: panel.workspace.makeProject(panel.itemId)
             }
-            Ground {
-                id: changed
+            // The conversation itself comes first.
+            Item {
+                id: full
 
-                objectName: "pageChanges"
+                objectName: "full"
                 anchors.verticalCenter: parent.verticalCenter
-                visible: panel.claude && tally.files > 0 && panel.width >= 640
-                width: counted.width + 16
+                visible: panel.claude && panel.full > 0 && panel.width > 420
+                width: held.width + 8
                 height: 28
-                over: overChanged.hovered
-                ink: Look.button
-                Accessible.role: Accessible.Button
-                Accessible.name: qsTr("Changes") + ", " + files.text
-                Accessible.onPressAction: panel.changesRequested()
+                Accessible.role: Accessible.StaticText
+                Accessible.name: qsTr("Context") + " " + panel.full + "%"
 
-                Row {
-                    id: counted
+                Meter {
+                    id: held
 
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    height: parent.height
-                    spacing: 10
-
-                    Text {
-                        id: files
-
-                        anchors.verticalCenter: parent.verticalCenter
-                        color: Look.dim
-                        font.pixelSize: 14
-                        text: qsTr("Files: %1").arg(tally.files)
-                    }
-                    Counts {
-                        anchors.baseline: files.baseline
-                        added: tally.added
-                        removed: tally.removed
-                    }
+                    used: panel.full
+                    label: qsTr("Context")
+                    counts: true
+                    draws: panel.width >= 860
                 }
                 HoverHandler {
-                    id: overChanged
-
-                    cursorShape: Qt.PointingHandCursor
-                }
-                TapHandler {
-                    onTapped: panel.changesRequested()
+                    id: overFull
                 }
             }
             Item {
@@ -355,22 +370,6 @@ Rectangle {
                 }
             }
             Text {
-                id: full
-
-                objectName: "full"
-                anchors.verticalCenter: parent.verticalCenter
-                // Where Claude Code will soon shorten it by itself.
-                visible: panel.full >= 80 && panel.width > 420
-                color: panel.full >= 95 ? Look.failed : Look.text
-                font.pixelSize: 16
-                font.weight: Font.DemiBold
-                text: qsTr("%1% full").arg(panel.full)
-
-                HoverHandler {
-                    id: overFull
-                }
-            }
-            Text {
                 objectName: "panelAccount"
                 anchors.verticalCenter: parent.verticalCenter
                 visible: text !== "" && panel.width > 420
@@ -406,6 +405,113 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 state_: panel.state_
                 colour: Look.ofState(panel.state_, false)
+            }
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 1
+                height: 18
+                color: Look.edge
+            }
+            Row {
+                anchors.verticalCenter: parent.verticalCenter
+                height: 30
+                spacing: 2
+
+                Tool {
+                    objectName: "pageMessages"
+                    visible: panel.claude && panel.wide
+                    ink: messages.visible ? Look.text : Look.dim
+                    sign: "M2 3h10M2 7h6M2 11h8"
+                    text: qsTr("Your messages in this conversation")
+                    onClicked: panel.toggleMessages()
+                }
+                Tool {
+                    objectName: "pageRead"
+                    visible: panel.claude && panel.wide
+                    sign: "M7 3.5C5.5 2.3 3.5 2 1.5 2.3v9C3.5 11 5.5 11.3 7 12.5c1.5-1.2 3.5-1.5 5.5-1.2v-9C10.5 2 8.5 2.3 7 3.5zM7 3.5v9"
+                    text: qsTr("Read the reply as a page")
+                    onClicked: {
+                        panel.workspace.show(panel.itemId);
+                        panel.readingWanted();
+                    }
+                }
+                Ground {
+                    id: changed
+
+                    objectName: "pageChanges"
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: panel.claude && tally.files > 0 && panel.wide
+                    width: counted.width + 18
+                    height: 30
+                    over: overChanged.hovered
+                    ink: Look.button
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("What changed") + ", " + qsTr("Files: %1").arg(tally.files)
+                    Accessible.onPressAction: panel.changesRequested()
+
+                    Row {
+                        id: counted
+
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        height: parent.height
+                        spacing: 8
+
+                        Shape {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 14
+                            height: 14
+                            preferredRendererType: Shape.CurveRenderer
+
+                            ShapePath {
+                                strokeColor: Look.mix(Look.dim, Look.text, changed.share)
+                                strokeWidth: 1.5
+                                fillColor: "transparent"
+                                capStyle: ShapePath.RoundCap
+                                PathSvg {
+                                    path: "M4 1.5v7M.8 5h6.4M8.5 11h5"
+                                }
+                            }
+                        }
+                        Text {
+                            id: files
+
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: Look.dim
+                            font.pixelSize: 14
+                            text: tally.files
+                        }
+                        Counts {
+                            anchors.baseline: files.baseline
+                            added: tally.added
+                            removed: tally.removed
+                        }
+                    }
+                    Hand {
+                        id: overChanged
+                    }
+                    TapHandler {
+                        onTapped: panel.changesRequested()
+                    }
+                }
+                Tool {
+                    objectName: "pageFind"
+                    visible: panel.wide
+                    sign: "M6 1.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9M9.4 9.4l3.1 3.1"
+                    text: qsTr("Find in this session")
+                    onClicked: {
+                        panel.workspace.show(panel.itemId);
+                        view.perform(Workspace.Act.Find);
+                    }
+                }
+                Tool {
+                    id: more
+
+                    objectName: "pageMenu"
+                    wide: 2.6
+                    sign: "M2.5 7h.01M7 7h.01M11.5 7h.01"
+                    text: qsTr("Menu")
+                    onClicked: menu.below(more)
+                }
             }
             IconButton {
                 readonly property bool whole: panel.workspace.whole
@@ -462,8 +568,15 @@ Rectangle {
         anchors.margins: 14
         anchors.topMargin: header.height + 10
         anchors.bottomMargin: 14 + guide.height
-        anchors.leftMargin: 22
-        anchors.rightMargin: 22
+        anchors.leftMargin: 22 + spare + (panel.fromRight ? messages.taken : 0)
+        anchors.rightMargin: 22 + spare + (panel.fromRight ? 0 : messages.taken)
+
+        /// What lines of a hundred letters leave on each side of a wide page.
+        readonly property real spare: {
+            if (!panel.workspace.extras.includes("easy_width"))
+                return 0;
+            return Math.max(0, Math.floor((panel.width - 44 - messages.taken - 100 * view.cellSize.width) / 2));
+        }
 
         Item {
             // The band behind the person's words is wider than the text.
@@ -510,7 +623,11 @@ Rectangle {
                         else
                             view.open(address, line);
                     }
-                    onFindRequested: find.open()
+                    onFindRequested: {
+                        if (!messages.beside)
+                            messages.close();
+                        find.open();
+                    }
                     onFoldRequested: folded.open()
                     onTold: words => toast.say(words)
                     onMenuRequested: (at, address, selected) => menu.about(at, address, selected)
@@ -764,15 +881,41 @@ Rectangle {
         property string address
         property bool selected
 
+        /// It has what the head has no room for.
+        property bool whole
+
         function about(at: point, link: string, marked: bool) {
             address = link;
             selected = marked;
+            whole = false;
             popup(view, at.x, at.y);
+        }
+        /// Opens it under a button.
+        function below(button: Item) {
+            address = "";
+            selected = false;
+            whole = panel.claude && !panel.wide;
+            popup(button, panel.fromRight ? 0 : button.width - width, button.height + 4);
         }
 
         objectName: "textMenu"
         onClosed: panel.takeFocus()
 
+        PopItem {
+            text: qsTr("Your messages in this conversation")
+            visible: menu.whole
+            onTriggered: Qt.callLater(panel.toggleMessages)
+        }
+        PopItem {
+            text: qsTr("Read the reply as a page")
+            visible: menu.whole
+            onTriggered: Qt.callLater(panel.readingWanted)
+        }
+        PopItem {
+            text: qsTr("What changed")
+            visible: menu.whole
+            onTriggered: Qt.callLater(panel.changesRequested)
+        }
         PopItem {
             text: qsTr("Open the link")
             visible: menu.address !== ""
@@ -813,6 +956,35 @@ Rectangle {
             text: qsTr("Find")
             onTriggered: Qt.callLater(() => view.perform(Workspace.Act.Find))
         }
+    }
+    MessagesPanel {
+        id: messages
+
+        readonly property bool beside: panel.width >= 880
+        /// What it takes from the text.
+        readonly property real taken: visible && beside ? width + 6 : 0
+
+        LayoutMirroring.enabled: panel.fromRight
+        LayoutMirroring.childrenInherit: true
+        z: 5
+        anchors.right: parent.right
+        // The bar that shows the place stands behind it.
+        anchors.rightMargin: 20
+        anchors.top: header.bottom
+        anchors.topMargin: 8
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 14 + panel.raised
+        width: Math.min(380, panel.width - 40)
+        workspace: panel.workspace
+        session: panel.itemId
+        state_: panel.state_
+        onPlaceWanted: place => {
+            panel.workspace.show(panel.itemId);
+            panel.placeWanted(place);
+        }
+        onClosed: panel.takeFocus()
+        onHasKeyboardChanged: if (hasKeyboard)
+            panel.workspace.show(panel.itemId)
     }
     WritingBox {
         id: writing
@@ -859,7 +1031,7 @@ Rectangle {
         LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
         LayoutMirroring.childrenInherit: true
         anchors.right: parent.right
-        anchors.rightMargin: 14
+        anchors.rightMargin: 14 + messages.taken
         // In the upper corner, unless what it found is there.
         y: hides ? parent.height - height - 14 - panel.raised : header.height + 6
         view: view

@@ -137,6 +137,12 @@ Item {
                 new: [box(26, 8, 64, 11, "notice", 2, "rim"), words(30, 12, 5, "focus"), words(38, 12, 28, "text")],
                 from: -7
             },
+            easyWidth: {
+                base: room(),
+                old: [words(28, 14, 60), words(28, 22, 54), words(28, 30, 60), words(28, 38, 40)],
+                new: [words(41, 14, 34, "text"), words(41, 22, 30), words(41, 30, 34), words(41, 38, 32), words(41, 46, 20), path("M35 11v40M81 11v40", "focus", 1)],
+                from: 0
+            },
             fold: {
                 base: room(),
                 old: [words(30, 12, 26, "text"), words(30, 18, 50), words(30, 24, 40), words(30, 30, 52), words(30, 36, 26, "text"), words(30, 42, 46), words(30, 48, 30)],

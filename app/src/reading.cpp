@@ -108,6 +108,14 @@ bool Reading::openFor(int session)
     return true;
 }
 
+bool Reading::openAt(int session, double place)
+{
+    if (!openFor(session))
+        return false;
+    m_after = static_cast<quint64>(place);
+    return true;
+}
+
 void Reading::openTalk(int host, int session, const QString &account, const QString &conversation, const QString &folder)
 {
     m_before.clear();
@@ -182,6 +190,7 @@ void Reading::forget()
     m_index = 0;
     m_place = 0;
     m_returns = false;
+    m_after.reset();
     m_start = 0;
     m_shown.clear();
     m_question = m_file.isEmpty() ? QString() : QFileInfo(m_file).fileName();
@@ -249,6 +258,17 @@ void Reading::settle()
 {
     if (m_replies.empty())
         return;
+    if (m_after) {
+        const quint64 after = *m_after;
+        if (m_replies.back().place > after && !m_all && m_most < Most) {
+            m_most *= 2;
+            return ask();
+        }
+        m_after.reset();
+        // The newest stands first, and one that waits for its reply shows that.
+        const auto later = std::ranges::find_if(m_replies, [&](const Reply &reply) { return reply.place < after; });
+        return turnTo(later == m_replies.begin() ? 0 : static_cast<std::size_t>(later - m_replies.begin()) - 1);
+    }
     const auto shown = std::ranges::find(m_replies, m_place, &Reply::place);
     // The person came back to it, or it is on the page.
     const bool isWanted = m_returns || m_state == State::Shown;

@@ -131,6 +131,22 @@ pub fn numbers(folder: &Path) -> Result<Changes, Problem> {
     look(folder, Against::Commit, false)
 }
 
+/// The files that belong to a project, from its top on: those Git keeps and new
+/// ones, without what it was told to ignore. A project that is all of `home` is
+/// none: whoever keeps their settings that way has everything else there, too.
+///
+/// # Errors
+///
+/// When Git has nothing to say about it.
+pub fn belonging(folder: &Path, home: &Path) -> Result<(PathBuf, Vec<String>), Problem> {
+    let git = Git::of(folder)?;
+    if git.root == home {
+        return Err(Problem::NotKept);
+    }
+    let files = git.files()?;
+    Ok((git.root, files))
+}
+
 fn look(folder: &Path, against: Against, lines: bool) -> Result<Changes, Problem> {
     let git = Git::of(folder)?;
     let base = git.base(against)?;

@@ -1,4 +1,5 @@
 #include <QGuiApplication>
+#include <QProcess>
 #include <QTest>
 
 #include "bash.h"
@@ -60,6 +61,47 @@ bool isOpen(const Desk &desk)
 {
     const QQuickItem *palette = desk.item("palette");
     return palette && palette->isVisible();
+}
+
+/// What the side beside the list says there, or nothing.
+QString shows(const Desk &desk, const char *name)
+{
+    return textOf(desk.item("preview"), name);
+}
+
+/// What stands above the rows, in their order.
+QStringList headings(const Desk &desk)
+{
+    QStringList names;
+    for (QQuickItem *row : found(desk)) {
+        if (const QString name = textOf(row, "foundHeading"); !name.isEmpty())
+            names += name;
+    }
+    return names;
+}
+
+/// The kinds with their numbers, as they stand in the bar.
+QStringList kinds(const Desk &desk)
+{
+    QStringList names;
+    for (const QQuickItem *kind : desk.all("kind"))
+        names += kind->property("about").toMap().value(QStringLiteral("text")).toString() + u' '
+            + QString::number(kind->property("about").toMap().value(QStringLiteral("count")).toInt());
+    return names;
+}
+
+QStringList deeds(const Desk &desk)
+{
+    QStringList names;
+    for (const QQuickItem *deed : desk.all("deed"))
+        names += deed->property("text").toString();
+    return names;
+}
+
+void commit(const QString &folder)
+{
+    for (const QStringList &words : {QStringList{QStringLiteral("init"), QStringLiteral("-q")}, QStringList{QStringLiteral("add"), QStringLiteral("-A")}})
+        QCOMPARE(QProcess::execute(QStringLiteral("git"), QStringList{QStringLiteral("-C"), folder} + words), 0);
 }
 
 /// Opens it and looks for something.
@@ -178,33 +220,41 @@ private Q_SLOTS:
         saveTalk(home, ".claude-work", "00000000-0000-4000-8000-000000000002", "/srv/other", "hello there", "قرأت ملف احمد");
         const Desk desk;
         QVERIFY(ready(desk));
-        desk.workspace->rename(desk.workspace->focused(), QStringLiteral("خادم أحمد"));
+        const int first = desk.workspace->focused();
         type(desk, QStringLiteral("cat أحمد.txt"));
         QVERIFY(ready(desk));
+        // The one with the keyboard fits as well, but one is there already.
+        desk.workspace->act(Workspace::Act::NewSession);
+        desk.workspace->rename(first, QStringLiteral("server أحمد"));
+        desk.workspace->rename(desk.workspace->focused(), QStringLiteral("خادم أحمد"));
+        QVERIFY(ready(desk));
         look(desk, QStringLiteral("أحمد"));
-        const QStringList all{QStringLiteral("خادم أحمد"), QStringLiteral("أصلح ملف أحمد"), QStringLiteral("hello there"),
+        const QStringList all{QStringLiteral("server أحمد"), QStringLiteral("أصلح ملف أحمد"), QStringLiteral("hello there"),
                               QStringLiteral("cat أحمد.txt")};
         QTRY_COMPARE(titles(desk), all);
         QCOMPARE(chosen(desk), all[0]);
         // Where it fits is marked, and where it was said is told.
         QVERIFY(textOf(rowOf(desk, all[1]), "foundTitle").contains(QStringLiteral(">أحمد</")));
-        QVERIFY(textOf(rowOf(desk, all[2]), "foundLine").contains(QStringLiteral(">احمد</")));
         QVERIFY(textOf(rowOf(desk, all[2]), "foundDetail").contains(QStringLiteral("other")));
         QVERIFY(textOf(rowOf(desk, all[1]), "foundTitle").contains(QChar(0x200f)));
         QVERIFY(textOf(rowOf(desk, all[3]), "foundTitle").contains(QChar(0x200e)));
         // Up and Down go around, and stay on what was chosen while more comes.
         desk.press(108, {}, Qt::Key_Down);
         QCOMPARE(chosen(desk), all[1]);
-        desk.press(103, {}, Qt::Key_Up);
-        desk.press(103, {}, Qt::Key_Up);
+        desk.press(108, {}, Qt::Key_Down);
+        QTRY_VERIFY(shows(desk, "previewLine").contains(QStringLiteral(">احمد</")));
+        for (int time = 0; time < 3; ++time)
+            desk.press(103, {}, Qt::Key_Up);
         QCOMPARE(chosen(desk), all[3]);
         desk.press(104, {}, Qt::Key_PageUp);
         QCOMPARE(chosen(desk), all[0]);
         desk.press(109, {}, Qt::Key_PageDown);
         QCOMPARE(chosen(desk), all[3]);
         write(desk, QStringLiteral(" zzz"));
-        QTRY_COMPARE(titles(desk), QStringList());
-        QTRY_VERIFY(desk.item("nothingFound")->isVisible());
+        QTRY_COMPARE(titles(desk), QStringList(QStringLiteral("Start Claude with “أحمد zzz”")));
+        // Of one kind only, there is nothing else to do.
+        desk.press(15, {}, Qt::Key_Tab);
+        QTRY_COMPARE(titles(desk), QStringList(QStringLiteral("Start Claude with “أحمد zzz”")));
     }
 
     void namesInWordsCannotAct()
@@ -360,7 +410,8 @@ private Q_SLOTS:
         desk.workspace->addProject(QUrl::fromLocalFile(home.folder("home/new site")));
         desk.press(KeyK, Both);
         QVERIFY(isOpen(desk));
-        QCOMPARE(titles(desk), QStringList({QStringLiteral("Commands"), QStringLiteral("server"), QStringLiteral("new site")}));
+        // The one with the keyboard is no place to go to.
+        QCOMPARE(titles(desk), QStringList({QStringLiteral("server"), QStringLiteral("new site")}));
         write(desk, QStringLiteral("new"));
         QCOMPARE(titles(desk), QStringList({QStringLiteral("Commands"), QStringLiteral("new site")}));
         // A project opens a session there.
@@ -371,6 +422,255 @@ private Q_SLOTS:
         write(desk, QStringLiteral("serv"));
         go(desk);
         QCOMPARE(desk.workspace->focused(), first);
+    }
+
+    void whereOneWasComesFirst()
+    {
+        const Home home;
+        prepare(home);
+        saveTalk(home, ".claude", "00000000-0000-4000-8000-000000000001", "/srv/site", "an old one", "done");
+        const Desk desk;
+        QVERIFY(ready(desk));
+        Workspace &work = *desk.workspace;
+        const auto open = [&](const char *name) {
+            work.act(Workspace::Act::NewSession);
+            work.rename(work.focused(), QString::fromLatin1(name));
+            return work.focused();
+        };
+        work.rename(work.focused(), QStringLiteral("one"));
+        const int two = open("two");
+        const int three = open("three");
+        work.show(two);
+        work.show(three);
+        desk.press(KeyP, Both);
+        QTRY_COMPARE(titles(desk).first(3), QStringList({QStringLiteral("two"), QStringLiteral("one"), QStringLiteral("an old one")}));
+        QCOMPARE(headings(desk).first(2), QStringList({QStringLiteral("Go back to"), QStringLiteral("Earlier conversations")}));
+        QCOMPARE(deeds(desk), QStringList(QStringLiteral("Go there")));
+        go(desk);
+        QCOMPARE(work.focused(), two);
+        // And back again.
+        desk.press(KeyP, Both);
+        QCOMPARE(chosen(desk), QStringLiteral("three"));
+        go(desk);
+        QCOMPARE(work.focused(), three);
+    }
+
+    void anOpenConversationStandsOnce()
+    {
+        const Home home;
+        prepare(home);
+        saveTalk(home, ".claude", Id, home.path("home").toUtf8(), "fix the header", "The header is **fixed**.");
+        const Desk desk;
+        QVERIFY(ready(desk));
+        type(desk, QStringLiteral("CLAUDE_CONFIG_DIR=~/.claude claude"));
+        QVERIFY(Desk::shows(desk.view, QStringLiteral("status idle")));
+        const int first = desk.workspace->focused();
+        QTRY_VERIFY(desk.workspace->runsClaude(first));
+        desk.workspace->rename(first, QStringLiteral("header"));
+        desk.press(KeyP, Both);
+        // What the session here offers, and nothing that is open.
+        QTRY_VERIFY(headings(desk).contains(QStringLiteral("In this session")));
+        QVERIFY(titles(desk).contains(QStringLiteral("Your messages in this conversation")));
+        QTest::qWait(300);
+        QVERIFY(!headings(desk).contains(QStringLiteral("Earlier conversations")));
+        write(desk, QStringLiteral("header"));
+        QTRY_COMPARE(titles(desk), QStringList(QStringLiteral("header")));
+        // Beside it stands what was said last, and both things one can do.
+        QTRY_COMPARE(shows(desk, "previewAsked").remove(QChar(0x200e)), QStringLiteral("fix the header"));
+        QVERIFY(shows(desk, "previewSaid").contains(QStringLiteral("fixed")));
+        QCOMPARE(deeds(desk), QStringList({QStringLiteral("Go there"), QStringLiteral("Read the reply")}));
+        desk.settle(desk.all("deed").last());
+        desk.click(desk.all("deed").last());
+        QTRY_VERIFY(desk.item("reading")->isVisible());
+        QVERIFY(!isOpen(desk));
+    }
+
+    void aCommandShowsAllThatIsKnownOfIt()
+    {
+        const Home home;
+        prepare(home);
+        const Desk desk;
+        QVERIFY(ready(desk));
+        type(desk, QStringLiteral("ls /rare"));
+        QVERIFY(ready(desk));
+        look(desk, QStringLiteral("rare"));
+        QTRY_COMPARE(chosen(desk), QStringLiteral("ls /rare"));
+        const auto facts = [&] {
+            QStringList told;
+            for (const char *name : {"factName", "factValue"}) {
+                for (const QQuickItem *fact : desk.all(name))
+                    told += fact->property("text").toString().remove(QChar(0x2068)).remove(QChar(0x2069));
+            }
+            return told;
+        };
+        QTRY_VERIFY(facts().contains(QStringLiteral("failed, code 2")));
+        QVERIFY(facts().contains(QStringLiteral("Took")) && facts().contains(QStringLiteral("~")));
+        QCOMPARE(deeds(desk), QStringList({QStringLiteral("Put it at the prompt"), QStringLiteral("Save it")}));
+    }
+
+    void tabGoesThroughTheKinds()
+    {
+        const Home home;
+        prepare(home);
+        saveTalk(home, ".claude", "00000000-0000-4000-8000-000000000001", "/srv/site", "a bigger header", "done");
+        const Desk desk;
+        QVERIFY(ready(desk));
+        desk.press(KeyP, Both);
+        QCOMPARE(kinds(desk), QStringList({QStringLiteral("All 0"), QStringLiteral("Sessions 0"), QStringLiteral("Actions 0"), QStringLiteral("Settings 0"),
+                                           QStringLiteral("Conversations 0"), QStringLiteral("Commands 0"), QStringLiteral("Files 0")}));
+        write(desk, QStringLiteral("bigger"));
+        QTRY_COMPARE(kinds(desk).value(4), QStringLiteral("Conversations 1"));
+        QCOMPARE(kinds(desk).value(2), QStringLiteral("Actions 1"));
+        QCOMPARE(titles(desk).size(), 2);
+        // Backwards from all come the files, and forwards all again.
+        desk.press(15, Qt::ShiftModifier, Qt::Key_Backtab);
+        desk.press(15, {}, Qt::Key_Tab);
+        QTRY_COMPARE(titles(desk).size(), 2);
+        for (int time = 0; time < 4; ++time)
+            desk.press(15, {}, Qt::Key_Tab);
+        QTRY_COMPARE(titles(desk), QStringList(QStringLiteral("a bigger header")));
+        // Of one kind, no heading is needed. A press chooses a kind, too.
+        QVERIFY(headings(desk).isEmpty());
+        desk.click(desk.all("kind")[2]);
+        QTRY_COMPARE(titles(desk).size(), 1);
+        QVERIFY(titles(desk).constFirst() != QStringLiteral("a bigger header"));
+        QVERIFY(desk.item("wanted")->hasActiveFocus());
+    }
+
+    void aSettingIsChangedWhereItIsFound()
+    {
+        const Home home;
+        const Desk desk;
+        look(desk, QStringLiteral("solid panels"));
+        QTRY_COMPARE(chosen(desk), QStringLiteral("Solid panels"));
+        const auto value = [&] { return textOf(found(desk).constFirst(), "foundNote"); };
+        QCOMPARE(value(), QStringLiteral("off"));
+        QVERIFY(!shows(desk, "previewSay").isEmpty());
+        go(desk);
+        QTRY_COMPARE(value(), QStringLiteral("on"));
+        QVERIFY(home.read("config/seaglass/settings.toml").contains("solid_panels = true"));
+        QVERIFY(isOpen(desk));
+        desk.click(desk.item("previewSwitch"));
+        QTRY_COMPARE(value(), QStringLiteral("off"));
+        // One of several: Enter takes the next, a press the one it means.
+        const auto type = [&](const QString &words) {
+            desk.press(1, {}, Qt::Key_Escape);
+            look(desk, words);
+        };
+        type(QStringLiteral("lines for each"));
+        QTRY_VERIFY(desk.item("previewPicker") && desk.item("previewPicker")->isVisible());
+        const int lines = desk.workspace->property("rowLines").toInt();
+        go(desk);
+        QTRY_COMPARE(desk.workspace->property("rowLines").toInt(), lines % 3 + 1);
+        // The other key shows it among the others.
+        desk.press(KeyEnter, Qt::ControlModifier, Qt::Key_Return, QStringLiteral("\r"));
+        QTRY_VERIFY(!isOpen(desk));
+        QTRY_VERIFY(desk.item("rowLines")->hasActiveFocus());
+    }
+
+    void aFileOpensOrGoesIntoTheMessage()
+    {
+        const Home home;
+        prepare(home);
+        home.write("home/site/src/header.ts", "export const height = 46;\n");
+        home.write("home/site/a header.txt", "x");
+        home.write("home/site/ignored/header.log", "x");
+        home.write("home/site/.gitignore", "ignored/\n");
+        commit(home.path("home/site"));
+        const Desk desk;
+        QVERIFY(ready(desk));
+        desk.workspace->addProject(QUrl::fromLocalFile(home.path("home/site")));
+        QVERIFY(ready(desk));
+        look(desk, QStringLiteral("header"));
+        QTRY_COMPARE(titles(desk), QStringList({QStringLiteral("header.ts"), QStringLiteral("a header.txt")}));
+        QTRY_VERIFY(shows(desk, "previewText").contains(QStringLiteral("height = 46")));
+        go(desk);
+        QTRY_VERIFY(home.read("edited").endsWith("site/src/header.ts"));
+        // Without Claude its path goes to the prompt.
+        const auto put = [&] { desk.press(KeyEnter, Qt::ControlModifier, Qt::Key_Return, QStringLiteral("\r")); };
+        look(desk, QStringLiteral("a header.txt"));
+        QTRY_COMPARE(titles(desk), QStringList(QStringLiteral("a header.txt")));
+        put();
+        QTRY_COMPARE(textRows(desk.viewOf(desk.workspace->focused())).last(), QStringLiteral("me> 'a header.txt'"));
+        desk.press(46, Qt::ControlModifier, Qt::Key_C, QStringLiteral("\x03"));
+        QVERIFY(ready(desk));
+        type(desk, QStringLiteral("CLAUDE_CONFIG_DIR=~/.claude claude"));
+        QTRY_VERIFY(desk.workspace->runsClaude(desk.workspace->focused()));
+        look(desk, QStringLiteral("header.ts"));
+        QTRY_COMPARE(chosen(desk), QStringLiteral("header.ts"));
+        put();
+        QQuickItem *panel = desk.panel(desk.workspace->focused());
+        QTRY_VERIFY(Desk::in(panel, "writingText"));
+        QTRY_COMPARE(Desk::in(panel, "writingText")->property("text").toString(), QStringLiteral("@src/header.ts "));
+    }
+
+    void whereNothingFitsClaudeBegins()
+    {
+        const Home home;
+        prepare(home);
+        const Desk desk;
+        QVERIFY(ready(desk));
+        desk.workspace->addProject(QUrl::fromLocalFile(home.folder("home/site")));
+        QVERIFY(ready(desk));
+        const int before = desk.workspace->focused();
+        desk.workspace->setAccount(desk.workspace->projectNumberOf(before), home.path("home/.claude-work"));
+        look(desk, QStringLiteral("أصلح القائمة الجانبية"));
+        QTRY_COMPARE(titles(desk), QStringList(QStringLiteral("Start Claude with “أصلح القائمة الجانبية”")));
+        QTRY_COMPARE(headings(desk), QStringList(QStringLiteral("Nothing fits. You can still")));
+        go(desk);
+        QTRY_VERIFY(desk.workspace->focused() != before);
+        const int session = desk.workspace->focused();
+        QVERIFY(desk.shows(desk.viewOf(session), QStringLiteral("status idle")));
+        QCOMPARE(desk.workspace->folderOf(session), home.path("home/site"));
+        // The words wait for the person, who sends them.
+        const auto field = [&] { return Desk::in(desk.panel(session), "writingText"); };
+        QTRY_VERIFY(field() && field()->isVisible());
+        QTRY_COMPARE(field()->property("text").toString(), QStringLiteral("أصلح القائمة الجانبية"));
+        QTest::qWait(300);
+        QVERIFY(!Desk::textOf(desk.viewOf(session)).contains(QStringLiteral("القائمة")));
+    }
+
+    void whatIsChosenOftenComesFirst()
+    {
+        const Home home;
+        const Desk desk;
+        look(desk, QStringLiteral("text"));
+        QTRY_VERIFY(titles(desk).size() > 2);
+        const auto place = [&] { return titles(desk).indexOf(QStringLiteral("Smaller text")); };
+        const auto before = place();
+        QVERIFY(before != 0);
+        for (int time = 0; time < 2; ++time) {
+            desk.press(1, {}, Qt::Key_Escape);
+            look(desk, QStringLiteral("smaller text"));
+            QTRY_COMPARE(chosen(desk), QStringLiteral("Smaller text"));
+            go(desk);
+        }
+        look(desk, QStringLiteral("text"));
+        QTRY_COMPARE(place(), 0);
+        // Clearing what is known forgets it, too.
+        desk.press(1, {}, Qt::Key_Escape);
+        desk.workspace->clearSearch();
+        look(desk, QStringLiteral("text"));
+        QTRY_COMPARE(place(), before);
+    }
+
+    void inANarrowWindowTheListStandsAlone()
+    {
+        const Home home;
+        prepare(home);
+        saveTalk(home, ".claude", "00000000-0000-4000-8000-000000000001", "/srv/site", "hello there", "the header is wrong");
+        const Desk desk;
+        QVERIFY(ready(desk));
+        desk.window->resize(640, 600);
+        QTRY_COMPARE(desk.window->width(), 640);
+        look(desk, QStringLiteral("header"));
+        QTRY_VERIFY(rowOf(desk, QStringLiteral("hello there")));
+        QVERIFY(!desk.item("preview")->isVisible());
+        // It says itself why it fits.
+        QVERIFY(textOf(rowOf(desk, QStringLiteral("hello there")), "foundLine").contains(QStringLiteral(">header</")));
+        QCOMPARE(deeds(desk), QStringList({QStringLiteral("Go on with it"), QStringLiteral("Only read it")}));
+        const QQuickItem *card = desk.item("paletteCard");
+        QVERIFY(card->x() >= 0 && card->x() + card->width() <= 640);
     }
 
     void otherKeysOfTheWindowCloseIt()

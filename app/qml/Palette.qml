@@ -3,11 +3,21 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Seaglass
 
-/// Finds anything there is, and goes there or does it.
+/// Finds anything there is, and goes there or does it. The bar at the upper edge
+/// opens into it, and beside the list stands what the current row holds.
 Item {
     id: palette
 
     required property Workspace workspace
+    /// The page of the settings, which are found here, too.
+    required property SettingsPanel settings
+    /// Where the bar stands that it grows out of.
+    property real barX: 0
+    property real barWidth: width
+    /// There is room for the list and what its rows hold.
+    readonly property bool wide: card.whole >= 780
+    /// As what it was opened.
+    property int began: Library.Kind.All
 
     /// Everything is done, and the keyboard is free.
     signal closed
@@ -20,27 +30,33 @@ Item {
     signal messageAsked(string words)
     /// A conversation was chosen to be read.
     signal readingAsked(int session, string account, string conversation, string folder)
+    /// Claude is to begin with these words.
+    signal startAsked(string words)
 
-    function open(placesOnly: bool, talksOnly = false) {
-        if (visible && library.placesOnly === placesOnly && library.talksOnly === talksOnly) {
+    function open(kind = Library.Kind.All) {
+        if (visible && began === kind) {
             close();
             return;
         }
-        library.placesOnly = placesOnly;
-        library.talksOnly = talksOnly;
+        began = kind;
+        library.settings = settings.entries();
+        library.kind = kind;
         // First, so that what searches below it has stopped.
         visible = true;
         library.open = true;
         field.text = "";
-        field.forceActiveFocus();
-        if (workspace.animates())
-            appear.restart();
+        takeFocus();
+        if (Look.moves)
+            grows.restart();
     }
     /// Opens it with something to look for.
     function look(words: string) {
         if (!visible)
-            open(false);
+            open();
         field.text = words;
+    }
+    function takeFocus() {
+        field.forceActiveFocus();
     }
     function close() {
         if (!visible)
@@ -48,22 +64,6 @@ Item {
         library.open = false;
         visible = false;
         closed();
-    }
-    function nameOf(group: int): string {
-        switch (group) {
-        case Library.Group.Tasks:
-            return qsTr("What do you want to do?");
-        case Library.Group.Places:
-            return qsTr("Sessions and projects");
-        case Library.Group.Actions:
-            return qsTr("Actions");
-        case Library.Group.Saved:
-            return qsTr("Saved");
-        case Library.Group.Talks:
-            return qsTr("Conversations with Claude");
-        default:
-            return qsTr("Commands from before");
-        }
     }
 
     objectName: "palette"
@@ -80,7 +80,23 @@ Item {
         onMessageAsked: words => palette.messageAsked(words)
         onDone: palette.close()
         onReadingAsked: (session, account, conversation, folder) => palette.readingAsked(session, account, conversation, folder)
+        onStartAsked: words => palette.startAsked(words)
+        onSettingPressed: key => palette.settings.press(key)
+        onSettingAsked: key => palette.settings.show(key)
         onCurrentChanged: Qt.callLater(list.reveal)
+        onKindChanged: kinds.reveal()
+    }
+    Connections {
+        target: palette.workspace
+        enabled: palette.visible
+
+        function onSettingsChanged() {
+            Qt.callLater(palette.learn);
+        }
+    }
+    function learn() {
+        if (visible)
+            library.settings = settings.entries();
     }
     // A press beside it closes it and does nothing else.
     MouseArea {
@@ -94,133 +110,273 @@ Item {
     Rectangle {
         id: card
 
+        readonly property real whole: Math.min(palette.width - (palette.width > 800 ? 40 : 2 * Look.gap), 1040)
+        readonly property real tall: Math.min(palette.height - 2 * Look.gap - 8, 640)
+        /// How much of the way from the bar it has come.
+        property real grown: 1
+
         objectName: "paletteCard"
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: Look.gap
-        width: Math.min(parent.width - 2 * Look.gap, 760)
-        height: Math.min(parent.height - 2 * Look.gap, content.height + 2)
+        x: palette.barX + ((palette.width - whole) / 2 - palette.barX) * grown
+        y: 8
+        width: palette.barWidth + (whole - palette.barWidth) * grown
+        height: 36 + (tall - 36) * grown
         radius: Look.page
         // It lies over text, which must not shine through.
         color: Look.notice
         border.color: Look.rim
+        clip: grown < 1
+        Accessible.role: Accessible.Dialog
+        Accessible.name: hint.text
 
-        ParallelAnimation {
-            id: appear
+        NumberAnimation {
+            id: grows
 
-            NumberAnimation {
-                target: card
-                property: "opacity"
-                from: 0
-                to: 1
-                duration: 110
-            }
-            NumberAnimation {
-                target: card
-                property: "scale"
-                from: 0.98
-                to: 1
-                duration: 110
-                easing.type: Easing.OutCubic
-            }
+            target: card
+            property: "grown"
+            from: 0
+            to: 1
+            duration: 150
+            easing.type: Easing.OutCubic
         }
         MouseArea {
             anchors.fill: parent
             cursorShape: Qt.ArrowCursor
             acceptedButtons: Qt.AllButtons
+            onPressed: palette.takeFocus()
         }
-        Column {
+        Item {
             id: content
 
-            x: 1
+            anchors.horizontalCenter: parent.horizontalCenter
             y: 1
-            width: parent.width - 2
+            width: card.whole - 2
+            height: card.tall - 2
 
-            Item {
-                width: parent.width
-                height: 58
+            TextInput {
+                id: field
 
-                TextInput {
-                    id: field
-
-                    objectName: "wanted"
-                    anchors.fill: parent
-                    anchors.leftMargin: 22
-                    anchors.rightMargin: 22
-                    verticalAlignment: TextInput.AlignVCenter
-                    clip: true
-                    selectByMouse: true
-                    maximumLength: 300
-                    color: Look.text
-                    selectionColor: Look.focus
-                    selectedTextColor: Look.inkOnFocus
-                    font.pixelSize: 19
-                    Accessible.name: hint.text
-                    onTextChanged: library.wanted = text
-                    Keys.onPressed: event => {
-                        switch (event.key) {
-                        case Qt.Key_Escape:
-                            palette.close();
-                            break;
-                        case Qt.Key_Return:
-                        case Qt.Key_Enter:
-                            if (!event.isAutoRepeat)
-                                library.take((event.modifiers & Qt.ControlModifier) !== 0);
-                            break;
-                        case Qt.Key_Delete:
-                            if (!library.currentIsSaved || !(event.modifiers & Qt.ShiftModifier))
-                                return;
-                            library.forget();
-                            break;
-                        case Qt.Key_S:
-                            if (!library.currentKeeps || event.modifiers !== Qt.ControlModifier)
-                                return;
-                            library.keep();
-                            break;
-                        case Qt.Key_Up:
-                            library.step(-1);
-                            break;
-                        case Qt.Key_Down:
-                            library.step(1);
-                            break;
-                        case Qt.Key_PageUp:
-                            library.step(-2);
-                            break;
-                        case Qt.Key_PageDown:
-                            library.step(2);
-                            break;
-                        case Qt.Key_Tab:
-                        case Qt.Key_Backtab:
-                            // With Ctrl it goes to another session.
-                            if (event.modifiers & Qt.ControlModifier)
-                                return;
-                            break;
-                        default:
+                objectName: "wanted"
+                x: 22
+                width: parent.width - 44
+                height: 52
+                verticalAlignment: TextInput.AlignVCenter
+                clip: true
+                selectByMouse: true
+                maximumLength: 300
+                color: Look.text
+                selectionColor: Look.focus
+                selectedTextColor: Look.inkOnFocus
+                font.pixelSize: 19
+                Accessible.name: hint.text
+                onTextChanged: library.wanted = text
+                Keys.onPressed: event => {
+                    switch (event.key) {
+                    case Qt.Key_Escape:
+                        palette.close();
+                        break;
+                    case Qt.Key_Return:
+                    case Qt.Key_Enter:
+                        if (!event.isAutoRepeat)
+                            library.take((event.modifiers & Qt.ControlModifier) !== 0);
+                        break;
+                    case Qt.Key_Delete:
+                        if (!(event.modifiers & Qt.ShiftModifier) || !library.forget())
                             return;
+                        break;
+                    case Qt.Key_S:
+                        if (event.modifiers !== Qt.ControlModifier || !library.keep())
+                            return;
+                        break;
+                    case Qt.Key_Up:
+                        list.glides.restart();
+                        library.step(-1);
+                        break;
+                    case Qt.Key_Down:
+                        list.glides.restart();
+                        library.step(1);
+                        break;
+                    case Qt.Key_PageUp:
+                        library.step(-2);
+                        break;
+                    case Qt.Key_PageDown:
+                        library.step(2);
+                        break;
+                    case Qt.Key_Tab:
+                    case Qt.Key_Backtab:
+                        // With Ctrl it goes to another session.
+                        if (event.modifiers & Qt.ControlModifier)
+                            return;
+                        kinds.turn(event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? -1 : 1);
+                        break;
+                    default:
+                        return;
+                    }
+                    event.accepted = true;
+                }
+            }
+            Text {
+                id: hint
+
+                anchors.left: field.left
+                anchors.right: field.right
+                anchors.verticalCenter: field.verticalCenter
+                visible: field.text === "" && field.preeditText === ""
+                horizontalAlignment: Text.AlignLeft
+                elide: Text.ElideRight
+                color: Look.dim
+                font.pixelSize: 19
+                text: library.kind === Library.Kind.Sessions ? qsTr("Go to a session or project") : library.kind === Library.Kind.Files ? qsTr("Find a file of the project") : qsTr("Search or run anything")
+            }
+            Flickable {
+                id: kinds
+
+                /// The ground goes over only when somebody turned.
+                readonly property Timer turned: Timer {
+                    interval: 250
+                }
+
+                function turn(by: int) {
+                    turned.restart();
+                    library.turn(by);
+                }
+                function reveal() {
+                    const one = names.itemAt(library.kind);
+                    if (one)
+                        contentX = Math.max(0, Math.min(contentWidth - width, Math.max(one.x + one.width - width, Math.min(contentX, one.x))));
+                }
+
+                objectName: "kinds"
+                x: 12
+                y: field.height
+                width: parent.width - 24
+                height: 38
+                contentWidth: Math.max(row.width, width)
+                contentHeight: 30
+                clip: contentWidth > width
+                boundsBehavior: Flickable.StopAtBounds
+                acceptedButtons: Qt.NoButton
+                Accessible.role: Accessible.PageTabList
+                Accessible.name: qsTr("What to look through")
+
+                Rectangle {
+                    readonly property Item chosen: names.count > library.kind ? names.itemAt(library.kind) : null
+
+                    x: row.x + (chosen?.x ?? 0)
+                    width: chosen?.width ?? 0
+                    height: 30
+                    radius: Look.control
+                    color: Look.buttonHovered
+
+                    Behavior on x {
+                        enabled: Look.moves && kinds.turned.running
+
+                        NumberAnimation {
+                            duration: 150
+                            easing.type: Easing.OutCubic
                         }
-                        event.accepted = true;
+                    }
+                    Behavior on width {
+                        enabled: Look.moves && kinds.turned.running
+
+                        NumberAnimation {
+                            duration: 150
+                            easing.type: Easing.OutCubic
+                        }
                     }
                 }
-                Text {
-                    id: hint
+                Row {
+                    id: row
 
-                    anchors.left: field.left
-                    anchors.right: field.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: field.text === "" && field.preeditText === ""
-                    elide: Text.ElideRight
-                    color: Look.dim
-                    font.pixelSize: 19
-                    text: library.placesOnly ? qsTr("Go to a session or project") : qsTr("Search or run anything")
+                    // The beginning is on the right in Arabic.
+                    x: Application.layoutDirection === Qt.RightToLeft ? parent.width - width : 0
+                    spacing: 2
+
+                    Repeater {
+                        id: names
+
+                        // The buttons stay while their numbers change.
+                        model: 7
+                        delegate: Ground {
+                            id: kind
+
+                            required property int index
+                            readonly property var about: library.kinds[index]
+                            readonly property bool isCurrent: index === library.kind
+
+                            objectName: "kind"
+                            width: words.width + 22
+                            height: 30
+                            over: overKind.hovered && !isCurrent
+                            ink: Look.button
+                            Accessible.role: Accessible.PageTab
+                            Accessible.name: about.count > 0 ? about.text + ", " + about.count : about.text
+                            Accessible.selected: isCurrent
+                            Accessible.onPressAction: kind.choose()
+
+                            function choose() {
+                                kinds.turned.restart();
+                                library.kind = index;
+                                palette.takeFocus();
+                            }
+
+                            Row {
+                                id: words
+
+                                anchors.centerIn: parent
+                                spacing: 6
+
+                                Text {
+                                    id: name
+
+                                    color: kind.isCurrent ? Look.text : Look.mix(Look.dim, Look.text, kind.share)
+                                    font.pixelSize: 15
+                                    font.weight: kind.isCurrent ? Font.Medium : Font.Normal
+                                    text: kind.about.text
+                                }
+                                Text {
+                                    objectName: "kindCount"
+                                    anchors.baseline: name.baseline
+                                    visible: kind.about.count > 0
+                                    color: Look.dim
+                                    font.pixelSize: 14
+                                    text: kind.about.count
+                                }
+                            }
+                            Hand {
+                                id: overKind
+                            }
+                            TapHandler {
+                                onTapped: kind.choose()
+                            }
+                        }
+                    }
                 }
-                Rectangle {
-                    anchors.bottom: parent.bottom
-                    width: parent.width
-                    height: 1
-                    color: Look.button
-                }
+            }
+            Text {
+                anchors.right: kinds.right
+                anchors.rightMargin: 10
+                anchors.verticalCenter: kinds.verticalCenter
+                anchors.verticalCenterOffset: -4
+                visible: kinds.width - row.width > width + 40
+                color: Look.dim
+                font.pixelSize: 14
+                text: palette.workspace.isolated("Tab")
+            }
+            Rectangle {
+                y: field.height + kinds.height
+                width: parent.width
+                height: 1
+                color: Look.button
             }
             Flickable {
                 id: list
+
+                /// Where the mouse was last.
+                property var mouse: null
+                /// The ground goes along with the keys and with the mouse.
+                readonly property Timer glides: Timer {
+                    interval: 200
+                }
 
                 function reveal() {
                     const row = rows.itemAt(library.current);
@@ -230,191 +386,332 @@ Item {
                     const top = library.current === 0 ? 0 : row.y;
                     if (top < contentY)
                         contentY = top;
-                    else if (row.y + row.height > contentY + height)
-                        contentY = row.y + row.height - height;
+                    else if (row.y + row.height + 8 > contentY + height)
+                        contentY = row.y + row.height + 8 - height;
                 }
 
                 objectName: "foundList"
-                width: parent.width
-                height: Math.min(contentHeight, palette.height - 2 * Look.gap - 62 - foot.height)
+                anchors.left: parent.left
+                y: field.height + kinds.height + 1
+                width: palette.wide ? Math.round(parent.width * 0.528) : parent.width
+                height: parent.height - y - (palette.wide ? 0 : foot.height)
                 contentHeight: all.height
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 acceptedButtons: Qt.NoButton
 
+                Rectangle {
+                    readonly property Item chosen: library.current >= 0 && rows.count > library.current ? rows.itemAt(library.current) : null
+
+                    objectName: "foundGround"
+                    x: 8
+                    y: chosen ? chosen.y + chosen.height - height : 0
+                    width: parent.width - 16
+                    height: chosen ? (chosen as Found).body : 0
+                    visible: chosen !== null
+                    radius: Look.control
+                    color: Look.buttonHovered
+
+                    Behavior on y {
+                        enabled: Look.moves && list.glides.running
+
+                        NumberAnimation {
+                            duration: 110
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                }
                 Column {
                     id: all
 
                     width: parent.width
-                    topPadding: 8
+                    topPadding: 6
                     bottomPadding: 8
 
                     Repeater {
                         id: rows
 
                         model: library
-                        delegate: Item {
-                            id: row
-
-                            required property int index
-                            required property int group
-                            required property bool opens
-                            required property string title
-                            required property string line
-                            required property string note
-                            required property string place
-                            required property string when
-                            required property string keys
-                            required property int state_
-                            required property string assistant
-                            required property bool isCode
-                            readonly property bool isCurrent: index === library.current
-
-                            objectName: "found"
-                            width: all.width
-                            height: (opens ? 32 : 0) + (line ? 64 : 38)
-                            Accessible.role: Accessible.ListItem
-                            Accessible.name: title.replace(/<[^>]*>/g, "")
-                            Accessible.selected: isCurrent
-
-                            Text {
-                                visible: row.opens
-                                x: 22
-                                width: parent.width - 44
-                                height: 32
-                                verticalAlignment: Text.AlignVCenter
-                                horizontalAlignment: Text.AlignLeft
-                                color: Look.dim
-                                font.pixelSize: 14
-                                text: palette.nameOf(row.group)
-                            }
-                            Ground {
-                                id: body
-
-                                anchors.bottom: parent.bottom
-                                x: 8
-                                width: parent.width - 16
-                                height: row.line ? 64 : 38
-                                over: row.isCurrent
-                                ink: Look.buttonHovered
-
-                                Hand {
-                                    // Only a mouse that moves chooses. One that
-                                    // rests where a row appears does not.
-                                    onPointChanged: if (hovered && list.mouse !== point.scenePosition) {
-                                        if (list.mouse)
-                                            library.current = row.index;
-                                        list.mouse = point.scenePosition;
-                                    }
-                                }
-                                TapHandler {
-                                    onTapped: {
-                                        library.current = row.index;
-                                        library.take();
-                                    }
-                                }
-                                AssistantIcon {
-                                    id: sign
-
-                                    objectName: "foundIcon"
-                                    anchors.left: parent.left
-                                    anchors.leftMargin: 14
-                                    anchors.verticalCenter: name.verticalCenter
-                                    width: 20
-                                    height: 20
-                                    visible: row.state_ >= 0
-                                    assistant: row.assistant
-                                }
-                                Text {
-                                    id: name
-
-                                    objectName: "foundTitle"
-                                    anchors.left: sign.visible ? sign.right : parent.left
-                                    anchors.leftMargin: sign.visible ? 10 : 14
-                                    y: row.line ? 6 : (parent.height - height) / 2
-                                    width: Math.min(implicitWidth, facts.x > x ? facts.x - x - 20 : x - facts.x - facts.width - 20)
-                                    elide: Text.ElideRight
-                                    maximumLineCount: 1
-                                    // Every letter that could act was made safe.
-                                    textFormat: Text.StyledText
-                                    color: Look.text
-                                    font.family: row.isCode ? "IBM Plex Mono" : Application.font.family
-                                    font.pixelSize: row.isCode ? 15 : 17
-                                    text: row.title
-                                }
-                                Text {
-                                    objectName: "foundLine"
-                                    anchors.left: parent.left
-                                    anchors.leftMargin: 14
-                                    anchors.bottom: parent.bottom
-                                    anchors.bottomMargin: 6
-                                    width: Math.min(implicitWidth, parent.width - 28)
-                                    visible: row.line !== ""
-                                    elide: Text.ElideRight
-                                    maximumLineCount: 1
-                                    textFormat: Text.StyledText
-                                    color: Look.dim
-                                    font.pixelSize: 15
-                                    text: row.line
-                                }
-                                // In columns: how it stands, where, and when.
-                                Row {
-                                    id: facts
-
-                                    anchors.right: parent.right
-                                    anchors.rightMargin: 14
-                                    anchors.verticalCenter: name.verticalCenter
-                                    spacing: 18
-
-                                    component Fact: Text {
-                                        visible: text !== ""
-                                        elide: Text.ElideRight
-                                        textFormat: Text.PlainText
-                                        color: Look.dim
-                                        font.pixelSize: 14
-                                    }
-                                    Fact {
-                                        objectName: "foundKeys"
-                                        text: row.keys ? palette.workspace.isolated(row.keys) : ""
-                                    }
-                                    Fact {
-                                        objectName: "foundNote"
-                                        color: Look.ofState(row.state_, false)
-                                        text: row.note
-                                    }
-                                    Fact {
-                                        objectName: "foundDetail"
-                                        width: Math.min(implicitWidth, body.width * 0.3)
-                                        text: row.place
-                                    }
-                                    Fact {
-                                        objectName: "foundWhen"
-                                        width: 78
-                                        horizontalAlignment: Text.AlignRight
-                                        text: row.when
-                                    }
-                                }
-                            }
+                        delegate: Found {}
+                    }
+                    Text {
+                        objectName: library.count === 0 && library.answered && !library.learning ? "nothingFound" : "listNote"
+                        x: 20
+                        width: parent.width - 40
+                        height: visible ? 44 : 0
+                        visible: text !== ""
+                        horizontalAlignment: Text.AlignLeft
+                        verticalAlignment: Text.AlignVCenter
+                        wrapMode: Text.Wrap
+                        color: Look.dim
+                        font.pixelSize: 15
+                        text: {
+                            if (library.learning)
+                                return qsTr("Older conversations are still being read.");
+                            if (library.count > 0 || !library.answered)
+                                return "";
+                            return library.kind === Library.Kind.Files && field.text.trim() === "" ? qsTr("Type a part of its name.") : qsTr("Nothing fits.");
                         }
                     }
                 }
-                property var mouse: null
+                Timer {
+                    id: rests
+
+                    property int row: -1
+
+                    // A mouse on its way to the buttons crosses other rows.
+                    interval: 90
+                    onTriggered: {
+                        list.glides.restart();
+                        library.current = row;
+                    }
+                }
             }
-            Text {
+            Rectangle {
+                x: palette.wide ? (list.x > 0 ? list.x - 1 : list.width) : 0
+                y: list.y
+                width: 1
+                height: parent.height - y
+                visible: palette.wide
+                color: Look.button
+            }
+            FoundPreview {
+                id: preview
+
+                workspace: palette.workspace
+                library: library
+                searching: palette.visible
+                onPicked: (key, value) => {
+                    palette.settings.pick(key, value);
+                    palette.takeFocus();
+                }
+
+                anchors.right: parent.right
+                y: list.y
+                width: parent.width - list.width - 1
+                height: parent.height - y - foot.height
+                visible: palette.wide
+            }
+            // What can be done with it, each with its key.
+            Item {
                 id: foot
 
-                objectName: visible && library.count === 0 && !library.learning ? "nothingFound" : "foot"
-                visible: text !== ""
-                height: visible ? 44 : 0
-                width: parent.width
-                leftPadding: 22
-                rightPadding: 22
-                verticalAlignment: Text.AlignVCenter
-                horizontalAlignment: Text.AlignLeft
+                readonly property var deeds: library.preview.deeds ?? []
+
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                width: palette.wide ? preview.width : parent.width
+                height: deeds.length > 0 ? buttons.height + 20 : 0
+
+                Rectangle {
+                    width: parent.width
+                    height: 1
+                    visible: foot.deeds.length > 0
+                    color: Look.button
+                }
+                Flow {
+                    id: buttons
+
+                    x: 12
+                    y: 11
+                    width: parent.width - 24
+                    spacing: 6
+
+                    Repeater {
+                        model: foot.deeds
+                        delegate: Choice {
+                            required property int index
+                            required property var modelData
+
+                            objectName: "deed"
+                            implicitHeight: 32
+                            focusPolicy: Qt.NoFocus
+                            strong: index === 0
+                            font.pixelSize: 15
+                            text: modelData.text
+                            keys: palette.workspace.isolated(modelData.keys)
+                            onClicked: library.act(modelData.deed)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    component Fact: Text {
+        anchors.verticalCenter: parent?.verticalCenter
+        visible: text !== ""
+        elide: Text.ElideRight
+        textFormat: Text.PlainText
+        color: Look.dim
+        font.pixelSize: 14
+    }
+
+    /// Something that fits.
+    component Found: Item {
+        id: found
+
+        required property int index
+        required property int group
+        required property string heading
+        required property string title
+        required property string line
+        required property string note
+        required property string place
+        required property string when
+        required property string keys
+        required property int state_
+        required property string assistant
+        required property bool isCode
+        required property bool failed
+        readonly property bool isCurrent: index === library.current
+        /// Without a preview it says itself why it fits.
+        readonly property bool twoLines: line !== "" && !palette.wide && group !== Library.Group.Files
+        readonly property real body: twoLines ? 60 : 38
+        readonly property bool hasSign: state_ >= 0 || assistant !== "" || group === Library.Group.Commands
+
+        objectName: "found"
+        width: parent?.width ?? 0
+        height: (heading ? 32 : 0) + body
+        Accessible.role: Accessible.ListItem
+        Accessible.name: title.replace(/<[^>]*>/g, "")
+        Accessible.selected: isCurrent
+        Accessible.onPressAction: take()
+
+        function take() {
+            rests.stop();
+            library.current = index;
+            library.take();
+        }
+
+        Text {
+            objectName: "foundHeading"
+            visible: found.heading !== ""
+            x: 20
+            width: parent.width - 40
+            height: 32
+            verticalAlignment: Text.AlignBottom
+            bottomPadding: 5
+            horizontalAlignment: Text.AlignLeft
+            color: Look.dim
+            font.pixelSize: 14
+            text: found.heading
+        }
+        Ground {
+            id: ground
+
+            anchors.bottom: parent.bottom
+            x: 8
+            width: parent.width - 16
+            height: found.body
+            over: overRow.hovered && !found.isCurrent
+            ink: Look.button
+            light: 0.6
+
+            Hand {
+                id: overRow
+
+                // Only a mouse that moves chooses. One that rests where a row
+                // appears does not.
+                onPointChanged: if (hovered && list.mouse !== point.scenePosition) {
+                    if (list.mouse && !found.isCurrent) {
+                        if (rests.row !== found.index || !rests.running) {
+                            rests.row = found.index;
+                            rests.restart();
+                        }
+                    }
+                    list.mouse = point.scenePosition;
+                }
+                onHoveredChanged: if (!hovered && rests.row === found.index)
+                    rests.stop()
+            }
+            TapHandler {
+                onTapped: found.take()
+            }
+            AssistantIcon {
+                id: sign
+
+                objectName: "foundIcon"
+                anchors.left: parent.left
+                anchors.leftMargin: 12
+                anchors.verticalCenter: name.verticalCenter
+                width: 20
+                height: 20
+                visible: found.hasSign
+                assistant: found.assistant
+                // In colour as in the sidebar: what works, waits or has something new.
+                rests: found.group === Library.Group.Talks || (found.state_ >= 0 && found.state_ !== Workspace.State.Working
+                                                               && found.state_ !== Workspace.State.NeedsYou && !(found.state_ === Workspace.State.Finished && found.note !== ""))
+            }
+            Text {
+                id: name
+
+                objectName: "foundTitle"
+                anchors.left: sign.right
+                anchors.leftMargin: 10
+                y: found.twoLines ? 6 : (parent.height - height) / 2
+                width: Math.min(implicitWidth, Math.max(0, parent.width - 42 - 12 - facts.width - 16))
                 elide: Text.ElideRight
+                maximumLineCount: 1
+                // Every letter that could act was made safe.
+                textFormat: Text.StyledText
+                color: Look.text
+                font.family: found.isCode ? "IBM Plex Mono" : Application.font.family
+                font.pixelSize: found.isCode ? 15 : 16
+                text: found.title
+            }
+            Text {
+                objectName: "foundLine"
+                anchors.left: name.left
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 6
+                width: Math.min(implicitWidth, parent.width - 54)
+                visible: found.twoLines
+                elide: Text.ElideRight
+                maximumLineCount: 1
+                textFormat: Text.StyledText
                 color: Look.dim
                 font.pixelSize: 15
-                text: library.learning ? qsTr("Older conversations are still being read.") : library.count === 0 ? qsTr("Nothing fits.") : library.currentReads ? qsTr("%1 only opens the conversation for reading.").arg(palette.workspace.isolated("Ctrl+Enter")) : library.currentIsSaved ? qsTr("%1 deletes it.").arg(palette.workspace.isolated("Shift+Delete")) : library.currentKeeps ? qsTr("%1 saves it to use again.").arg(palette.workspace.isolated("Ctrl+S")) : ""
+                text: found.line
+            }
+            // Where, how it stands, and when.
+            Row {
+                id: facts
+
+                anchors.right: parent.right
+                anchors.rightMargin: 12
+                anchors.verticalCenter: name.verticalCenter
+                spacing: 12
+
+                Fact {
+                    objectName: "foundDetail"
+                    width: Math.min(implicitWidth, ground.width * 0.24)
+                    elide: found.group === Library.Group.Files ? Text.ElideLeft : Text.ElideRight
+                    text: found.place
+                }
+                Fact {
+                    objectName: "foundKeys"
+                    text: found.keys ? palette.workspace.isolated(found.keys) : ""
+                }
+                Fact {
+                    objectName: "foundNote"
+                    color: found.failed ? Look.failed : found.state_ >= 0 ? Look.ofState(found.state_, false) : Look.dim
+                    font.weight: found.state_ === Workspace.State.NeedsYou ? Font.DemiBold : Font.Normal
+                    text: found.note
+                }
+                StateSign {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 14
+                    height: 14
+                    scale: 14 / 17
+                    visible: found.state_ === Workspace.State.Working
+                    state_: found.state_
+                    colour: Look.ofState(found.state_, false)
+                }
+                Fact {
+                    objectName: "foundWhen"
+                    text: found.when
+                }
             }
         }
     }

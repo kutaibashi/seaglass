@@ -42,11 +42,13 @@ std::optional<core::ConversationData> Recent::begin(int session)
     m_away.clear();
     m_event.clear();
     m_picture.clear();
+    m_messages.clear();
     m_files = 0;
     m_commands = 0;
     m_asks = false;
     m_failed = false;
     m_claude = false;
+    m_known = false;
     if (session <= 0 || !m_workspace)
         return std::nullopt;
     core::ConversationData talk = m_workspace->desk().conversation(static_cast<quint32>(session));
@@ -57,7 +59,7 @@ std::optional<core::ConversationData> Recent::begin(int session)
 
 void Recent::forget()
 {
-    if (m_session == 0)
+    if (m_session == 0 && !m_claude)
         return;
     begin(0);
     Q_EMIT changed();
@@ -73,6 +75,28 @@ void Recent::look(int session)
         for (const rust::String &line : m_workspace->desk().last_lines(static_cast<quint32>(session)))
             m_lines += toQt(line);
     }
+    Q_EMIT changed();
+}
+
+void Recent::read(const QString &account, const QString &conversation)
+{
+    begin(0);
+    if (open()) {
+        m_claude = true;
+        (*m_recent)->words(m_turn, toRust(account.toUtf8()), toRust(conversation.toUtf8()));
+    }
+    Q_EMIT changed();
+}
+
+void Recent::list(int session)
+{
+    const QVariantList before = session == m_session ? m_messages : QVariantList();
+    const auto talk = begin(session);
+    m_messages = before;
+    if (talk)
+        (*m_recent)->messages(m_turn, talk->account, talk->conversation);
+    else
+        m_known = true;
     Q_EMIT changed();
 }
 
@@ -123,12 +147,22 @@ void Recent::find(int session, int number)
 void Recent::take()
 {
     const core::RecentData news = (*m_recent)->take();
-    if (!news.fresh || news.turn != m_turn || !news.known)
+    if (!news.fresh || news.turn != m_turn)
         return;
+    m_known = true;
+    if (!news.known) {
+        Q_EMIT changed();
+        return;
+    }
     m_asked = toQt(news.asked);
     m_said = toQt(news.said);
     m_files = static_cast<int>(news.files);
     m_commands = static_cast<int>(news.commands);
     m_picture = toQt(news.picture);
+    m_messages.clear();
+    for (const core::MessageData &message : news.messages)
+        m_messages.prepend(QVariantMap{{QStringLiteral("place"), static_cast<double>(message.place)},
+                                       {QStringLiteral("when"), timeOf(message.at)},
+                                       {QStringLiteral("text"), fromItsSide(toQt(message.text))}});
     Q_EMIT changed();
 }

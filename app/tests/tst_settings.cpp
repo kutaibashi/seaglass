@@ -447,7 +447,7 @@ private Q_SLOTS:
             open(desk);
             for (const char *name : {"settingWanted", "theme", "tint", "colours", "solid", "rowLines", "language", "size", "space", "latin", "letters", "arrows", "alerts", "keepRunning",
                                      "output", "lines", "clearSearch", "awaySwitch", "limitsSwitch", "press_answers", "awake", "guide", "careful", "easy_copy", "tasks", "practise", "claudeSteps", "forgetLearned",
-                                     "command_on_top", "fold_output", "copy_on_select", "hints", "command_box", "fixes", "more_windows", "drop_down", "tray", "sessions_from_inside", "ai",
+                                     "easy_width", "command_on_top", "fold_output", "copy_on_select", "hints", "command_box", "fixes", "more_windows", "drop_down", "tray", "sessions_from_inside", "ai",
                                      "openSettingsFile", "openShortcuts", "closeSettings", "settingWanted"}) {
                 QVERIFY2(part(desk, name)->hasActiveFocus(), name);
                 const bool above = QLatin1StringView(name) == QLatin1StringView("settingWanted") || QLatin1StringView(name) == QLatin1StringView("closeSettings");
@@ -532,7 +532,7 @@ private Q_SLOTS:
             QVERIFY2(!picture->property("drawing").isNull(), qPrintable(picture->property("of").toString()));
             ++count;
         }
-        QCOMPARE(count, 25);
+        QCOMPARE(count, 26);
         // In a narrow window the words need the room.
         desk.window->resize(420, 600);
         QTRY_VERIFY(desk.all("settingPicture").isEmpty());
@@ -689,7 +689,8 @@ private Q_SLOTS:
         QVERIFY(!isOpen(desk));
         QVERIFY(desk.item("palette")->isVisible());
         write(desk, QStringLiteral("settings"));
-        QTRY_COMPARE(desk.all("found").size(), 1);
+        // The page itself, and the file of it.
+        QTRY_COMPARE(desk.all("found").size(), 2);
         desk.press(KeyEnter, {}, Qt::Key_Return, QStringLiteral("\r"));
         QVERIFY(isOpen(desk));
         QVERIFY(part(desk, "settingWanted")->hasActiveFocus());

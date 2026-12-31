@@ -16,6 +16,21 @@ What is new in each version, for people who use Seaglass.
 - The mouse shows a hand over everything that can be pressed, and an arrow over panels.
 - What lies under the mouse answers softly everywhere, and signs give a little under a press, unless the desktop wants no
   animations.
+- The search opens in its own field at the top. Before you type, it offers who needs you, then the session you came from, so
+  `Enter` goes back.
+- Beside the list of the search stands what the chosen one is: the last words of a conversation, how a command ended, the
+  beginning of a file. Below it is a button for each thing you can do.
+- The search finds the files of the project and the settings, too. A setting changes right there.
+- `Tab` goes through the kinds in the search, each with its number.
+- Where the search finds nothing, Claude can begin with your words. They wait in the box until you send them.
+- What you often choose in the search comes first. That is kept on this computer only.
+- A conversation that is open stands once in the search, and days are named: "yesterday", "28 Dec".
+- `Ctrl+Shift+M` lists what you asked in a conversation. A press opens that place in the reading page.
+- The head of a session shows how full its conversation is, and has buttons for your messages, the reply as a page, what
+  changed, finding and the menu.
+- The limits stand there only once 75% of them are used, or while the sidebar is hidden.
+- `easy_width` keeps the text of a wide session to about 100 letters a line.
+- The warning that a conversation is nearly full comes in time for models with a lot of room, too.
 - `row_lines` gives each session one, two or three lines. It replaces `row_details`, which still counts as three.
 
 ## 0.3.0, 31 December 2026

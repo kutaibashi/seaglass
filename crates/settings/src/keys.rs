@@ -68,13 +68,15 @@ pub enum Act {
     Fold,
     /// Puts letters on the paths and links in sight.
     Hints,
+    /// Lists what the person said in the conversation.
+    Messages,
     /// Goes to the session at this place in the sidebar, from 1 to 9. All nine
     /// have one entry in the settings, which names the keys of the first.
     GoTo(u8),
 }
 
 /// Every act, its name in the settings file and its usual keys.
-const ACTS: [(Act, &str, &str); 32] = [
+const ACTS: [(Act, &str, &str); 33] = [
     (Act::NewSession, "new_session", "Ctrl+Shift+T"),
     (Act::Split, "split", "Ctrl+Shift+D"),
     (Act::Close, "close", "Ctrl+Shift+W"),
@@ -106,6 +108,7 @@ const ACTS: [(Act, &str, &str); 32] = [
     (Act::Changes, "changes", "Ctrl+Shift+G"),
     (Act::Fold, "fold", "Ctrl+Shift+Y"),
     (Act::Hints, "show_hints", "Ctrl+Shift+H"),
+    (Act::Messages, "messages", "Ctrl+Shift+M"),
     (Act::GoTo(1), "go_to", "Ctrl+Shift+1"),
 ];
 

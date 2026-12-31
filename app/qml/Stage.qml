@@ -20,16 +20,6 @@ Item {
     /// A question is open and has the keyboard.
     property bool asked: false
     /// What the session with the keyboard is about.
-    /// The accounts whose limits stand on a page here.
-    readonly property var limitsTold: {
-        const told = [];
-        for (let index = 0; index < panels.count; ++index) {
-            const panel = panels.itemAt(index) as SessionPanel;
-            if (panel && panel.tellsLimits && !panel.apart && workspace.shown.indexOf(panel.itemId) >= 0)
-                told.push(panel.account);
-        }
-        return told;
-    }
     readonly property string title: current ? current.view.title || current.title : ""
 
     /// Where the lines are while they are dragged, or -1.
@@ -47,6 +37,7 @@ Item {
     signal pageRequested(url file)
     signal changesRequested(int session)
     signal readingWanted(int session)
+    signal placeWanted(int session, real place)
     // From the page that stands here without a session.
     signal typed(string words)
     signal projectWanted
@@ -181,6 +172,7 @@ Item {
             onPageRequested: file => stage.pageRequested(file)
             onChangesRequested: stage.changesRequested(itemId)
             onReadingWanted: stage.readingWanted(itemId)
+            onPlaceWanted: place => stage.placeWanted(itemId, place)
 
             Rectangle {
                 anchors.fill: parent
