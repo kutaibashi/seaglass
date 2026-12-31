@@ -11,6 +11,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use assistants::{Assistant, Told, told_by};
 use claude::{Activity, Asker, Running, accounts, find_program, is_saved, resume_line};
+use explain::tasks::Source;
 use find::Ran;
 use projects::{
     Alert, Closed, Conversation, Facts, Layout, Piece, Place, ProjectId, Saving, SessionId, State,
@@ -1692,8 +1693,17 @@ impl Desk {
         if !self.settings.has(Extra::Tasks) {
             return Vec::new();
         }
-        let dnf = is_installed("dnf") && !is_installed("apt");
-        chores(wanted, in_words(arabic), dnf)
+        // A game is called pacman, too, so it comes last.
+        let source = if is_installed("apt") {
+            Source::Apt
+        } else if is_installed("dnf") {
+            Source::Dnf
+        } else if is_installed("pacman") {
+            Source::Pacman
+        } else {
+            Source::Apt
+        };
+        chores(wanted, in_words(arabic), source)
     }
 
     /// Takes the answer to the first question.

@@ -10,7 +10,7 @@ struct Rule {
 }
 
 /// The first one that fits counts, so what says more comes first.
-const RULES: [Rule; 28] = [
+const RULES: [Rule; 30] = [
     Rule {
         signs: &["externally-managed-environment"],
         arabic: "يحمي النظام مكتبات Python الخاصة به. أنشئ مكانًا لمشروعك أولًا: python3 -m venv .venv",
@@ -46,7 +46,11 @@ const RULES: [Rule; 28] = [
         english: "There is no task of this name. Type npm run to see those there are.",
     },
     Rule {
-        signs: &["could not get lock", "dpkg frontend lock"],
+        signs: &[
+            "could not get lock",
+            "dpkg frontend lock",
+            "unable to lock database",
+        ],
         arabic: "يثبّت برنامج آخر شيئًا الآن. انتظر قليلًا ثم حاول مرة أخرى.",
         english: "Another program is installing something. Wait a little and try again.",
     },
@@ -59,6 +63,16 @@ const RULES: [Rule; 28] = [
         signs: &["no match for argument"],
         arabic: "لا يوجد برنامج بهذا الاسم. ابحث عنه بالأمر dnf search.",
         english: "No program has this name. Look for it with dnf search.",
+    },
+    Rule {
+        signs: &["target not found:"],
+        arabic: "لا يوجد برنامج بهذا الاسم. ابحث عنه بالأمر pacman -Ss.",
+        english: "No program has this name. Look for it with pacman -Ss.",
+    },
+    Rule {
+        signs: &["failed retrieving file"],
+        arabic: "تعذّر تنزيل البرنامج، وغالبًا لأن قائمة البرامج قديمة. حدّث النظام أولًا بالأمر sudo pacman -Syu.",
+        english: "The program couldn't be downloaded, mostly because the list of programs is old. Update the system first with sudo pacman -Syu.",
     },
     Rule {
         signs: &["is not in the sudoers file"],

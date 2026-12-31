@@ -2,6 +2,10 @@
 
 What is new in each version, for people who use Seaglass.
 
+## Not published yet
+
+- A package for Arch, and a PKGBUILD to build it yourself. The tasks and explanations know `pacman`.
+
 ## 0.2.2, 30 December 2026
 
 Claude Code shows pictures in its conversation by itself: small under your message, above the box while the cursor is on

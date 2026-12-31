@@ -1,7 +1,7 @@
 //! Finds the task somebody means, however they put it.
 
 use explain::Language;
-use explain::tasks::{for_dnf, tasks};
+use explain::tasks::{Source, for_source, tasks};
 use find::fold;
 
 use crate::ffi::TaskData;
@@ -54,8 +54,8 @@ const EMPTY: [&str; 40] = [
 const CALLED: u32 = 3;
 const ABOUT: u32 = 2;
 
-/// The tasks that fit, the best first. `dnf` says that programs come from there.
-pub(crate) fn chores(wanted: &str, language: Language, dnf: bool) -> Vec<TaskData> {
+/// The tasks that fit, the best first, with the commands of this system.
+pub(crate) fn chores(wanted: &str, language: Language, source: Source) -> Vec<TaskData> {
     let known: Vec<_> = tasks()
         .iter()
         .map(|task| {
@@ -98,11 +98,7 @@ pub(crate) fn chores(wanted: &str, language: Language, dnf: bool) -> Vec<TaskDat
     (found.into_iter())
         .map(|(_, task)| TaskData {
             title: task.title(language).to_owned(),
-            line: if dnf {
-                for_dnf(&task.line(language))
-            } else {
-                task.line(language)
-            },
+            line: for_source(&task.line(language), source),
         })
         .collect()
 }
@@ -143,7 +139,7 @@ mod tests {
     use super::*;
 
     fn first(wanted: &str) -> String {
-        let found = chores(wanted, Language::English, false);
+        let found = chores(wanted, Language::English, Source::Apt);
         found
             .first()
             .map_or_else(String::new, |task| task.line.clone())
@@ -176,18 +172,27 @@ mod tests {
     }
 
     #[test]
-    fn fedora_gets_its_own_commands() {
-        let found = chores("install a program", Language::English, true);
-        assert_eq!(found[0].line, "sudo dnf install '{{program}}'");
+    fn every_system_gets_its_own_commands() {
+        for (source, line) in [
+            (Source::Apt, "sudo apt install '{{program}}'"),
+            (Source::Dnf, "sudo dnf install '{{program}}'"),
+            (Source::Pacman, "sudo pacman -S '{{program}}'"),
+        ] {
+            let found = chores("install a program", Language::English, source);
+            assert_eq!(found[0].line, line);
+        }
     }
 
     #[test]
     fn what_nobody_offers_is_not_found() {
-        assert_eq!(chores("quantum banana", Language::Arabic, false), []);
+        assert_eq!(chores("quantum banana", Language::Arabic, Source::Apt), []);
         // Without words, all of them are there.
-        assert_eq!(chores("", Language::Arabic, false).len(), tasks().len());
+        assert_eq!(
+            chores("", Language::Arabic, Source::Apt).len(),
+            tasks().len()
+        );
         assert!(
-            chores("", Language::Arabic, false)[0]
+            chores("", Language::Arabic, Source::Apt)[0]
                 .title
                 .starts_with("أعرض")
         );

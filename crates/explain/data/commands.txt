@@ -155,6 +155,21 @@ dnf remove | يزيل برنامجًا | removes a program
 dnf autoremove | يزيل ما لم يعد مطلوبًا | removes what nothing needs any more
 dnf search | يبحث عن برنامج | looks for a program
 dnf list | يعرض البرامج | lists programs
+pacman | يدير برامج النظام | manages the programs of the system
+  -S --sync | يثبّت برنامجًا | installs a program
+  -Syu | يحدّث النظام وكل البرامج | updates the system and all programs
+  -Sy | يحدّث قائمة البرامج وحدها، وما يُثبَّت بعدها قد لا يعمل | renews only the list of programs, and what is installed after that may not work
+  -Ss | يبحث عن برنامج | looks for a program
+  -Si | يعرض معلومات عن برنامج | tells about a program
+  -U --upgrade | يثبّت برنامجًا من ملف | installs a program from a file
+  -R --remove | يزيل برنامجًا | removes a program
+  -Rs | يزيل برنامجًا وما لم يعد مطلوبًا معه | removes a program and what only it needed
+  -Rns | يزيل برنامجًا مع إعداداته وما لم يعد مطلوبًا معه | removes a program, its settings and what only it needed
+  -Q --query | يعرض البرامج المثبتة | lists the programs you have
+  -Qs | يبحث في البرامج المثبتة | looks among the programs you have
+  -Qi | يعرض معلومات عن برنامج مثبت | tells about a program you have
+  --needed | ويترك ما هو مثبت وحديث | and leaves what is there and up to date
+  --noconfirm | من دون سؤال | without asking
 apt-get | يدير برامج النظام | manages the programs of the system
 apt-get update | يحدّث قائمة البرامج المتاحة، ولا يغيّر برامجك | renews the list of programs, and changes none of yours
 apt-get install | يثبّت برنامجًا | installs a program

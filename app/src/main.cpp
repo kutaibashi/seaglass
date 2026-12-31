@@ -67,7 +67,8 @@ int askInside(int &argc, char *argv[], const Start &start)
 QString keeper()
 {
     const QDir here(QCoreApplication::applicationDirPath());
-    for (const char *place : {"seaglass-keeper", "../libexec/seaglass-keeper"}) {
+    // The last is where Arch has such programs.
+    for (const char *place : {"seaglass-keeper", "../libexec/seaglass-keeper", "../lib/seaglass/seaglass-keeper"}) {
         const QFileInfo program(here.filePath(QLatin1StringView(place)));
         if (program.isExecutable())
             return program.canonicalFilePath();

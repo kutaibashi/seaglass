@@ -1,0 +1,49 @@
+# Maintainer: kutaibashi <kutaibashi@users.noreply.github.com>
+#
+# In a folder with only this file:
+#
+#   makepkg -si
+#
+# .github/workflows/arch.yml builds the same from what is checked out, and
+# tools/check-arch.sh says whether the package is good.
+
+pkgname=seaglass
+pkgver=0.2.2
+pkgrel=1
+pkgdesc='Terminal that shows Arabic as it is read, made to be a good home for Claude Code'
+arch=(x86_64)
+url='https://github.com/kutaibashi/seaglass'
+license=(LicenseRef-Apache-2.0-with-Commons-Clause)
+depends=(bash glibc hicolor-icon-theme kwindowsystem libgcc libstdc++ qt6-base qt6-declarative ttf-ibm-plex)
+makedepends=(cargo cmake ninja python qt6-tools)
+optdepends=('layer-shell-qt: the window that drops down from the edge'
+            'noto-fonts: Arabic letters as in books')
+# Each compiler does this for its own part only, and they don't fit together.
+options=(!debug !lto)
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+# This file is in what it would be the sum of.
+sha256sums=(SKIP)
+
+prepare() {
+  cd "$pkgname-$pkgver"
+  # The engine wants exactly this version of its compiler. Its sum is checked.
+  sh tools/get-zig.sh
+  # Rust may come from Arch or from rustup, which needs the version named here.
+  if command -v rustup > /dev/null; then rustup toolchain install; fi
+  cargo fetch --locked
+}
+
+build() {
+  cd "$pkgname-$pkgver"
+  # They would replace the ones that keep the folders of this computer out.
+  unset RUSTFLAGS
+  # Arch has no /usr/libexec, and here nothing else makes the package.
+  cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_LIBEXECDIR=lib/seaglass -DDPKG=OFF -DRPMBUILD=OFF
+  cmake --build build --target seaglass notices
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  DESTDIR="$pkgdir" cmake --install build
+}

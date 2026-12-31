@@ -6,4 +6,6 @@
 /.remember/
 .directory
 /tools/zig-download/
+/packaging/arch/*
+!/packaging/arch/PKGBUILD
 /private/
