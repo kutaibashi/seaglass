@@ -80,11 +80,11 @@ grep -q 'seaglass \[المجلد\]' "$said"
 result "--help in Arabic"
 
 # A shell that paints: what it prints must be in the picture. It also tells who
-# keeps it, which has to be the program that was installed.
+# keeps it.
 mkdir -p build
 cat > build/arch-shell <<'SHELL'
 #!/bin/sh
-readlink "/proc/$PPID/exe" > build/arch-keeper
+echo "$PPID" > build/arch-kept-by
 printf '\033[48;2;255;0;255m%60s\033[0m\n' ""
 printf 'السلام عليكم، هذه Seaglass على Arch.\n'
 exec sleep 60
@@ -95,17 +95,22 @@ SHELL=$PWD/build/arch-shell /usr/bin/seaglass "$PWD" &
 app=$!
 sleep 8
 grim build/arch.png
-kill "$app"
+# The window is killed. Its session belongs to the program that keeps it.
+kill -KILL "$app"
+sleep 1
+keeper=$(cat build/arch-kept-by)
+readlink "/proc/$keeper/exe" > build/arch-keeper
+kill "$keeper"
 swaymsg exit
 INSIDE
 chmod +x build/arch-shell build/arch-inside.sh
 printf 'output * resolution 3840x2160 scale 2\ndefault_border none\nexec build/arch-inside.sh\n' > build/arch-sway
-rm -f build/arch.png build/arch-keeper
+rm -f build/arch.png build/arch-keeper build/arch-kept-by
 runtime=$(mktemp -d)
 chown -R "$user" "$runtime" build
-# With settings, it doesn't ask what a first start asks. Nothing goes on afterwards.
+# With settings, it doesn't ask what a first start asks.
 as_user mkdir -p "/home/$user/.config/seaglass"
-printf 'beginning = "known"\nkeep_running = false\n' | as_user tee "/home/$user/.config/seaglass/settings.toml" > /dev/null
+printf 'beginning = "known"\n' | as_user tee "/home/$user/.config/seaglass/settings.toml" > /dev/null
 as_user XDG_RUNTIME_DIR="$runtime" LANG=C.UTF-8 QT_QPA_PLATFORM=wayland \
     WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
     timeout 60 dbus-run-session sway -c build/arch-sway > "$said" 2>&1
@@ -118,7 +123,7 @@ raise SystemExit(painted < 500)" >> "$said" 2>&1
 result "it starts on a desktop and shows what a shell prints"
 cat build/arch-keeper > "$said" 2>&1
 [ "$(cat "$said")" = "$keeper" ]
-result "its sessions are kept by the program that was installed"
+result "a session goes on when the window is killed, with the program that was installed"
 
 [ "$bad" = 0 ] && echo "the package is good"
 exit "$bad"

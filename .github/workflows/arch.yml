@@ -45,15 +45,17 @@ jobs:
         with:
           persist-credentials: false
       - shell: bash -e {0}
-        run: chown -R builder .
-      - name: The package, from what is checked out
         run: |
+          chown -R builder .
           version=$(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)
           grep -q "^project(seaglass VERSION $version " CMakeLists.txt
-          git archive --prefix="seaglass-$version/" -o "packaging/arch/seaglass-$version.tar.gz" HEAD
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "SOURCES=$PWD/packaging/arch/src/seaglass-$version" >> "$GITHUB_ENV"
+      - name: The package, from what is checked out
+        run: |
+          git archive --prefix="seaglass-$VERSION/" -o "packaging/arch/seaglass-$VERSION.tar.gz" HEAD
           cd packaging/arch
           makepkg --noconfirm
-          echo "SOURCES=$PWD/src/seaglass-$version" >> "$GITHUB_ENV"
       - name: What the tests need
         run: cd "$SOURCES" && cmake --build build
       - name: The core
