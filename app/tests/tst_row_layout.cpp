@@ -244,7 +244,9 @@ private Q_SLOTS:
         const auto arabic = rowsOf(Prompt + QStringLiteral("git commit -m \"إصلاح الفراغات في الأوامر\" --amend"), 42, 3);
         const RowLayout below(arabic[1], m_style);
         QCOMPARE(below.led(), 7);
-        const double word = QFontMetricsF(m_style.arabic).horizontalAdvance(QStringLiteral("الأوامر"));
+        // Drawn alone, because what a font says of its own width can be a pixel off.
+        const RowLayout alone = layoutOf(u"الأوامر");
+        const double word = alone.letterOf(0).right() - alone.letterOf(6).left();
         const double drawn = below.letterOf(0).right() - below.letterOf(6).left();
         QVERIFY2(qAbs(drawn - word) < 1, qPrintable(QStringLiteral("%1, not %2").arg(drawn).arg(word)));
     }

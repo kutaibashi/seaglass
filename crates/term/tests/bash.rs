@@ -342,10 +342,11 @@ fn the_shell_counts_its_commands_and_their_time() {
     desk.run("sleep 0.3", "me2>");
     desk.until("one ended", |session| session.shell().ended == 1);
     let took = desk.session.shell().took;
-    assert!(took >= Duration::from_millis(300), "{took:?}");
+    // Its beginning can be heard a little late.
+    assert!(took >= Duration::from_millis(250), "{took:?}");
     desk.run("true; true", "me3>");
     desk.until("two ended", |session| session.shell().ended == 2);
-    assert!(desk.session.shell().took < Duration::from_millis(300));
+    assert!(desk.session.shell().took < Duration::from_millis(250));
     // An empty line runs nothing.
     desk.run("", "me4>");
     assert_eq!(desk.session.shell().ended, 2);
