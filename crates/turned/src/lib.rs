@@ -13,7 +13,7 @@ use std::collections::VecDeque;
 use std::ops::Range;
 use std::sync::Arc;
 
-use grid::{Cell, Line};
+use grid::{Cell, Line, Role};
 use unicode_bidi::{BidiClass, BidiInfo, Level, bidi_class};
 
 mod words;
@@ -68,21 +68,25 @@ impl Memory {
 }
 
 /// The rows of a screen that were turned around, put right. `None` for those that
-/// were not. `cursor` is the row and the cell where it stands. `believed` says that
-/// the program is known to do it, so a text that could be either was turned.
+/// were not. `cursor` is the row and the cell where it stands. From the row
+/// `believed` on, the program is known to do it, so a text that could be either was
+/// turned.
 #[must_use]
 pub fn back(
     lines: &[Arc<Line>],
     cursor: Option<(usize, usize)>,
-    believed: bool,
+    believed: Option<usize>,
     memory: &mut Memory,
 ) -> Vec<Option<Turned>> {
     let mut above: Option<Block> = None;
     let mut rows = Vec::with_capacity(lines.len());
     for (row, line) in lines.iter().enumerate() {
         let cursor = cursor.filter(|(at, _)| *at == row).map(|(_, cell)| cell);
+        // The shell and whoever types there turn nothing.
+        let of_shell = line.cells.iter().any(|cell| cell.role != Role::Output);
         let units = units(line);
-        let extent = extent(&units);
+        let extent = if of_shell { 0 } else { extent(&units) };
+        let believed = believed.is_some_and(|first| row >= first);
         if extent == 0 {
             above = None;
             rows.push(None);

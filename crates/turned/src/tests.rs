@@ -37,7 +37,12 @@ fn as_sent(text: &str) -> String {
 
 fn read(rows: &[&str], cursor: Option<(usize, usize)>, believed: bool) -> Vec<String> {
     let lines: Vec<_> = rows.iter().map(|text| row(text, 130)).collect();
-    let turned = back(&lines, cursor, believed, &mut Memory::default());
+    let turned = back(
+        &lines,
+        cursor,
+        believed.then_some(0),
+        &mut Memory::default(),
+    );
     (lines.iter().zip(turned))
         .map(|(line, turned)| turned.map_or_else(|| Arc::clone(line), |turned| turned.line))
         .map(|line| line.text.trim_end().to_owned())
@@ -99,7 +104,7 @@ fn what_claude_code_writes_on_windows_is_read() {
 #[test]
 fn every_cell_knows_where_it_was() {
     let sent = format!("● {}", as_sent("مرحبا npm"));
-    let turned = back(&[row(&sent, 14)], None, true, &mut Memory::default())
+    let turned = back(&[row(&sent, 14)], None, Some(0), &mut Memory::default())
         .remove(0)
         .expect("it was turned");
     assert_eq!(turned.line.text, "● مرحبا npm   ");
@@ -166,7 +171,7 @@ fn a_row_that_goes_on_begins_with_what_had_no_room() {
 fn what_the_cursor_told_is_remembered() {
     let mut memory = Memory::default();
     let mut shown = |sent: &str, cursor| {
-        let turned = back(&[row(sent, 60)], cursor, true, &mut memory).remove(0);
+        let turned = back(&[row(sent, 60)], cursor, Some(0), &mut memory).remove(0);
         turned
             .expect("it was turned")
             .line

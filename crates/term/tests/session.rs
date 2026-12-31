@@ -333,6 +333,37 @@ fn text_that_a_program_turned_around_is_put_right() {
     assert_eq!(line(&screen, 0), "● العربية تعمل على Windows.");
 }
 
+#[test]
+fn only_what_that_program_printed_is_put_right() {
+    // The folder's name reads as a word both ways. Only the last one was turned.
+    let script = r#"mark() { printf '\033]133;%s\033\\' "$1"; }
+        echo مشروع; mark A; printf 'C:/مشروع> '; mark B; echo 'claude مشروع'; mark C
+        printf '● عورشم\n'; sleep 20"#;
+    let session = start(&["/bin/sh", "-c", script]);
+    wait_for(&session, |screen| line(screen, 2) == "● عورشم");
+    session.send(Command::TurnsText(true));
+    let screen = wait_for(&session, |screen| line(screen, 2) == "● مشروع");
+    assert_eq!(line(&screen, 0), "مشروع");
+    assert_eq!(line(&screen, 1), "C:/مشروع> claude مشروع");
+    for (row, clicks, text) in [
+        (0, 3, "مشروع"),
+        (1, 3, "C:/مشروع> claude مشروع"),
+        (2, 3, "● مشروع"),
+    ] {
+        let mut press = button(MouseButton::Left, 0);
+        press.at.row = row;
+        session.send(Command::Mouse(MouseEvent { clicks, ..press }));
+        session.send(Command::Mouse(MouseEvent {
+            kind: MouseKind::Release,
+            clicks,
+            ..press
+        }));
+        session.send(Command::Copy(CTRL_SHIFT_C));
+        let copied = wait_for_copied(&session).expect("it was copied");
+        assert_eq!(copied.text, text);
+    }
+}
+
 fn wait_for_copied(session: &Session) -> Option<Copied> {
     wait_for_news(session, Session::take_copied)
 }

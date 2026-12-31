@@ -11,10 +11,10 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
 use assistants::Assistant;
-use ghostty_vt::screen::{CellSemanticContent, TrackedGridRef};
+use ghostty_vt::screen::{CellSemanticContent, GridRef, TrackedGridRef};
 use ghostty_vt::style::RgbColor;
 use ghostty_vt::terminal::{
-    ClipboardLocation, ColorScheme, Mode, Point, PointCoordinate, ScrollViewport,
+    ClipboardLocation, ColorScheme, Mode, Point, PointCoordinate, PointSpace, ScrollViewport,
 };
 use ghostty_vt::{Event, Terminal, TerminalOptions, snapshot};
 
@@ -34,7 +34,9 @@ use crate::link::{self, Lasting};
 use crate::links::{Link, begins_at, link_behind, link_in};
 use crate::listings::{Listings, cursor, row_of, track};
 use crate::messages::Message;
-use crate::mouse::{At, Mouse, MouseButton, MouseEvent, MouseKind, point, selected_text};
+use crate::mouse::{
+    At, Mouse, MouseButton, MouseEvent, MouseKind, is_full_screen, point, selected_text,
+};
 use crate::outline::{Section, outline};
 use crate::paste::{PasteCheck, Reason, check, paste};
 use crate::pty::{
@@ -881,7 +883,14 @@ impl Frames {
                 None => self.reader.read(terminal, &self.last)?,
                 Some(believed) => {
                     let sent = self.reader.read(terminal, &self.sent)?;
-                    self.put_right(sent, believed)
+                    let first = if believed {
+                        let above = terminal.scrollbar()?.offset;
+                        let first = self.first_of_program(terminal)?.saturating_sub(above);
+                        usize::try_from(first).ok()
+                    } else {
+                        None
+                    };
+                    self.put_right(sent, first)
                 }
             };
             screen.as_received = self.as_received;
@@ -918,7 +927,7 @@ impl Frames {
     }
 
     /// The screen with its text in the order it is read.
-    fn put_right(&mut self, sent: Screen, believed: bool) -> Screen {
+    fn put_right(&mut self, sent: Screen, believed: Option<usize>) -> Screen {
         let cursor = sent.cursor;
         let cursor = cursor.map(|at| (usize::from(at.row), usize::from(at.cell)));
         self.turned = turned::back(&sent.lines, cursor, believed, &mut self.memory);
@@ -936,6 +945,17 @@ impl Frames {
             }
         }
         screen
+    }
+
+    /// The first row of all the output that is of the program that runs now: every
+    /// one where it fills the screen, and otherwise those below the prompt it was
+    /// started at.
+    fn first_of_program(&self, terminal: &Terminal) -> Result<u64, ghostty_vt::Error> {
+        if is_full_screen(terminal)? {
+            return Ok(0);
+        }
+        let prompt = self.prompt.as_ref().map(row_of).transpose()?.flatten();
+        Ok(prompt.map_or(0, |row| u64::from(row) + 1))
     }
 
     /// The cell of the program that is drawn where the window says.
@@ -965,12 +985,44 @@ impl Frames {
         if typed { at } else { self.sent_at(at) }
     }
 
-    /// A text of this session as it is read.
-    fn in_order(&self, text: String) -> String {
-        match self.turns {
+    /// Whether all that is on the screen was turned around. `None` when nothing here
+    /// ever was.
+    fn turns_all(&self, terminal: &Terminal) -> Result<Option<bool>, ghostty_vt::Error> {
+        let full = is_full_screen(terminal)?;
+        Ok(self.turns.map(|believed| believed && full))
+    }
+
+    /// A text of this session as it is read. Its words tell, where not all of it is
+    /// of one program.
+    fn in_order(&self, text: String, terminal: &Terminal) -> Result<String, ghostty_vt::Error> {
+        Ok(match self.turns_all(terminal)? {
             Some(believed) => turned::text_back(&text, believed),
             None => text,
+        })
+    }
+
+    /// The same for what is selected.
+    fn selected(&self, terminal: &Terminal) -> Result<Option<String>, ghostty_vt::Error> {
+        let Some(text) = selected_text(terminal)? else {
+            return Ok(None);
+        };
+        let of_program = self.turns == Some(true) && {
+            let selection = terminal.selection()?;
+            let ends = selection.map(|selection| [selection.start(), selection.end()]);
+            let row = |end: &GridRef<'_>| {
+                let place = terminal.point_from_grid_ref(end, PointSpace::Screen)?;
+                Ok::<_, ghostty_vt::Error>(place.map(|place| u64::from(place.y)))
+            };
+            let first = self.first_of_program(terminal)?;
+            let mut rows = ends.iter().flatten();
+            rows.try_fold(true, |all, end| {
+                Ok::<_, ghostty_vt::Error>(all && row(end)?.is_some_and(|row| row >= first))
+            })?
+        };
+        if of_program {
+            return Ok(Some(turned::text_back(&text, true)));
         }
+        self.in_order(text, terminal).map(Some)
     }
 
     /// The next screen for the window. While the program holds its frame
@@ -1325,8 +1377,10 @@ impl<'a> Engine<'a> {
             Command::CopyOutput => {
                 let marked = self.shared.news().shell.marked;
                 let text = take_last_output(&mut self.terminal, self.begins.as_ref(), marked)?;
-                self.shared
-                    .copied(self.frames.borrow().in_order(text), Origin::LastOutput);
+                self.shared.copied(
+                    self.frames.borrow().in_order(text, &self.terminal)?,
+                    Origin::LastOutput,
+                );
                 self.changed();
             }
             Command::TakeFailure => {
@@ -1335,20 +1389,26 @@ impl<'a> Engine<'a> {
                     None => None,
                 };
                 let text = printed.map(|(_, text)| last_of(text)).unwrap_or_default();
-                let text = self.frames.borrow().in_order(text);
+                let text = self.frames.borrow().in_order(text, &self.terminal)?;
                 self.shared.tell(|news| news.failure = Some(text));
             }
             Command::TakeOutline => {
                 let outline = {
                     let frames = self.frames.borrow();
-                    outline(&self.terminal, &frames.commands, frames.turns)?
+                    outline(
+                        &self.terminal,
+                        &frames.commands,
+                        frames.turns_all(&self.terminal)?,
+                    )?
                 };
                 self.shared.tell(|news| news.outline = Some(outline));
             }
             Command::TakeEverything => {
                 let text = everything(&self.terminal)?;
-                self.shared
-                    .copied(self.frames.borrow().in_order(text), Origin::Everything);
+                self.shared.copied(
+                    self.frames.borrow().in_order(text, &self.terminal)?,
+                    Origin::Everything,
+                );
             }
             Command::ScrollTo(row) => self.scroll_to(row)?,
             Command::GoToCommand(places) => {
@@ -1431,7 +1491,8 @@ impl<'a> Engine<'a> {
                 // Until then, nothing has to be looked at.
                 if turns || frames.turns.is_some() {
                     frames.turns = Some(turns);
-                    self.keeper.turns = Some(turns);
+                    // It writes down what every program printed.
+                    self.keeper.turns = Some(false);
                     frames.changed = true;
                 }
             }
@@ -1451,7 +1512,7 @@ impl<'a> Engine<'a> {
                 step,
             } => {
                 let mut frames = self.frames.borrow_mut();
-                let turns = frames.turns;
+                let turns = frames.turns_all(&self.terminal)?;
                 let search = frames.search.get_or_insert_with(Search::new);
                 search.turns = turns;
                 search.find(&mut self.terminal, &text, pattern, step)?;
@@ -1464,7 +1525,10 @@ impl<'a> Engine<'a> {
                 pattern,
                 turn,
             } => {
-                let count = count(&self.terminal, &text, pattern, self.frames.borrow().turns)?;
+                let count = {
+                    let turns = self.frames.borrow().turns_all(&self.terminal)?;
+                    count(&self.terminal, &text, pattern, turns)?
+                };
                 self.shared.tell(|news| news.counted = Some((turn, count)));
             }
             Command::EndFind => {
@@ -1552,7 +1616,7 @@ impl<'a> Engine<'a> {
             line: self
                 .frames
                 .borrow()
-                .in_order(last_line(&self.terminal, end)?),
+                .in_order(last_line(&self.terminal, end)?, &self.terminal)?,
         })
     }
 
@@ -1624,8 +1688,7 @@ impl<'a> Engine<'a> {
     }
 
     fn selected(&self) -> Result<Option<String>, ghostty_vt::Error> {
-        let text = selected_text(&self.terminal)?;
-        Ok(text.map(|text| self.frames.borrow().in_order(text)))
+        self.frames.borrow().selected(&self.terminal)
     }
 
     fn after_the_mouse(&self, bytes: Vec<u8>) {

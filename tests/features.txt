@@ -1047,6 +1047,7 @@ Ctrl+C copies what is selected and stops a program otherwise, if wanted
 Claude Code turns Arabic around there itself, and it is read as it was meant all the same
     core turned
     core term::session text_that_a_program_turned_around_is_put_right
+    core term::session only_what_that_program_printed_is_put_right
 PowerShell is explained, watched and helped as Bash is
     core explain power
     core explain line::powershell_has_signs_of_its_own
