@@ -2,7 +2,7 @@
 
 What is new in each version, for people who use Seaglass.
 
-## Not published yet
+## 0.3.0, 31 December 2026
 
 - Arabic inside a command or an English sentence has natural blanks instead of wide gaps, and a word that was cut at the edge is drawn whole in the
   next row.

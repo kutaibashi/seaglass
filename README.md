@@ -33,19 +33,19 @@ Seaglass is made for **KDE Plasma 6 on Wayland**, on 64-bit Intel and AMD comput
 **Ubuntu 26.04**
 
 ```sh
-sudo apt install ./seaglass_0.2.2_amd64.deb
+sudo apt install ./seaglass_0.3.0_amd64.deb
 ```
 
 **Fedora 44 or 45**
 
 ```sh
-sudo dnf install ./seaglass-0.2.2-1.fc45.x86_64.rpm       # or fc44
+sudo dnf install ./seaglass-0.3.0-1.fc45.x86_64.rpm       # or fc44
 ```
 
 **Arch**
 
 ```sh
-sudo pacman -U ./seaglass-0.2.2-1-x86_64.pkg.tar.zst
+sudo pacman -U ./seaglass-0.3.0-1-x86_64.pkg.tar.zst
 ```
 
 Arch renews its libraries all the time. If Seaglass no longer starts after an update, build it again: put
@@ -359,7 +359,7 @@ tools/get-zig.sh                            # once: the compiler for Ghostty's e
 cmake -B build -G Ninja
 cmake --build build
 build/app/seaglass                          # try it without installing
-cmake --build build --target package        # build/seaglass_0.2.2_amd64.deb
+cmake --build build --target package        # build/seaglass_0.3.0_amd64.deb
 ```
 
 On Fedora, [the workflow](.github/workflows/fedora.yml) names the packages it is built with. The rest is the same, and the last

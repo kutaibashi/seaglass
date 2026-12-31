@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(seaglass VERSION 0.2.2 LANGUAGES CXX)
+project(seaglass VERSION 0.3.0 LANGUAGES CXX)
 if(WIN32)
   enable_language(RC)
 endif()

@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/arabic", "crates/assistants", "crates/bridge", "crates/changes", "crates/claude", "crates/explain", "crates/find", "crates/grid", "crates/private", "crates/processes", "crates/projects", "crates/settings", "crates/term", "crates/turned"]
 
 [workspace.package]
-version = "0.2.2"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.100.0"
 publish = false
