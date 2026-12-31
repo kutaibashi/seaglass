@@ -2,7 +2,7 @@
 
 use explain::Language;
 use explain::line::Tongue;
-use explain::tasks::{for_dnf, tasks};
+use explain::tasks::{Source, for_source, tasks};
 use find::fold;
 
 use crate::ffi::TaskData;
@@ -55,8 +55,13 @@ const EMPTY: [&str; 40] = [
 const CALLED: u32 = 3;
 const ABOUT: u32 = 2;
 
-/// The tasks that fit, the best first. `dnf` says that programs come from there.
-pub(crate) fn chores(wanted: &str, language: Language, tongue: Tongue, dnf: bool) -> Vec<TaskData> {
+/// The tasks that fit, the best first, with the commands of this system.
+pub(crate) fn chores(
+    wanted: &str,
+    language: Language,
+    tongue: Tongue,
+    source: Source,
+) -> Vec<TaskData> {
     let known: Vec<_> = tasks(tongue)
         .iter()
         .map(|task| {
@@ -99,11 +104,7 @@ pub(crate) fn chores(wanted: &str, language: Language, tongue: Tongue, dnf: bool
     (found.into_iter())
         .map(|(_, task)| TaskData {
             title: task.title(language).to_owned(),
-            line: if dnf {
-                for_dnf(&task.line(language))
-            } else {
-                task.line(language)
-            },
+            line: for_source(&task.line(language), source),
         })
         .collect()
 }
@@ -144,7 +145,7 @@ mod tests {
     use super::*;
 
     fn first(wanted: &str) -> String {
-        let found = chores(wanted, Language::English, Tongue::Bash, false);
+        let found = chores(wanted, Language::English, Tongue::Bash, Source::Apt);
         found
             .first()
             .map_or_else(String::new, |task| task.line.clone())
@@ -177,24 +178,35 @@ mod tests {
     }
 
     #[test]
-    fn fedora_gets_its_own_commands() {
-        let found = chores("install a program", Language::English, Tongue::Bash, true);
-        assert_eq!(found[0].line, "sudo dnf install '{{program}}'");
+    fn every_system_gets_its_own_commands() {
+        for (source, line) in [
+            (Source::Apt, "sudo apt install '{{program}}'"),
+            (Source::Dnf, "sudo dnf install '{{program}}'"),
+            (Source::Pacman, "sudo pacman -S '{{program}}'"),
+        ] {
+            let found = chores("install a program", Language::English, Tongue::Bash, source);
+            assert_eq!(found[0].line, line);
+        }
     }
 
     #[test]
     fn what_nobody_offers_is_not_found() {
         assert_eq!(
-            chores("quantum banana", Language::Arabic, Tongue::Bash, false),
+            chores(
+                "quantum banana",
+                Language::Arabic,
+                Tongue::Bash,
+                Source::Apt
+            ),
             []
         );
         // Without words, all of them are there.
         assert_eq!(
-            chores("", Language::Arabic, Tongue::Bash, false).len(),
+            chores("", Language::Arabic, Tongue::Bash, Source::Apt).len(),
             tasks(Tongue::Bash).len()
         );
         assert!(
-            chores("", Language::Arabic, Tongue::Bash, false)[0]
+            chores("", Language::Arabic, Tongue::Bash, Source::Apt)[0]
                 .title
                 .starts_with("أعرض")
         );

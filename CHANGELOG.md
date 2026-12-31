@@ -19,6 +19,7 @@ What is new in each version, for people who use Seaglass.
 - The settings show what they do: a small picture of the window for each switch, day, night and glass to choose by their
   look, and a line of text that changes with the font and its size. Their words are shorter, and what moves glides, unless
   the desktop wants no animations.
+- A package for Arch, and a PKGBUILD to build it yourself. The tasks and explanations know `pacman`.
 
 ## 0.2.2, 30 December 2026
 

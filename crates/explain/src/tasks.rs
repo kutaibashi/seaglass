@@ -51,10 +51,47 @@ fn read(text: &'static str) -> Vec<Task> {
         .collect()
 }
 
-/// The same command where programs come from `dnf`, as in Fedora. There, one
-/// command renews the list of programs and updates them.
+/// Where the programs of a system come from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    /// Ubuntu, Debian.
+    Apt,
+    /// Fedora.
+    Dnf,
+    /// Arch.
+    Pacman,
+}
+
+/// The same command with what a system gets its programs from.
 #[must_use]
-pub fn for_dnf(line: &str) -> String {
+pub fn for_source(line: &str, source: Source) -> String {
+    match source {
+        Source::Apt => line.to_owned(),
+        Source::Dnf => for_dnf(line),
+        Source::Pacman => for_pacman(line),
+    }
+}
+
+/// Arch updates everything at once. Renewing the list alone would break things
+/// there.
+fn for_pacman(line: &str) -> String {
+    if line == "sudo apt update && sudo apt upgrade" {
+        return "sudo pacman -Syu".to_owned();
+    }
+    let known = [
+        ("apt install", "pacman -S"),
+        ("apt remove", "pacman -Rs"),
+        ("apt search", "pacman -Ss"),
+    ];
+    let same = known.iter().find(|(apt, _)| line.contains(apt));
+    same.map_or_else(
+        || line.to_owned(),
+        |(apt, pacman)| line.replacen(apt, pacman, 1),
+    )
+}
+
+/// One command renews the list of programs and updates them.
+fn for_dnf(line: &str) -> String {
     if line == "sudo apt update && sudo apt upgrade" {
         return "sudo dnf upgrade".to_owned();
     }
@@ -90,6 +127,33 @@ mod tests {
             for part in explain(&line, Language::Arabic) {
                 assert_ne!(part.kind, PartKind::Unknown, "{}: {line}", part.text);
             }
+        }
+    }
+
+    #[test]
+    fn arch_has_a_command_for_every_task() {
+        let arch = |line: &str| for_source(line, Source::Pacman);
+        assert_eq!(
+            arch("sudo apt install '{{program}}'"),
+            "sudo pacman -S '{{program}}'"
+        );
+        assert_eq!(
+            arch("sudo apt update && sudo apt upgrade"),
+            "sudo pacman -Syu"
+        );
+        for task in tasks(Tongue::Bash) {
+            let line = arch(&task.line(Language::English));
+            assert!(!line.split_whitespace().any(|word| word == "apt"), "{line}");
+            let parts = explain(&line, Language::Arabic);
+            for part in &parts {
+                assert_ne!(part.kind, PartKind::Unknown, "{}: {line}", part.text);
+            }
+            // The letters say what it does, so they are explained, too.
+            let of_pacman = line.contains("pacman");
+            assert!(
+                !of_pacman || parts.iter().any(|part| part.kind == PartKind::Choice),
+                "{line}"
+            );
         }
     }
 

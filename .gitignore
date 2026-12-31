@@ -6,6 +6,8 @@
 /.remember/
 .directory
 /tools/zig-download/
+/packaging/arch/*
+!/packaging/arch/PKGBUILD
 /private/
 /tools/zig-windows/
 /tools/conpty/

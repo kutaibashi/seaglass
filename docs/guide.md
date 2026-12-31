@@ -5,7 +5,7 @@
 `seaglass FOLDER` opens a session in a folder; if the window is open already, the session opens there. `seaglass -e COMMAND` runs
 a command in a session of its own, which closes if it went well and stays if it failed.
 
-`sudo apt remove seaglass` (on Fedora `sudo dnf remove seaglass`) takes the program away and leaves your settings and sessions
+`sudo apt remove seaglass` (`sudo dnf remove seaglass` on Fedora, `sudo pacman -R seaglass` on Arch) takes the program away and leaves your settings and sessions
 where they are.
 
 ## Make it the default terminal

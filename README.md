@@ -42,6 +42,15 @@ sudo apt install ./seaglass_0.2.2_amd64.deb
 sudo dnf install ./seaglass-0.2.2-1.fc45.x86_64.rpm       # or fc44
 ```
 
+**Arch**
+
+```sh
+sudo pacman -U ./seaglass-0.2.2-1-x86_64.pkg.tar.zst
+```
+
+Arch renews its libraries all the time. If Seaglass no longer starts after an update, build it again: put
+[PKGBUILD](packaging/arch/PKGBUILD) into an empty folder and run `makepkg -si` there.
+
 It is then in the menu as "Seaglass". The [guide](docs/guide.md) explains how to make it your default terminal, and
 [Build](#build) how to make the package yourself.
 
@@ -354,14 +363,14 @@ cmake --build build --target package        # build/seaglass_0.2.2_amd64.deb
 ```
 
 On Fedora, [the workflow](.github/workflows/fedora.yml) names the packages it is built with. The rest is the same, and the last
-step makes an `.rpm`.
+step makes an `.rpm`. On Arch, `makepkg -si` with [PKGBUILD](packaging/arch/PKGBUILD) does all of it.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says how the code is laid out and how it is tested.
 
 ## Known limits
 
-- It is used every day on Ubuntu 26.04 with KDE Plasma 6 on Wayland. On Fedora 44 and 45 all tests pass and the window opens,
-  but so far only on a computer without a screen. Other systems have not been tried.
+- It is used every day on Ubuntu 26.04 with KDE Plasma 6 on Wayland. On Fedora 44 and 45 and on Arch all tests pass and the window
+  opens, but so far only on computers without a screen. Other systems have not been tried.
 - Prompts and commands are recognised in Bash. Zsh and Fish run, without the features that need this.
 - Codex and the other AI programs show what they report to the terminal. Their states were tested with stand-ins, not with every
   real program. The reading page, the writing box and the limits are for

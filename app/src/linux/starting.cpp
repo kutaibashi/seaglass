@@ -21,5 +21,6 @@ void Starting::prepare(QGuiApplication &)
 
 QStringList Starting::keepers()
 {
-    return {QStringLiteral("seaglass-keeper"), QStringLiteral("../libexec/seaglass-keeper")};
+    // The last is where Arch has such programs.
+    return {QStringLiteral("seaglass-keeper"), QStringLiteral("../libexec/seaglass-keeper"), QStringLiteral("../lib/seaglass/seaglass-keeper")};
 }

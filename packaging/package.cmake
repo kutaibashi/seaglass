@@ -4,7 +4,7 @@
 #
 # On Ubuntu that is build/seaglass_VERSION_amd64.deb, and tools/check-package.sh
 # says whether it is good. On Fedora it is build/seaglass-VERSION-1.fcNN.x86_64.rpm,
-# and tools/check-rpm.sh does.
+# and tools/check-rpm.sh does. On Arch, packaging/arch/PKGBUILD makes it.
 
 # The licences of everything inside. Asked for anew each time, as the core is.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
@@ -23,9 +23,13 @@ if(RPMBUILD AND NOT DPKG)
   set(CPACK_GENERATOR RPM)
   # Fedora leaves out documentation if asked to, but never this folder.
   set(licences "${CMAKE_INSTALL_DATADIR}/licenses/seaglass")
-else()
+elseif(DPKG)
   set(CPACK_GENERATOR DEB)
   set(licences "${CMAKE_INSTALL_DATADIR}/doc/seaglass")
+else()
+  # Only installed from here.
+  set(CPACK_GENERATOR TGZ)
+  set(licences "${CMAKE_INSTALL_DATADIR}/licenses/seaglass")
 endif()
 install(FILES "${notices}" DESTINATION "${licences}")
 set(CPACK_DEBIAN_PACKAGE_HOMEPAGE "https://github.com/kutaibashi/seaglass")

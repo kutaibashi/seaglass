@@ -26,11 +26,15 @@ choice between two licences; both are here.
 """
 
 
-def cargo(*words):
+def tool(*words):
     path = f"{pathlib.Path.home()}/.cargo/bin{os.pathsep}{os.environ.get('PATH', '')}"
     surroundings = {**os.environ, "PATH": path, "RUSTUP_AUTO_INSTALL": "0"}
-    done = subprocess.run(["cargo", *words], cwd=ROOT, env=surroundings, check=True, capture_output=True, text=True)
+    done = subprocess.run(words, cwd=ROOT, env=surroundings, check=True, capture_output=True, text=True)
     return done.stdout
+
+
+def cargo(*words):
+    return tool("cargo", *words)
 
 
 def inside():
@@ -110,10 +114,10 @@ def main():
     text += part("Lobe Icons", "https://github.com/lobehub/lobe-icons\nThe marks of the AIs. They belong to those who make "
                  "the programs, and only say which one runs.", [ROOT / "packaging/assistants/LICENSE"])
     text += part("tldr-pages", "https://github.com/tldr-pages/tldr", [ROOT / "packaging/tldr/LICENSE"])
-    rust = pathlib.Path(subprocess.run(
-        [pathlib.Path.home() / ".cargo/bin/rustc", "--print", "sysroot"],
-        cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip())
-    of_rust = rust / "share/doc/rust/licenses"
+    rust = pathlib.Path(tool("rustc", "--print", "sysroot").strip())
+    # From rustup they lie in the first, from Arch in the second.
+    places = [rust / "share/doc" / name / "licenses" for name in ("rust", "rustc")]
+    of_rust = next((place for place in places if place.is_dir()), places[0])
     text += part("Rust standard library", "https://www.rust-lang.org", [of_rust / "MIT.txt", of_rust / "Apache-2.0.txt"])
     for library in libraries:
         folder = pathlib.Path(library["manifest_path"]).parent

@@ -1,0 +1,78 @@
+name: Arch
+
+on:
+  push:
+    # The other two are where a release is tried before it goes to main.
+    branches: [main, fedora, arch]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  LANG: C.UTF-8
+
+jobs:
+  package:
+    name: Arch
+    runs-on: ubuntu-26.04
+    container:
+      image: docker.io/library/archlinux:base-devel
+      # As for Fedora: ended programs are really gone, Sway may start, and there is
+      # room for a 4K picture.
+      options: --init --cap-add SYS_NICE --shm-size 1g
+    timeout-minutes: 60
+    defaults:
+      run:
+        # makepkg refuses to run as root, and nobody uses a terminal so.
+        shell: runuser -u builder -- env HOME=/home/builder PATH=/usr/bin bash -e {0}
+    steps:
+      - name: What it is built with
+        shell: bash -e {0}
+        run: |
+          # The image leaves out documentation, and with it licences and manuals.
+          sed -i '/^NoExtract/d' /etc/pacman.conf
+          pacman -Syu --noconfirm --needed git rust cmake ninja python qt6-base qt6-declarative qt6-tools kwindowsystem \
+            layer-shell-qt ttf-ibm-plex noto-fonts hicolor-icon-theme desktop-file-utils appstream namcap cargo-nextest \
+            dbus file less man-db vim procps-ng iproute2 python-pillow sway grim mesa
+          useradd -m builder
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - shell: bash -e {0}
+        run: |
+          chown -R builder .
+          version=$(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)
+          grep -q "^project(seaglass VERSION $version " CMakeLists.txt
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "SOURCES=$PWD/packaging/arch/src/seaglass-$version" >> "$GITHUB_ENV"
+      - name: The package, from what is checked out
+        run: |
+          git archive --prefix="seaglass-$VERSION/" -o "packaging/arch/seaglass-$VERSION.tar.gz" HEAD
+          cd packaging/arch
+          makepkg --noconfirm
+      - name: What the tests need
+        run: cd "$SOURCES" && cmake --build build
+      - name: The core
+        run: cd "$SOURCES" && cargo nextest run --workspace --locked --no-fail-fast
+        if: ${{ !cancelled() }}
+      - name: The window
+        run: ctest --test-dir "$SOURCES/build" -j 2 --output-on-failure --repeat until-pass:2
+        if: ${{ !cancelled() }}
+      - name: The package, installed
+        shell: bash -e {0}
+        run: tools/check-arch.sh builder
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: arch
+          path: |
+            packaging/arch/*.pkg.tar.zst
+            build/arch.png
+          if-no-files-found: ignore
