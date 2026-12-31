@@ -8,8 +8,10 @@ a command in a session of its own, which closes if it went well and stays if it 
 `sudo apt remove seaglass` (`sudo dnf remove seaglass` on Fedora, `sudo pacman -R seaglass` on Arch) takes the program away and leaves your settings and sessions
 where they are.
 
-On Windows, Seaglass is one folder: delete it to remove the program. Your settings and sessions are in `%LOCALAPPDATA%\seaglass`. For a
-newer version, unpack it into a new folder beside the old one, because sessions that go on still use the old one.
+On Windows, remove Seaglass in the settings of Windows, under the installed apps. Your settings and sessions stay in
+`%LOCALAPPDATA%\seaglass`. The installer of a newer version replaces the older one: close the window first, and sessions that go on
+are there again afterwards. If you use the folder without the installer, unpack a newer version into a new folder beside the old
+one, because sessions that go on still use the old one; to remove the program, delete the folder.
 
 Where this guide names a file below `~/.config/seaglass` or `~/.local/share/seaglass`, look in `%LOCALAPPDATA%\seaglass` on Windows. Sessions
 run PowerShell there.

@@ -2,12 +2,22 @@
 
 What is new in each version, for people who use Seaglass.
 
-## Next
+## 0.4.0, 1 January 2027
+
+**Windows**
+
+- There is an installer. It needs no administrator, puts Seaglass into the Start menu, and removes it again. Sessions that go on
+  survive the installation of a newer version. The folder to unpack is still there.
+
+**Typing by speaking**
 
 - You can type by speaking, in English or Arabic. Turn it on in the settings under "Text and language". A microphone then stands
   at the top of each session: press it to begin and to end, or hold it while you speak. `Ctrl+Shift+Space` does the same.
 - The words show while you speak, `Esc` throws them away, and the text is put where you were typing. Nothing is sent by it.
 - It works without the internet, and what you say never leaves your computer. For this, the packages are about 70 MB larger.
+
+**Everyday things**
+
 - What you copy from Claude is whole paragraphs, without its margin and the lines broken at the edge. Tables go into a
   spreadsheet as cells. With `Alt` held while you select, you still copy exactly what you see.
 - A question that nobody has looked at for three minutes is told once more. The messages can have a sound; both are in the

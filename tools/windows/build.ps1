@@ -4,7 +4,8 @@
 #     tools\windows\get.ps1 zig conpty fonts
 #     tools\windows\build.ps1 -Qt C:\Qt\6.10.2\msvc2022_64
 #
-# The folder is build\seaglass-windows\Seaglass.
+# The folder is build\seaglass-windows\Seaglass. With Inno Setup 6, there is an
+# installer beside it.
 param([Parameter(Mandatory)] [string] $Qt)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -36,5 +37,12 @@ python -I tools\notices.py "$PWD\$whole\OTHERS.txt" "$PWD\build\windows\names.tx
 Copy-Item "$env:VCToolsRedistDir\x64\Microsoft.VC*.CRT\*.dll" $whole
 foreach ($needed in 'vcruntime140.dll', 'msvcp140.dll', 'conpty.dll', 'OpenConsole.exe') {
     if (-not (Test-Path "$whole\$needed")) { throw "$needed is missing" }
+}
+$maker = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+if (Test-Path $maker) {
+    $version = (Select-String '^project\(seaglass VERSION ([0-9.]+)' CMakeLists.txt).Matches[0].Groups[1].Value
+    & $maker /Qp "/DVersion=$version" packaging\windows\seaglass.iss
+} else {
+    'There is no Inno Setup 6 here, so there is no installer.'
 }
 '{0:n0} MB' -f ((Get-ChildItem $whole -Recurse | Measure-Object Length -Sum).Sum / 1MB)

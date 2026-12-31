@@ -96,10 +96,13 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: seaglass-windows
-          path: build/seaglass-windows
+          path: build/seaglass-windows/Seaglass*
       - name: Try it
         timeout-minutes: 10
         run: tools\windows\check.ps1 -Qt C:\Qt\6.10.2\msvc2022_64
+      - name: Install it, install it again and remove it
+        timeout-minutes: 10
+        run: tools\windows\check-setup.ps1
       - uses: actions/upload-artifact@v7
         if: always()
         with:

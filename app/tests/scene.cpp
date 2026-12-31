@@ -218,7 +218,7 @@ int main(int argc, char *argv[])
     // As if GitHub had told it this morning.
     if (wishes.contains(QStringLiteral("newer")))
         home.write("data/seaglass/updates.json", "{\"seen\":\"" APP_VERSION "\",\"asked\":" + QByteArray::number(QDateTime::currentSecsSinceEpoch() - 7200)
-                       + ",\"newest\":\"0.4.0\",\"news\":\"- Tides\"}");
+                       + ",\"newest\":\"0.5.0\",\"news\":\"- Tides\"}");
     if (wishes.contains(QStringLiteral("fresh")))
         home.write("data/seaglass/updates.json", "{\"seen\":\"0.2.2\"}");
     const Desk desk;

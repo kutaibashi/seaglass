@@ -8,7 +8,7 @@
 # tools/check-arch.sh says whether the package is good.
 
 pkgname=seaglass
-pkgver=0.3.0
+pkgver=0.4.0
 pkgrel=1
 pkgdesc='Terminal that shows Arabic as it is read, made to be a good home for Claude Code'
 arch=(x86_64)
