@@ -31,6 +31,14 @@ public:
         /// As in `core::StateKind`.
         int state = 0;
         QString word;
+        /// Something ended there that nobody has seen yet.
+        bool unread = false;
+        /// Something happened there while the person was away.
+        bool away = false;
+        /// Of a project: its sessions are not listed, and how many it has. Its
+        /// state is then that of the one that matters most.
+        bool folded = false;
+        int count = 0;
         bool claude = false;
         /// The AI in it: the command that starts it, how it is called, and its
         /// profile in words, or empty.

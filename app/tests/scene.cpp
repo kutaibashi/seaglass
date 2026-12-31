@@ -2,6 +2,7 @@
 // every state, and Arabic text. Run by tools/hidden-screen.sh with -p.
 //
 //   scene [english] [first] [split] [small] [question] [menu] [palette] [found] [writing] [reading]
+//         [peek] [away] [folded]
 
 #include <QGuiApplication>
 #include <QProcess>
@@ -50,7 +51,7 @@ case $n in
    own 'add CSV export to the tide report'
    printf '● \033[1mBash\033[0m(cargo test export)\n  ⎿  Compiling harbor v0.9.2\n     Running 14 tests\n\n\033[36m✻ Checking column order… (6m 12s)\033[0m\n'
    say working ;;
-4) claude 'ملاحظات الإصدار 0.9' idle; say working; sleep 1; say done
+4) claude 'ملاحظات الإصدار 0.9' idle; say working; sleep "${LATER:-1}"; say done
    printf '● أصلحت الملفين، ونجحت الاختبارات كلها.\n\n❯ ' ;;
 6) printf '\033]2;⠹ Notes\033\\' ;;
 7) printf '\033]2;Antigravity\033\\' ;;
@@ -168,6 +169,11 @@ int main(int argc, char *argv[])
     QFile::setPermissions(home.path("home/bin/claude"), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
     if (wishes.contains(QStringLiteral("question")))
         qputenv("BUSY", "1");
+    // One goes on until nobody looks at it.
+    if (wishes.contains(QStringLiteral("away"))) {
+        qputenv("SEAGLASS_TEST_AWAY", "1500");
+        qputenv("LATER", "3");
+    }
     const auto talk = [&](char number, const char *folder, const char *asked, const char *said) {
         const QByteArray id = QByteArray("00000000-0000-4000-8000-00000000000") + number;
         saveTalk(home, number % 2 == 0 ? ".claude" : ".claude-work", id.constData(), told(folder), told(asked), told(said));
@@ -240,6 +246,30 @@ int main(int argc, char *argv[])
     QTest::qWait(400);
     work.showAlone(claude);
     work.show(claude);
+    // What was said in the one that is done.
+    constexpr const char *Done = "00000000-0000-4000-8000-0000000000a4";
+    if (wishes.contains(QStringLiteral("away")) || wishes.contains(QStringLiteral("peek"))) {
+        QTest::qWait(1500);
+        saveTalk(home, ".claude", Done, "/home/me/Harbor", told("اكتب ملاحظات الإصدار 0.9 من آخر التعديلات في المستودع"),
+                 told("أصلحت الملفين، ونجحت الاختبارات كلها.\\n\\nهل أنشر الإصدار الآن، أم تراجع الملاحظات أولًا؟"));
+        const QByteArray name = QByteArray("home/.claude/projects/x/") + Done + ".jsonl";
+        QByteArray lines = home.read(name.constData());
+        for (const char *file : {"CHANGELOG.md", "README.md"})
+            lines += QByteArray(R"({"type":"assistant","message":{"content":[{"type":"tool_use","name":"Edit","input":{"file_path":"/home/me/)") + file + "\"}}]}}\n";
+        home.write(name.constData(), lines);
+    }
+    if (wishes.contains(QStringLiteral("folded"))) {
+        for (const RowsModel::Row &row : std::vector(work.rows()->rows())) {
+            if (row.kind == RowsModel::Kind::Project && row.id != work.projectNumberOf(last))
+                work.setFolded(row.id, true);
+        }
+        work.setSidebarWidth(330);
+        work.show(last);
+    }
+    if (wishes.contains(QStringLiteral("away")))
+        work.show(last);
+    if (wishes.contains(QStringLiteral("peek")))
+        QTest::mouseMove(desk.window, Desk::centre(desk.row(last)));
     if (wishes.contains(QStringLiteral("split")))
         work.showBeside(last, claude);
     if (wishes.contains(QStringLiteral("three")))

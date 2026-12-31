@@ -31,6 +31,10 @@ enum Role {
     ColourRole,
     AccountRole,
     FullRole,
+    UnreadRole,
+    AwayRole,
+    FoldedRole,
+    CountRole,
 };
 
 bool sameThing(const RowsModel::Row &one, const RowsModel::Row &other)
@@ -101,6 +105,14 @@ QVariant RowsModel::data(const QModelIndex &index, int role) const
         return row.account;
     case FullRole:
         return row.full;
+    case UnreadRole:
+        return row.unread;
+    case AwayRole:
+        return row.away;
+    case FoldedRole:
+        return row.folded;
+    case CountRole:
+        return row.count;
     default:
         return {};
     }
@@ -134,6 +146,10 @@ QHash<int, QByteArray> RowsModel::roleNames() const
         {ColourRole, "projectColour"},
         {AccountRole, "account"},
         {FullRole, "full"},
+        {UnreadRole, "unread"},
+        {AwayRole, "away"},
+        {FoldedRole, "folded"},
+        {CountRole, "count"},
     };
 }
 

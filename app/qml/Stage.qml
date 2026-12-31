@@ -46,6 +46,7 @@ Item {
     signal helpRequested(TerminalView view, bool claude)
     signal pageRequested(url file)
     signal changesRequested(int session)
+    signal readingWanted(int session)
     // From the page that stands here without a session.
     signal typed(string words)
     signal projectWanted
@@ -179,6 +180,7 @@ Item {
             onHelpRequested: (view, claude) => stage.helpRequested(view, claude)
             onPageRequested: file => stage.pageRequested(file)
             onChangesRequested: stage.changesRequested(itemId)
+            onReadingWanted: stage.readingWanted(itemId)
 
             Rectangle {
                 anchors.fill: parent

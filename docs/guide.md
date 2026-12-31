@@ -27,13 +27,22 @@ right click offers the rest. There, a project also gets its own Claude account, 
 While no session is open, the page shows what you can go on with: the last conversations and your projects. Typing there is a
 search. `Ctrl+Shift+1` to `9` go to the first nine sessions; hold `Ctrl+Shift` to see their numbers.
 
+Rest the mouse on a session in the sidebar to see what it is about without going there: its whole name, your last message and
+the end of Claude's reply, or the last lines of a shell. A click on the name of a project folds its sessions away; it then says
+how many there are and whether one needs you. Drag the edge of the sidebar to make it wider, and double-click it to have the
+usual width again. After you closed a session, "Undo" brings it back.
+
 The icon of a session says which AI works in it: Claude Code, Codex, Antigravity, Gemini, Copilot, OpenCode, Cursor or Qwen,
 or none. The word below its name is the profile, if you have several of Claude (`~/.claude-work` is "work") or for Codex
 (`codex -p work`, or its `CODEX_HOME`).
 
 Every session shows how it stands: one that needs you says so in amber words, one that works, failed or is done has a sign,
 and a quiet one has nothing. When one needs you and you are not looking at it, the search bar at the top turns amber and says
-which one; "Go there" takes you to it. If the window is out of sight, the desktop tells you, too.
+which one; "Go there" takes you to it. If the window is out of sight, the desktop tells you, too. What ended where you did not
+look stands in bold letters until you have seen it.
+
+When you come back to a session after a minute or more, a strip above it says what happened there: how it ended, how many files
+Claude changed, and its last words. It goes when you begin to type. The settings turn it off, under "Claude".
 
 Closing the window stops nothing: sessions go on without it, also when it crashes, and are there again as they were when you
 open it. While Claude or a command works, the program stays without a window, so that the desktop can tell you how it ends.
@@ -70,7 +79,8 @@ draft stays when the box is closed, even over a restart. Pictures can be pasted 
 readable only by you.
 
 **Pictures in the conversation:** Claude Code shows a picture you sent under your message, and a click makes it larger. While
-the cursor is on `[Image #1]` in its box, the picture stands above it. This works in Claude Code's fullscreen mode
+the cursor is on `[Image #1]` in its box, the picture stands above it. Resting the mouse on `[Image #1]` anywhere shows the
+picture, once it was sent. This works in Claude Code's fullscreen mode
 (`/tui fullscreen`), and Seaglass switches it on for a `claude` started in Bash or PowerShell. If you don't want it, put
 `export CLAUDE_CODE_IMAGE_THUMBNAILS=0` into your `~/.bashrc`, or `$env:CLAUDE_CODE_IMAGE_THUMBNAILS = '0'` into your `$PROFILE`. In Zsh or Fish, start Claude Code with
 `env CLAUDE_CODE_IMAGE_THUMBNAILS=1 CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1 claude`. Inside tmux and screen it stays off, because
@@ -109,7 +119,7 @@ also with patterns, and says which other sessions have it.
 | `Ctrl+Alt` and an arrow | The session on that side |
 | `Ctrl+Shift+Enter` | Give the session the whole place, or show the others again |
 | `Ctrl+Shift+Z` | Bring back the session closed last |
-| `Ctrl+Shift+J` | The session that has waited longest for you |
+| `Ctrl+Shift+J` | The session that has waited longest for you, then those that are done and not seen yet |
 | `Ctrl+Shift+B` | Show or hide the sidebar |
 | `Ctrl+Shift+P` | Search or run anything |
 | `Ctrl+Shift+K` | Go to a session or project |

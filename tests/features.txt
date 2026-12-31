@@ -514,6 +514,18 @@ Only you change the order, by dragging; a drag onto the stage puts one beside an
     core projects layout::only_the_person_changes_the_order
     window stage sessionsAreDraggedIntoOrderAndBeside
     tour drag
+A session tells beside its row what it is about: its name, the last words or the last lines
+    window many aSessionTellsWhatItIsAboutBesideItsRow
+    core claude recent::the_last_words_of_both_are_found
+    core bridge recent
+    core bridge desk::a_session_shows_its_last_lines_from_outside
+The sessions of a project can be folded away, and it still says who needs the person
+    window many aFoldedProjectStillSaysWhoNeedsThePerson
+    core bridge desk::a_folded_project_and_a_wide_sidebar_stay_so
+The sidebar can be made wider, and stays so
+    window many theSidebarCanBeMadeWider
+A closed session comes back with one press
+    window many aClosedSessionComesBackWithOnePress
 Sessions are renamed, chosen and closed with the keys or the menu
     window stage theListIsUsedWithTheKeys
     window stage theMenuOfASessionNamesAndCloses
@@ -571,6 +583,14 @@ Every session shows how it stands: needs you, failed, working, finished
     claude refused, it is at rest again and nothing was run
     claude the sidebar knows that Claude Code runs there and rests
     claude it is shown as working
+What happened in a session while the person was away is told when they come back, once
+    window many whatHappenedMeanwhileIsToldOnTheReturn
+    window many aCommandThatFailedMeanwhileIsTold
+    window many howLongItWasIsSaidRightInArabic
+    core claude recent::what_was_done_since_a_moment_is_counted
+    core bridge desk::what_happened_while_the_person_was_away_is_told_once
+One key goes to who waits, and then to what ended unseen
+    core bridge desk::one_key_goes_to_who_waits_and_then_to_what_is_new
 The bar at the top turns amber when Claude needs you where you don't look, and leads there
     core bridge view::the_window_learns_who_waits
     window window theBarShowsWhoWaitsElsewhere
@@ -700,6 +720,10 @@ Claude Code shows pictures in its conversation, unless the person says no
     core term::bash whoever_wants_no_pictures_gets_none
     core term::bash a_claude_that_is_not_there_is_missed_in_the_usual_words
 
+Resting the mouse on the name of a picture shows it
+    window many thePictureBehindItsNameIsShown
+    core claude recent::a_picture_is_found_by_its_number
+    core claude recent::what_is_no_picture_is_not_handed_out
 Pictures go with a message, or straight into Claude Code
     core bridge desk::pictures_go_with_the_message
     core projects store::pictures_and_notes_belong_to_the_draft

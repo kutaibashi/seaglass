@@ -8,6 +8,14 @@ What is new in each version, for people who use Seaglass.
   next row.
 - The question before a command that can't be undone no longer covers that command.
 - "Add a project" and "Settings" have an icon.
+- Resting the mouse on a session in the sidebar shows what it is about: its whole name, your last message and the end of
+  Claude's reply, or the last lines of a shell.
+- When you come back to a session after a while, a strip above it says what happened meanwhile.
+- What ended while you looked elsewhere stands in bold letters in the sidebar, and `Ctrl+Shift+J` goes there, too, once
+  nobody waits for you.
+- The sidebar can be made wider, and the sessions of a project can be folded away.
+- After a session was closed, "Undo" brings it back.
+- Resting the mouse on `[Image #1]` shows that picture.
 
 ## 0.2.2, 30 December 2026
 

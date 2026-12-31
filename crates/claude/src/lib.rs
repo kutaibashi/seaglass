@@ -9,6 +9,7 @@ mod choices;
 mod conversation;
 mod fullness;
 mod limits;
+mod recent;
 mod resume;
 mod running;
 
@@ -21,5 +22,6 @@ pub use conversation::{
 };
 pub use fullness::{Held, Room, held};
 pub use limits::{Limit, limits};
+pub use recent::{Done, LastWords, Picture, done_since, last_words, picture};
 pub use resume::{file_of, is_saved, resume_line};
 pub use running::{Activity, Running, account, running};

@@ -12,7 +12,7 @@ pub enum Act {
     Split,
     /// Closes the session.
     Close,
-    /// Goes to the session that waits longest.
+    /// Goes to the session that waits longest, or to one that is done.
     NextWaiting,
     /// Shows or hides the sidebar.
     Sidebar,

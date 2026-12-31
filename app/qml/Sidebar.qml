@@ -31,6 +31,8 @@ Rectangle {
         list.forceActiveFocus();
     }
     function rename(session: int) {
+        if (rowOf(session) < 0)
+            workspace.setFolded(workspace.projectNumberOf(session), false);
         const row = list.itemAtIndex(rowOf(session)) as Row_;
         if (row)
             row.rename();
@@ -46,15 +48,20 @@ Rectangle {
     function step(by: int) {
         for (let index = list.currentIndex + by; index >= 0 && index < list.count; index += by) {
             const row = list.itemAtIndex(index) as Row_;
-            if (row && row.isSession) {
+            // A folded project stands for those in it.
+            if (row && (row.isSession || row.folded)) {
                 list.currentIndex = index;
                 return;
             }
         }
     }
 
+    /// While its edge is dragged.
+    property int dragged: 0
+    readonly property int usual: 272
+
     objectName: "sidebar"
-    width: 272
+    width: Math.max(220, Math.min(dragged || workspace.sidebarWidth || usual, 560, (parent?.width ?? 1200) / 2))
     radius: Look.page
     // Beside the sessions it has no ground of its own, only the glass.
     color: over ? Look.side : "transparent"
@@ -93,6 +100,9 @@ Rectangle {
         required property string assistantName
         required property string profile
         required property string account
+        required property bool unread
+        required property bool folded
+        required property int count
         /// There is more to say about it than its name and how it stands.
         readonly property bool hasFacts: profile + last + branch !== ""
         readonly property int lines: 1 + (hasFacts ? 1 : 0) + (line !== "" ? 1 : 0)
@@ -110,9 +120,18 @@ Rectangle {
             field.forceActiveFocus();
         }
         function choose() {
+            if (!isSession) {
+                fold(false);
+                return;
+            }
             side.workspace.show(itemId);
             side.chosen();
             side.stage.takeFocus();
+        }
+
+        /// Lists the sessions of this project, or not.
+        function fold(away: bool) {
+            side.workspace.setFolded(project, away);
         }
 
         objectName: isSession ? "sessionRow" : "projectRow"
@@ -120,7 +139,7 @@ Rectangle {
         height: isSession ? (lines === 1 ? 44 : 16 + lines * 20) : index === 0 ? 30 : 46
         opacity: drag.active ? 0.5 : 1
         Accessible.role: Accessible.ListItem
-        Accessible.name: [row.title, assistantName === row.title ? "" : assistantName, profile, row.word, row.since, branch].filter(part => part !== "").join(", ")
+        Accessible.name: [row.title, assistantName === row.title ? "" : assistantName, profile, row.word, row.since, branch, row.folded ? qsTr("folded, sessions: %1").arg(row.count) : ""].filter(part => part !== "").join(", ")
 
         Rectangle {
             anchors.fill: parent
@@ -130,7 +149,7 @@ Rectangle {
         }
         Rectangle {
             anchors.fill: parent
-            visible: row.isSession && row.ListView.isCurrentItem && list.activeFocus
+            visible: row.ListView.isCurrentItem && list.activeFocus
             radius: Look.control
             color: "transparent"
             border.color: Look.sideFocus
@@ -167,7 +186,7 @@ Rectangle {
             objectName: "rowTitle"
             anchors.left: row.isSession ? icon.right : spot.visible ? spot.right : parent.left
             anchors.leftMargin: row.isSession ? 12 : spot.visible ? 11 : 10
-            anchors.right: !row.isSession ? more.left : row.hasFacts || since.text === "" ? stands.left : since.left
+            anchors.right: !row.isSession ? inside.left : row.hasFacts || since.text === "" ? stands.left : since.left
             anchors.rightMargin: 8
             // Arabic letters are taller, but the lines stand the same.
             height: 22
@@ -178,7 +197,8 @@ Rectangle {
             textFormat: Text.PlainText
             horizontalAlignment: Text.AlignLeft
             font.pixelSize: row.isSession ? 16 : 15
-            font.weight: row.isSession ? Font.Medium : Font.Normal
+            // What is new stands out, as an unread letter does.
+            font.weight: !row.isSession ? Font.Normal : row.unread ? Font.Bold : Font.Medium
             color: row.isSession ? Look.text : Look.sideDim
             text: row.title
         }
@@ -325,6 +345,48 @@ Rectangle {
             onActiveFocusChanged: if (!activeFocus)
                 row.renaming = false
         }
+        // What a folded project holds, and how it stands there.
+        Row {
+            id: inside
+
+            anchors.right: more.left
+            anchors.rightMargin: 4
+            anchors.verticalCenter: title.verticalCenter
+            visible: !row.isSession
+            spacing: 8
+
+            Text {
+                objectName: "foldedWord"
+                anchors.verticalCenter: parent.verticalCenter
+                visible: row.folded && row.state_ === Workspace.State.NeedsYou
+                color: Look.ofState(row.state_, true)
+                font.pixelSize: 14
+                font.weight: Font.DemiBold
+                text: row.word
+            }
+            StateSign {
+                objectName: "foldedSign"
+                anchors.verticalCenter: parent.verticalCenter
+                visible: row.folded && path !== ""
+                state_: row.state_
+                colour: Look.ofState(row.state_, true)
+            }
+            Text {
+                objectName: "foldedCount"
+                anchors.verticalCenter: parent.verticalCenter
+                visible: row.folded
+                color: Look.sideDim
+                font.pixelSize: 14
+                text: row.count
+            }
+            FoldSign {
+                objectName: "foldSign"
+                anchors.verticalCenter: parent.verticalCenter
+                visible: row.folded || (hover.hovered && row.count > 0)
+                open: !row.folded
+                fromRight: Application.layoutDirection === Qt.RightToLeft
+            }
+        }
         IconButton {
             id: more
 
@@ -350,6 +412,20 @@ Rectangle {
             onTapped: row.choose()
             onDoubleTapped: row.rename()
         }
+        TapHandler {
+            enabled: !row.isSession && row.count > 0
+            onTapped: row.fold(!row.folded)
+        }
+        // Resting on it, or coming to it with the keys, shows what it is about.
+        readonly property bool rests: isSession && !renaming && !drag.active && (hover.hovered || (ListView.isCurrentItem && list.activeFocus))
+
+        onRestsChanged: {
+            if (rests)
+                peek.wait(row);
+            else
+                peek.leave(row);
+        }
+        Component.onDestruction: peek.leave(row)
         TapHandler {
             acceptedButtons: Qt.RightButton
             onTapped: {
@@ -443,6 +519,7 @@ Rectangle {
         currentIndex: -1
         onActiveFocusChanged: if (!activeFocus)
             currentIndex = -1
+        onContentYChanged: peek.forget()
         // The wheel moves the list; a press is for its rows.
         acceptedButtons: Qt.NoButton
         boundsBehavior: Flickable.StopAtBounds
@@ -452,10 +529,28 @@ Rectangle {
         Keys.onEnterPressed: (currentItem as Row_)?.choose()
         Keys.onEscapePressed: side.finished()
         Keys.onPressed: event => {
-            if (event.key !== Qt.Key_F2 || !currentItem)
+            const row = currentItem as Row_;
+            // Towards the edge a project is folded, and away from it it opens.
+            const inwards = Application.layoutDirection === Qt.RightToLeft ? Qt.Key_Left : Qt.Key_Right;
+            const outwards = inwards === Qt.Key_Left ? Qt.Key_Right : Qt.Key_Left;
+            if (!row)
                 return;
+            if (event.key === Qt.Key_F2 && row.isSession) {
+                row.rename();
+            } else if (event.key === outwards && !row.folded) {
+                const project = row.project;
+                row.fold(true);
+                for (let index = 0; index < count; ++index) {
+                    const other = itemAtIndex(index) as Row_;
+                    if (other && !other.isSession && other.project === project)
+                        currentIndex = index;
+                }
+            } else if (event.key === inwards && row.folded) {
+                row.fold(false);
+            } else {
+                return;
+            }
             event.accepted = true;
-            (currentItem as Row_).rename();
         }
 
         Rectangle {
@@ -555,6 +650,90 @@ Rectangle {
             onClicked: side.settingsWanted()
         }
     }
+    // Its inner edge gives it more room, or less.
+    MouseArea {
+        id: edge
+
+        readonly property bool fromRight: Application.layoutDirection === Qt.RightToLeft
+        property real from: 0
+
+        objectName: "sidebarEdge"
+        // It is on the other side of the window in Arabic, and mirrored there.
+        LayoutMirroring.enabled: fromRight
+        anchors.left: parent.right
+        anchors.leftMargin: -3
+        width: Look.gap + 3
+        height: parent.height
+        hoverEnabled: true
+        preventStealing: true
+        cursorShape: Qt.SplitHCursor
+        Accessible.role: Accessible.Splitter
+        Accessible.name: qsTr("Width of the sidebar")
+        onPressed: mouse => from = (fromRight ? -1 : 1) * mapToItem(null, mouse.x, 0).x - side.width
+        onPositionChanged: mouse => {
+            if (pressed)
+                side.dragged = Math.max(1, Math.round((fromRight ? -1 : 1) * mapToItem(null, mouse.x, 0).x - from));
+        }
+        onReleased: {
+            if (side.dragged > 0)
+                side.workspace.sidebarWidth = side.width;
+            side.dragged = 0;
+        }
+        onCanceled: side.dragged = 0
+        onDoubleClicked: side.workspace.sidebarWidth = 0
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: 4
+            height: Math.min(parent.height, 72)
+            radius: 2
+            color: Look.sideFocus
+            visible: edge.containsMouse || edge.pressed
+        }
+    }
+    Peek {
+        id: peek
+
+        /// The row it is about, or will be.
+        property Row_ row: null
+
+        function wait(which: Row_) {
+            row = which;
+            // Going down the list, the next one comes at once.
+            soon.interval = visible ? 80 : 450;
+            soon.restart();
+        }
+        function leave(which: Row_) {
+            if (row !== which)
+                return;
+            row = null;
+            soon.interval = 120;
+            soon.restart();
+        }
+
+        workspace: side.workspace
+        z: 10
+        x: Application.layoutDirection === Qt.RightToLeft ? -width - Look.gap - 4 : side.width + Look.gap + 4
+        width: Math.min(380, (side.parent?.width ?? 800) - side.width - 40)
+        title: row?.title ?? ""
+        word: row?.word ?? ""
+        state_: row?.state_ ?? 0
+        since: row?.since ?? ""
+
+        Timer {
+            id: soon
+
+            onTriggered: {
+                if (!peek.row || sessionMenu.visible) {
+                    peek.forget();
+                    return;
+                }
+                const at = side.mapFromItem(peek.row, 0, 0).y;
+                peek.y = Qt.binding(() => Math.max(0, Math.min(at, side.height - peek.height)));
+                peek.about(peek.row.itemId, peek.row.isShown);
+            }
+        }
+    }
     PopMenu {
         id: sessionMenu
 
@@ -562,6 +741,7 @@ Rectangle {
 
         function about(which: Row_) {
             row = which;
+            peek.forget();
             popup();
         }
 
@@ -658,6 +838,12 @@ Rectangle {
         PopItem {
             text: qsTr("New session")
             onTriggered: side.workspace.openIn(projectMenu.row.itemId)
+        }
+        PopItem {
+            objectName: "foldProject"
+            text: projectMenu.row?.folded ? qsTr("List its sessions") : qsTr("Fold")
+            visible: (projectMenu.row?.count ?? 0) > 0
+            onTriggered: projectMenu.row.fold(!projectMenu.row.folded)
         }
         PopItem {
             text: qsTr("Keep output for 14 days")

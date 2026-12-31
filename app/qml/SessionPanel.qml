@@ -24,6 +24,8 @@ Rectangle {
     required property string profile
     required property string account
     required property int full
+    /// Something happened here while the person was away.
+    required property bool away
     readonly property bool isFocused: workspace.focused === itemId
     /// It is in a window of its own.
     property bool apart: false
@@ -47,6 +49,8 @@ Rectangle {
     signal saveRequested(TerminalView view)
     /// The person wants to see what changed in the files, or not any more.
     signal changesRequested
+    /// The person wants to read the last reply as a page.
+    signal readingWanted
     signal helpRequested(TerminalView view, bool claude)
     /// The person wants to read a file as a page.
     signal pageRequested(url file)
@@ -472,7 +476,11 @@ Rectangle {
                     width: parent.width
                     height: parent.height
                     // What was said last stays in sight above the writing box.
-                    y: Math.min(0, Math.round(parent.height - covered - filled))
+                    // Below what happened meanwhile, as far as there is room.
+                    y: {
+                        const free = Math.round(parent.height - covered - filled);
+                        return Math.min(free, meanwhile.visible ? Math.round(meanwhile.y + meanwhile.height + 8 - holder.y) : 0);
+                    }
                     /// What stands above the lower edge, over the text.
                     readonly property real covered: writing.visible ? writing.height + 10 : (commands.visible ? commands.height + 10 : 0) + (fix.visible ? fix.height + 10 : 0)
                     workspace: panel.workspace
@@ -691,6 +699,40 @@ Rectangle {
         anchors.top: header.bottom
         longest: Math.min(420, panel.width - 24)
         text: panel.limits?.words ?? ""
+    }
+    Away {
+        id: meanwhile
+
+        LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
+        LayoutMirroring.childrenInherit: true
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.margins: 12
+        // The search stands there, too.
+        y: header.height + (find.visible && !find.hides ? find.height + 12 : 6)
+        z: 5
+        workspace: panel.workspace
+        session: panel.itemId
+        wanted: panel.away
+        onReadingWanted: {
+            panel.workspace.show(panel.itemId);
+            panel.readingWanted();
+        }
+        onChangesWanted: panel.changesRequested()
+    }
+    Connections {
+        target: view
+
+        function onTyped() {
+            meanwhile.dismiss();
+        }
+    }
+    PictureTip {
+        z: 6
+        view: view
+        workspace: panel.workspace
+        room: Qt.rect(8, header.height + 4, panel.width - 16, panel.height - header.height - 12)
+        words: Qt.rect(holder.x + view.pictureWords.x, holder.y + view.y + view.pictureWords.y, view.pictureWords.width, view.pictureWords.height)
     }
     LinkTip {
         LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft

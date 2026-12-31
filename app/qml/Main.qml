@@ -26,7 +26,12 @@ Window {
         const names = workspace.stops(session);
         const draft = workspace.hasDraft(session);
         palette.close();
-        const close = () => workspace.close(session);
+        const title = workspace.titleOf(session);
+        const close = () => {
+            workspace.close(session);
+            // It can come back, and nobody would guess the keys.
+            closed.say(qsTr("Closed: %1").arg(workspace.isolated(title)), 7000, qsTr("Undo"));
+        };
         if (names.length > 0)
             question.ask(() => (draft ? qsTr("A message there was not sent. It would be deleted.") + "\n" : "") + qsTr("Closing the session stops what runs in it:"), names, () => qsTr("Stop and close"), close);
         else if (draft)
@@ -558,6 +563,12 @@ Window {
                 }
                 onEverywhereRequested: words => palette.look(words)
                 onPageRequested: file => window.showFile(file)
+                onReadingWanted: session => {
+                    if (own[session])
+                        window.come();
+                    if (!reading.visible)
+                        window.perform(Workspace.Act.Read);
+                }
                 onChangesRequested: session => {
                     if (own[session])
                         window.come();
@@ -619,6 +630,17 @@ Window {
                     window.peeking = false;
                     window.giveFocus();
                 }
+            }
+            Toast {
+                id: closed
+
+                objectName: "closedToast"
+                LayoutMirroring.enabled: below.fromRight
+                LayoutMirroring.childrenInherit: true
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 24 + (stage.current?.lifted ?? 0)
+                x: stage.x + (stage.width - width) / 2
+                onActed: workspace.act(Workspace.Act.Reopen)
             }
             Rectangle {
                 objectName: "advice"

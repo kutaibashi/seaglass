@@ -173,6 +173,13 @@ impl Tracker {
         self.since
     }
 
+    /// Whether something ended here that the person has not seen yet. It may have
+    /// failed.
+    #[must_use]
+    pub fn unread(&self) -> bool {
+        self.finished
+    }
+
     /// Whether an AI is in front and says what it does.
     #[must_use]
     pub fn assistant_known(&self) -> bool {

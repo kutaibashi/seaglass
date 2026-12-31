@@ -111,6 +111,10 @@ class TerminalView : public QQuickItem
     Q_PROPERTY(int rowsShown READ rowsShown NOTIFY placeChanged)
     /// Where the link under the mouse leads, or empty, and how high that is.
     Q_PROPERTY(QString pointedAddress READ pointedAddress NOTIFY pointedChanged)
+    /// The number in `[Image #1]` under the mouse, where Claude Code runs, or 0,
+    /// and where these words are.
+    Q_PROPERTY(int pointedPicture READ pointedPicture NOTIFY pointedPictureChanged)
+    Q_PROPERTY(QRectF pictureWords READ pictureWords NOTIFY pointedPictureChanged)
     Q_PROPERTY(double pointedY READ pointedY NOTIFY pointedChanged)
 
 public:
@@ -219,6 +223,8 @@ public:
     /// Shows the output from a row on.
     Q_INVOKABLE void scrollTo(int row);
     QString pointedAddress() const { return m_pointedAddress; }
+    int pointedPicture() const { return m_pointedPicture; }
+    QRectF pictureWords() const { return m_pictureWords; }
     double pointedY() const { return m_mouse.y(); }
     /// What the menu was opened at.
     Q_INVOKABLE void followLink();
@@ -258,6 +264,9 @@ Q_SIGNALS:
     void claudeChanged();
     void placeChanged();
     void pointedChanged();
+    void pointedPictureChanged();
+    /// The person typed something here.
+    void typed();
     /// The person should hear a few words about what they just did.
     void told(const QString &words);
     /// The person wants a menu here. `address` is that of a link, or empty.
@@ -454,6 +463,8 @@ private:
     /// The last question about a link was with Ctrl, so a click would open it.
     bool m_wouldOpen = false;
     QString m_pointedAddress;
+    int m_pointedPicture = 0;
+    QRectF m_pictureWords;
     /// The link that the menu is about.
     core::Link m_menuLink{};
     /// Where a menu opens.
@@ -493,6 +504,8 @@ private:
     /// What stands above them. The same answers can follow another question.
     QString m_aboveAnswers;
     QDeadlineTimer m_answersRest;
+    /// Looks for the name of a picture at a place, or nowhere.
+    void pointAtPicture(std::optional<QPointF> at);
     int m_prompt = -1;
     int m_typedRow = -1;
     /// The first of two letters.

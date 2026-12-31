@@ -61,6 +61,8 @@ class Workspace : public QObject, public QQmlParserStatus
     Q_PROPERTY(int elsewhereSession READ elsewhereSession NOTIFY changed)
     Q_PROPERTY(QString elsewhereWords READ elsewhereWords NOTIFY changed)
     Q_PROPERTY(bool sidebarHidden READ sidebarHidden WRITE setSidebarHidden NOTIFY changed)
+    /// How wide the person made it, or 0.
+    Q_PROPERTY(int sidebarWidth READ sidebarWidth WRITE setSidebarWidth NOTIFY changed)
     Q_PROPERTY(double textSize READ textSize NOTIFY settingsChanged)
     /// For text that is read or written outside of the grid.
     Q_PROPERTY(QFont textFont READ textFont NOTIFY settingsChanged)
@@ -77,6 +79,7 @@ class Workspace : public QObject, public QQmlParserStatus
     Q_PROPERTY(bool keepOutput READ keepOutput NOTIFY settingsChanged)
     Q_PROPERTY(bool stayAwake READ stayAwake NOTIFY settingsChanged)
     Q_PROPERTY(bool claudeLimits READ claudeLimits NOTIFY settingsChanged)
+    Q_PROPERTY(bool tellAway READ tellAway NOTIFY settingsChanged)
     Q_PROPERTY(bool keepRunning READ keepRunning NOTIFY settingsChanged)
     /// The letters of everything but Arabic in sessions, and the height of a
     /// line as a share of their size.
@@ -198,6 +201,7 @@ public:
     QString workFolder(int session) const;
     Q_INVOKABLE void refreshLimits() { m_desk->refresh_limits(); }
     bool claudeLimits() const { return m_claudeLimits; }
+    bool tellAway() const { return m_tellAway; }
     bool keepRunning() const { return m_keepRunning; }
     QString latinFont() const { return m_latinFont; }
     double lineSpace() const { return m_lineSpace; }
@@ -232,6 +236,8 @@ public:
     int elsewhereSession() const { return m_elsewhere.session; }
     bool sidebarHidden() const { return m_sidebarHidden; }
     void setSidebarHidden(bool hidden);
+    int sidebarWidth() const { return m_sidebarWidth; }
+    void setSidebarWidth(int width);
     double textSize() const { return m_textSize; }
     QFont textFont() const;
     QFont codeFont() const;
@@ -339,6 +345,14 @@ public:
     Q_INVOKABLE void removeProject(int project);
     Q_INVOKABLE void moveProject(int project, int before);
     Q_INVOKABLE void setKeeps(int project, bool keeps);
+    /// Lists the sessions of a project, or not. 0 stands for those without one.
+    Q_INVOKABLE void setFolded(int project, bool folded);
+    /// The number of a session's project, or 0.
+    Q_INVOKABLE int projectNumberOf(int session) const;
+    /// What a session is called.
+    Q_INVOKABLE QString titleOf(int session) const;
+    /// The person knows what happened there while they were away.
+    Q_INVOKABLE void forgetAway(int session);
     /// See `Look.ofProject`. 0 takes it away.
     Q_INVOKABLE void setColour(int project, int colour);
     /// The folders of the accounts of Claude Code there are now.
@@ -365,6 +379,9 @@ public:
     /// That a session waits for the person, in words.
     QString needsYou(int session) const;
     QString finishedReply(int session) const;
+    bool runsClaude(int session) const;
+    /// How the AI of a session is called in a sentence.
+    QString speakerIn(int session) const;
     /// The word for a state, or empty for an idle session.
     static QString wordFor(core::StateKind state, bool reply);
     /// How long something is so, or empty with less than nothing.
@@ -450,6 +467,8 @@ private:
     bool m_keepOutput = true;
     bool m_stayAwake = true;
     bool m_claudeLimits = true;
+    bool m_tellAway = true;
+    int m_sidebarWidth = 0;
     bool m_keepRunning = true;
     QString m_latinFont;
     double m_lineSpace = 1.45;

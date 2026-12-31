@@ -26,7 +26,7 @@ use crate::caret::keys_to;
 use crate::commands::{everything, go_to_command, last_output, take_last_output};
 use crate::copied::{Copied, Origin, is_hidden_control};
 use crate::door::Stream;
-use crate::glance::{Glance, branch_of, last_line};
+use crate::glance::{Glance, branch_of, last_lines, said_last};
 use crate::inbox::{Inbox, Next};
 use crate::keep::{Keep, Keeper};
 use crate::keys::{KeyPress, encode};
@@ -1611,12 +1611,12 @@ impl<'a> Engine<'a> {
         let frames = self.frames.borrow();
         let prompt = frames.prompt.as_ref().filter(|_| self.at_prompt());
         let end = prompt.map(row_of).transpose()?.flatten();
+        let last = last_lines(&self.terminal, end)?;
+        let tail = said_last(&frames.in_order(last, &self.terminal)?);
         Ok(Glance {
             branch: folder.as_deref().and_then(branch_of).unwrap_or_default(),
-            line: self
-                .frames
-                .borrow()
-                .in_order(last_line(&self.terminal, end)?, &self.terminal)?,
+            line: tail.last().cloned().unwrap_or_default(),
+            tail,
         })
     }
 

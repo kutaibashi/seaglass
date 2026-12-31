@@ -1,5 +1,6 @@
 #include "terminal_view.h"
 
+#include <QRegularExpression>
 #include <QAccessible>
 #include <QClipboard>
 #include <QDateTime>
@@ -819,6 +820,8 @@ void TerminalView::keyPressEvent(QKeyEvent *event)
         return;
     }
     m_sinceKey.start();
+    if (!isModifier(press))
+        Q_EMIT typed();
     (*m_session)->send_key(std::move(press));
 }
 
@@ -1057,7 +1060,35 @@ void TerminalView::hoverMoveEvent(QHoverEvent *event)
         m_pointed = static_cast<int>(event->position().y() / m_style.line);
     if (m_held == core::MouseButton::None)
         m_mouse = event->position();
+    pointAtPicture(event->position());
     moveTo(event->position(), core::MouseButton::None, event->modifiers());
+}
+
+void TerminalView::pointAtPicture(std::optional<QPointF> at)
+{
+    static const QRegularExpression name(QStringLiteral("\\[Image #(\\d{1,4})\\]"));
+    int number = 0;
+    QRectF area;
+    const int row = at ? static_cast<int>(at->y() / m_style.line) : -1;
+    if (const RowLayout *layout = m_claude ? rowAt(row) : nullptr) {
+        const RowLayout::Reading &reading = layout->reading();
+        for (const QRegularExpressionMatch &match : name.globalMatch(reading.text)) {
+            const int first = reading.cellOf[static_cast<std::size_t>(match.capturedStart())];
+            const int last = reading.cellOf[static_cast<std::size_t>(match.capturedEnd() - 1)];
+            QRectF words;
+            for (const QRectF &part : layout->rectsOf(first, last + 1))
+                words |= part;
+            if (words.left() <= at->x() && at->x() < words.right()) {
+                number = match.captured(1).toInt();
+                area = words.translated(0, row * m_style.line);
+            }
+        }
+    }
+    if (number == m_pointedPicture && area == m_pictureWords)
+        return;
+    m_pointedPicture = number;
+    m_pictureWords = area;
+    Q_EMIT pointedPictureChanged();
 }
 
 void TerminalView::hoverLeaveEvent(QHoverEvent *event)
@@ -1066,6 +1097,7 @@ void TerminalView::hoverLeaveEvent(QHoverEvent *event)
     m_rest.stop();
     m_mouseCell = {-1, -1};
     setPointed({});
+    pointAtPicture(std::nullopt);
 }
 
 const RowLayout *TerminalView::rowAt(int row) const

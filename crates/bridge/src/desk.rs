@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use assistants::{Assistant, Told, told_by};
-use claude::{Activity, Asker, Running, accounts, find_program, is_saved, resume_line};
+use claude::{Activity, Asker, Running, accounts, file_of, find_program, is_saved, resume_line};
 use explain::line::Tongue;
 use find::Ran;
 use projects::{
@@ -26,8 +26,8 @@ use crate::amount::{LONGEST, amount, paths};
 use crate::chores::chores;
 use crate::errand::line_of;
 use crate::ffi::{
-    ActKind, AlertData, AlertKind, ConversationData, DeskView, Elsewhere, FoundData, GuessData,
-    GuessesData, GuideData, HeldCommand, InTheBox, LimitData, MaySend, News, NoticeData,
+    ActKind, AlertData, AlertKind, AwayData, ConversationData, DeskView, Elsewhere, FoundData,
+    GuessData, GuessesData, GuideData, HeldCommand, InTheBox, LimitData, MaySend, News, NoticeData,
     NoticeKind, Offer, OfferKind, ProjectData, RanData, Sending, SendingState, SessionData,
     SettingsData, StateKind, TalkData, TaskData, TextData, Tint, WaitingData, WishData, WishKind,
 };
@@ -107,6 +107,8 @@ pub struct Desk {
     learned: Learned,
     /// This program was never used here.
     first: bool,
+    /// For tests: the person is always gone for so much longer.
+    gone_longer: Duration,
 }
 
 /// What lets sessions go on without the window.
@@ -207,7 +209,40 @@ struct Live {
     told: Option<SessionData>,
     /// When a message of a program was passed on.
     message_at: Option<Instant>,
+    /// Since when the person has not seen it.
+    left: Option<Left>,
+    /// What they should hear about since then. The last counts.
+    happened: Option<Happened>,
+    /// The same, once they are back and have not begun to work here.
+    away: Option<Away>,
 }
+
+/// The moment the person looked away.
+#[derive(Clone, Copy)]
+struct Left {
+    at: Instant,
+    /// Where the file of its conversation ended.
+    size: u64,
+}
+
+/// Something that ended, or asks.
+#[derive(Clone, Copy)]
+struct Happened {
+    alert: Alert,
+    /// How long it had worked.
+    took: Duration,
+}
+
+/// See [`AwayData`].
+#[derive(Clone, Copy)]
+struct Away {
+    minutes: u32,
+    happened: Happened,
+    begin: u64,
+}
+
+/// Whoever was gone for less knows what they were doing.
+const AWAY: Duration = Duration::from_secs(60);
 
 /// The name by which it is remembered how far somebody got with the lessons.
 const PRACTICE: &str = "@practice";
@@ -333,6 +368,12 @@ impl Desk {
             over: false,
             counting: (0, 0),
             learned: Learned::open(data.join("learned")),
+            gone_longer: Duration::from_secs(
+                std::env::var("SEAGLASS_TEST_AWAY")
+                    .ok()
+                    .and_then(|seconds| seconds.parse().ok())
+                    .unwrap_or_default(),
+            ),
             first: false,
         };
         if !settings_file.exists() {
@@ -412,6 +453,9 @@ impl Desk {
             outcome: None,
             guided: None,
             message_at: None,
+            left: None,
+            happened: None,
+            away: None,
         }
     }
 
@@ -514,6 +558,7 @@ impl Desk {
             keep_output: settings.keep_output,
             stay_awake: settings.stay_awake,
             claude_limits: settings.claude_limits,
+            tell_away: settings.tell_away,
             keep_running: settings.keep_running,
             scrollback: settings.scrollback,
             latin_font: settings.latin_font.clone(),
@@ -846,7 +891,12 @@ impl Desk {
                 ..facts
             });
         }
+        let worked = (live.tracker.state() == State::Working).then(|| live.tracker.since());
         let alert = live.tracker.update(&facts);
+        if let Some(alert) = alert {
+            let took = worked.map_or(shell.took, |since| since.elapsed());
+            live.happened = Some(Happened { alert, took });
+        }
         let conversation = claude.and_then(|claude| {
             Some(Conversation {
                 account: claude.account.clone()?,
@@ -858,8 +908,11 @@ impl Desk {
         if conversation.is_some() {
             live.talk.clone_from(&conversation);
         }
+        let is_claude = claude.is_some();
+        live.notice_the_person(seen, self.gone_longer);
+        live.away.take_if(|_| !self.settings.tell_away);
         // What an AI is seen to do is told already.
-        let may_tell = self.settings.alerts && !seen && claude.is_none() && !elsewhere && !speaks;
+        let may_tell = self.settings.alerts && !seen && !is_claude && !elsewhere && !speaks;
         let waits_still = |at: Instant| at.elapsed() < BETWEEN_MESSAGES;
         if may_tell && live.message_at.is_some_and(waits_still) {
             // The last one of a crowd is told later.
@@ -901,12 +954,7 @@ impl Desk {
     }
 
     fn alert(&self, id: SessionId, alert: Alert, report: Option<grid::Report>) -> AlertData {
-        let (kind, code) = match alert {
-            Alert::NeedsYou => (AlertKind::NeedsYou, 0),
-            Alert::ReplyFinished => (AlertKind::ReplyFinished, 0),
-            Alert::CommandFinished => (AlertKind::CommandFinished, 0),
-            Alert::CommandFailed(code) => (AlertKind::CommandFailed, code),
-        };
+        let (kind, code) = kind_of(alert);
         let text = match alert {
             Alert::NeedsYou | Alert::ReplyFinished => {
                 report.map(|report| report.message).unwrap_or_default()
@@ -932,6 +980,7 @@ impl Desk {
             folder: project.folder.to_string_lossy().into_owned(),
             keeps: project.keeps,
             colour: project.colour,
+            folded: project.folded,
             account: (project.account.as_ref()).map_or_else(String::new, |account| {
                 account.to_string_lossy().into_owned()
             }),
@@ -951,6 +1000,8 @@ impl Desk {
             waiting: told(self.waiting()),
             elsewhere: told(self.waiting().filter(|(id, _)| hidden(*id))),
             sidebar_hidden: self.layout.window.sidebar_hidden,
+            sidebar_width: self.layout.window.sidebar_width.unwrap_or_default(),
+            others_folded: self.layout.window.others_folded,
             together: self.layout.together().iter().map(|id| id.0).collect(),
             whole: self.layout.is_whole(),
             across: self.layout.lines().across,
@@ -1017,6 +1068,48 @@ impl Desk {
         limits.collect()
     }
 
+    /// What happened in a session while the person was away.
+    pub(crate) fn away(&self, id: u32) -> AwayData {
+        let live = self.live.get(&SessionId(id));
+        let Some((live, away)) = live.and_then(|live| Some((live, live.away?))) else {
+            return AwayData::default();
+        };
+        let (kind, code) = kind_of(away.happened.alert);
+        AwayData {
+            known: true,
+            minutes: away.minutes,
+            kind,
+            code,
+            took: u32::try_from(away.happened.took.as_secs()).unwrap_or(u32::MAX),
+            line: plain(&live.command, 200),
+            begin: away.begin,
+        }
+    }
+
+    /// The person has read it, or works here again.
+    pub(crate) fn forget_away(&mut self, id: u32) {
+        if let Some(live) = self.live.get_mut(&SessionId(id)) {
+            live.away = None;
+        }
+    }
+
+    /// The last lines that a session printed.
+    pub(crate) fn last_lines(&self, id: u32) -> Vec<String> {
+        let live = self.live.get(&SessionId(id));
+        let tail = live.map_or_else(Vec::new, |live| live.session.glance().tail);
+        tail.iter().map(|line| plain(line, 200)).collect()
+    }
+
+    /// The sessions where something ended unseen, the oldest first.
+    fn unread(&self) -> impl Iterator<Item = SessionId> {
+        let mut unread: Vec<_> = (self.live.iter())
+            .filter(|(_, live)| live.tracker.unread())
+            .map(|(id, live)| (live.tracker.since(), *id))
+            .collect();
+        unread.sort_unstable();
+        unread.into_iter().map(|(_, id)| id)
+    }
+
     /// The sessions that need the person, the one waiting longest first.
     fn waiting(&self) -> impl Iterator<Item = (SessionId, Instant)> {
         let mut waiting: Vec<_> = (self.live.iter())
@@ -1057,6 +1150,8 @@ impl Desk {
                 State::Idle => StateKind::Idle,
             },
             reply: live.is_some_and(|live| live.tracker.reply()),
+            unread: live.is_some_and(|live| live.tracker.unread()),
+            away: live.is_some_and(|live| live.away.is_some()),
             claude: live.is_some_and(Live::speaks_as_claude),
             account: live
                 .filter(|live| self.accounts.len() > 1 && live.shows_claude())
@@ -1222,10 +1317,12 @@ impl Desk {
 
     /// Shows the session that waits longest. If that one shows already, the next.
     /// Says which one it is, or 0.
+    /// Goes to the session that waits longest, or else to one where something ended
+    /// that nobody has seen. Returns it, or 0.
     pub(crate) fn show_next_waiting(&mut self) -> u32 {
         let focused = self.layout.focused();
-        let other = self.waiting().find(|(id, _)| Some(*id) != focused);
-        let Some((id, _)) = other else {
+        let waiting = self.waiting().map(|(id, _)| id);
+        let Some(id) = (waiting.chain(self.unread())).find(|id| Some(*id) != focused) else {
             return 0;
         };
         self.change(|layout| layout.show(id));
@@ -2245,6 +2342,11 @@ impl Desk {
         self.change(|layout| layout.set_keeps(project, keeps));
     }
 
+    pub(crate) fn set_folded(&mut self, project: u32, folded: bool) {
+        let project = (project > 0).then_some(ProjectId(project));
+        self.change(|layout| layout.set_folded(project, folded));
+    }
+
     pub(crate) fn set_colour(&mut self, project: u32, colour: u8) {
         self.change(|layout| layout.set_colour(ProjectId(project), colour));
     }
@@ -2268,6 +2370,35 @@ impl Desk {
 }
 
 impl Live {
+    /// Follows whether the person looks at it, and what they missed.
+    fn notice_the_person(&mut self, seen: bool, longer: Duration) {
+        if !seen {
+            if self.left.is_none() {
+                self.away = None;
+                self.happened = None;
+                let size = self.talk.as_ref().and_then(|talk| {
+                    let file = file_of(&talk.account, &talk.id)?;
+                    Some(std::fs::metadata(file).ok()?.len())
+                });
+                self.left = Some(Left {
+                    at: Instant::now(),
+                    size: size.unwrap_or_default(),
+                });
+            }
+            return;
+        }
+        let Some(left) = self.left.take() else {
+            return;
+        };
+        let away = left.at.elapsed() + longer;
+        let happened = self.happened.take().filter(|_| away >= AWAY);
+        self.away = happened.map(|happened| Away {
+            minutes: u32::try_from(away.as_secs() / 60).unwrap_or(u32::MAX),
+            happened,
+            begin: left.size,
+        });
+    }
+
     fn look_at_programs(&mut self) {
         self.front = self.session.foreground();
         self.busy = !self.session.shell().marked && !self.session.programs().is_empty();
@@ -2495,6 +2626,16 @@ pub(crate) fn on_one_line(text: &str, longest: usize) -> String {
         short.push('…');
     }
     short
+}
+
+/// An alert as the window knows it, and the code of what failed.
+fn kind_of(alert: Alert) -> (AlertKind, i32) {
+    match alert {
+        Alert::NeedsYou => (AlertKind::NeedsYou, 0),
+        Alert::ReplyFinished => (AlertKind::ReplyFinished, 0),
+        Alert::CommandFinished => (AlertKind::CommandFinished, 0),
+        Alert::CommandFailed(code) => (AlertKind::CommandFailed, code),
+    }
 }
 
 /// The folder, or the nearest one above it that is still there.
@@ -3244,6 +3385,82 @@ mod tests {
             assert!(begin.elapsed() < LIMIT, "no alert");
             std::thread::sleep(Duration::from_millis(10));
         }
+    }
+
+    #[test]
+    fn what_happened_while_the_person_was_away_is_told_once() {
+        let mut room = Room::new();
+        let id = room.open("موقعي");
+        room.run_claude(id);
+        room.claude_does(id, "busy", StateKind::Working);
+        // They look at another session, and it is done meanwhile.
+        room.open("");
+        room.until("nobody looks", |room| room.live(id).left.is_some());
+        room.claude_does(id, "idle", StateKind::Finished);
+        assert!(room.data(id).unread && !room.data(id).away);
+        // Whoever was gone for a moment only knows what they did.
+        room.desk.show(id);
+        room.until("it is seen", |room| room.data(id).state == StateKind::Idle);
+        assert!(!room.data(id).unread && !room.data(id).away);
+        room.claude_does(id, "busy", StateKind::Working);
+        room.open("");
+        room.until("nobody looks", |room| room.live(id).left.is_some());
+        room.claude_does(id, "idle", StateKind::Finished);
+        let long = Duration::from_secs(5 * 60);
+        let live = room.desk.live.get_mut(&SessionId(id)).expect("it runs");
+        let left = live.left.as_mut().expect("nobody looks");
+        left.at = left.at.checked_sub(long).expect("not at the beginning");
+        room.desk.show(id);
+        room.until("it is told", |room| room.data(id).away);
+        let away = room.desk.away(id);
+        assert_eq!((away.known, away.minutes), (true, 5));
+        assert_eq!(away.kind, AlertKind::ReplyFinished);
+        room.desk.forget_away(id);
+        assert!(!room.data(id).away && !room.desk.away(id).known);
+    }
+
+    #[test]
+    fn one_key_goes_to_who_waits_and_then_to_what_is_new() {
+        let mut room = Room::new();
+        let done = room.open("موقعي");
+        room.run_claude(done);
+        room.claude_does(done, "busy", StateKind::Working);
+        let asks = room.open("");
+        room.run_claude(asks);
+        room.claude_does(done, "idle", StateKind::Finished);
+        room.open("");
+        room.claude_does(asks, "waiting", StateKind::NeedsYou);
+        assert_eq!(room.desk.show_next_waiting(), asks);
+        assert_eq!(room.desk.show_next_waiting(), done);
+        room.until("it is seen", |room| !room.data(done).unread);
+        // Seen, it is new no more. The other still waits.
+        assert_eq!(room.desk.show_next_waiting(), asks);
+    }
+
+    #[test]
+    fn a_folded_project_and_a_wide_sidebar_stay_so() {
+        let mut room = Room::new();
+        room.open("موقعي");
+        let folder = room.home().join("موقعي");
+        let project = room.desk.change(|layout| layout.add_project(&folder)).0;
+        room.desk.set_folded(project, true);
+        room.desk.set_folded(0, true);
+        room.desk.set_sidebar_width(333);
+        let room = room.again();
+        let view = room.desk.view();
+        assert!(view.projects[0].folded && view.others_folded);
+        assert_eq!(view.sidebar_width, 333);
+    }
+
+    #[test]
+    fn a_session_shows_its_last_lines_from_outside() {
+        let mut room = Room::new();
+        let id = room.open("");
+        room.type_in(id, "printf 'one\\nاثنان\\n\\nthree\\n'\n");
+        room.until("the lines", |room| {
+            let lines = room.desk.last_lines(id);
+            lines.ends_with(&["one".into(), "اثنان".into(), "three".into()])
+        });
     }
 
     #[test]

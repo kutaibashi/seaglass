@@ -32,7 +32,7 @@ struct Action
 constexpr std::array Actions{
     Action{Workspace::Act::NewSession, QT_TRANSLATE_NOOP("Library", "New session")},
     Action{Workspace::Act::Split, QT_TRANSLATE_NOOP("Library", "New session beside this one")},
-    Action{Workspace::Act::NextWaiting, QT_TRANSLATE_NOOP("Library", "Go to the session that waits longest")},
+    Action{Workspace::Act::NextWaiting, QT_TRANSLATE_NOOP("Library", "Go to the next session that waits or is done")},
     Action{Workspace::Act::AddProject, QT_TRANSLATE_NOOP("Library", "Add a project")},
     Action{Workspace::Act::Sidebar, QT_TRANSLATE_NOOP("Library", "Show or hide the sidebar")},
     Action{Workspace::Act::Rename, QT_TRANSLATE_NOOP("Library", "Rename the session")},

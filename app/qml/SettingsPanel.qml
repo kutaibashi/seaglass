@@ -875,6 +875,13 @@ Item {
                         onTurned: panel.change("claude_limits", !on)
                     }
                     Toggle {
+                        key: "awaySwitch"
+                        text: qsTr("Say what happened while you were away")
+                        note: qsTr("After a minute or more, a session where something ended tells it when you come back")
+                        on: panel.workspace.tellAway
+                        onTurned: panel.change("tell_away", !on)
+                    }
+                    Toggle {
                         key: "press_answers"
                         text: qsTr("Press Claude's answers with the mouse")
                         note: qsTr("The answers below a question become rows. A press types its number, as the key does, and nothing more.")

@@ -49,6 +49,7 @@ qt_add_qml_module(terminal
     src/terminal_view.h src/terminal_view.cpp
     src/underlines.h src/underlines.cpp
     src/tally.h src/tally.cpp
+    src/recent.h src/recent.cpp
     src/window_keys.h src/window_keys.cpp
     src/command_line.h src/command_line.cpp
     src/words.h
@@ -58,6 +59,9 @@ qt_add_qml_module(terminal
     ${system_sources}
   QML_FILES
     qml/AssistantIcon.qml
+    qml/Away.qml
+    qml/Peek.qml
+    qml/PictureTip.qml
     qml/ChangesPanel.qml
     qml/Choice.qml
     qml/Chooser.qml
@@ -257,6 +261,8 @@ add_window_test(tst_language)
 add_window_test(tst_settings)
 add_window_test(tst_beginners)
 target_compile_definitions(tst_beginners PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")
+add_window_test(tst_many)
+target_compile_definitions(tst_many PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")
 add_window_test(tst_everyday)
 add_window_test(tst_lasting)
 add_dependencies(tst_lasting seaglass)

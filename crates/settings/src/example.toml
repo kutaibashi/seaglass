@@ -36,6 +36,9 @@ stay_awake = true
 # full. For this, Claude Code is asked every five minutes while it runs
 claude_limits = true
 
+# Say what happened in a session while you were away from it.
+tell_away = true
+
 # Sessions go on when the window closes, and are there again when it opens.
 # With false, closing the window ends them
 keep_running = true

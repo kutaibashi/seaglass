@@ -159,7 +159,7 @@ private Q_SLOTS:
         // What the terminal says meanwhile stands above it.
         const auto lies = [&](QQuickItem *item) { return item->mapRectToItem(desk.view, item->boundingRect()); };
         QVERIFY(QMetaObject::invokeMethod(desk.item("toast"), "say", Q_ARG(QString, QStringLiteral("Copied")),
-                                          Q_ARG(QVariant, 60000)));
+                                          Q_ARG(QVariant, 60000), Q_ARG(QVariant, QString())));
         QTRY_VERIFY(desk.item("toast")->isVisible());
         QTRY_VERIFY(lies(desk.item("toast")).bottom() < bars().top());
         desk.workspace->advise(QStringLiteral("Something is to be known."));

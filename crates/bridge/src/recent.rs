@@ -1,0 +1,224 @@
+//! Reads the end of a conversation on a thread of its own: for a look at a session
+//! from outside, for what happened while the person was away, and for a picture
+//! they sent.
+
+use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+
+use claude::{done_since, file_of, last_words, picture};
+use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+
+use crate::desk::plain;
+use crate::ffi::RecentData;
+use crate::post::{Receiver, Sender, post};
+
+/// Of a message of the person.
+const LONGEST_MESSAGE: usize = 240;
+/// Of the end of a reply.
+const LONGEST_REPLY: usize = 420;
+
+enum What {
+    Words,
+    /// The words, and what was done from this place in the file on.
+    Since(u64),
+    Picture(u32),
+}
+
+struct Wish {
+    turn: u32,
+    account: PathBuf,
+    conversation: String,
+    what: What,
+}
+
+/// Reads what the window asks for, as long as it is there.
+pub(crate) struct Recent {
+    wishes: mpsc::Sender<Wish>,
+    answers: Receiver<RecentData>,
+}
+
+pub(crate) fn open_recent() -> std::io::Result<Box<Recent>> {
+    let (sender, answers) = post()?;
+    let (wishes, wished) = mpsc::channel();
+    std::thread::Builder::new()
+        .name("recent".into())
+        .spawn(move || work(&wished, &sender))?;
+    Ok(Box::new(Recent { wishes, answers }))
+}
+
+fn work(wished: &mpsc::Receiver<Wish>, answers: &Sender<RecentData>) {
+    while let Ok(wish) = wished.recv() {
+        // Only the newest wish counts.
+        let wish = wished.try_iter().last().unwrap_or(wish);
+        let file = file_of(&wish.account, &wish.conversation);
+        let mut answer = file
+            .and_then(|file| answer(&file, &wish.what))
+            .unwrap_or_default();
+        answer.fresh = true;
+        answer.turn = wish.turn;
+        answers.send(answer);
+    }
+}
+
+fn answer(file: &Path, what: &What) -> Option<RecentData> {
+    let mut answer = RecentData {
+        known: true,
+        ..RecentData::default()
+    };
+    if let What::Picture(number) = what {
+        let found = picture(file, *number).ok()??;
+        answer.picture = format!("data:{};base64,{}", found.kind, found.data);
+        return Some(answer);
+    }
+    let words = last_words(file).ok()?;
+    answer.asked = plain(&words.asked, LONGEST_MESSAGE);
+    answer.said = end_of(&words.said, LONGEST_REPLY);
+    if let What::Since(begin) = what {
+        let done = done_since(file, *begin).ok()?;
+        answer.files = u32::try_from(done.files.len()).unwrap_or(u32::MAX);
+        answer.commands = done.commands;
+    }
+    Some(answer)
+}
+
+/// The last paragraphs of a reply without the signs of Markdown. What matters most
+/// stands there: the result, or a question.
+fn end_of(text: &str, most: usize) -> String {
+    let mut paragraphs = vec![String::new()];
+    // Code and tables say little without the rest.
+    let mut left_out = 0;
+    for event in Parser::new_ext(text, Options::ENABLE_TABLES) {
+        match event {
+            Event::Start(Tag::CodeBlock(_) | Tag::Table(_)) => left_out += 1,
+            Event::End(TagEnd::CodeBlock | TagEnd::Table) => left_out -= 1,
+            _ if left_out > 0 => {}
+            Event::Start(Tag::Paragraph | Tag::Heading { .. } | Tag::Item) => {
+                paragraphs.push(String::new());
+            }
+            Event::Text(words) | Event::Code(words) => {
+                if let Some(last) = paragraphs.last_mut() {
+                    last.push_str(&words);
+                }
+            }
+            Event::SoftBreak | Event::HardBreak => {
+                if let Some(last) = paragraphs.last_mut() {
+                    last.push(' ');
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut kept: Vec<String> = Vec::new();
+    let mut length = 0;
+    for paragraph in paragraphs.iter().rev() {
+        let paragraph = plain(paragraph, most);
+        if paragraph.is_empty() {
+            continue;
+        }
+        length += paragraph.chars().count();
+        if length > most && !kept.is_empty() {
+            break;
+        }
+        kept.push(paragraph);
+    }
+    kept.reverse();
+    kept.join("\n")
+}
+
+impl Recent {
+    /// Asks for what was said last.
+    pub(crate) fn words(&self, turn: u32, account: &str, conversation: &str) {
+        self.wish(turn, account, conversation, What::Words);
+    }
+
+    /// The same with what was done from a place in the file on.
+    pub(crate) fn since(&self, turn: u32, account: &str, conversation: &str, begin: u64) {
+        self.wish(turn, account, conversation, What::Since(begin));
+    }
+
+    /// Asks for `[Image #number]`.
+    pub(crate) fn picture(&self, turn: u32, account: &str, conversation: &str, number: u32) {
+        self.wish(turn, account, conversation, What::Picture(number));
+    }
+
+    fn wish(&self, turn: u32, account: &str, conversation: &str, what: What) {
+        let wish = Wish {
+            turn,
+            account: account.into(),
+            conversation: conversation.to_owned(),
+            what,
+        };
+        // Without its thread, nothing is ever read.
+        let _broke = self.wishes.send(wish).is_err();
+    }
+
+    pub(crate) fn wake_fd(&self) -> i32 {
+        self.answers.wake()
+    }
+
+    pub(crate) fn take(&mut self) -> RecentData {
+        self.answers.take().unwrap_or_default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use super::*;
+
+    const ID: &str = "3f2b8c1e-0000-4000-8000-123456789abc";
+
+    #[test]
+    fn the_end_of_a_reply_is_plain_text() {
+        let reply = "# عنوان\n\nأول **الكلام** هنا.\n\n```sh\nrm -rf x\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n- بند `src/app.ts`\n\nهل أكمل\nالعمل؟";
+        assert_eq!(
+            end_of(reply, 400),
+            "عنوان\nأول الكلام هنا.\nبند src/app.ts\nهل أكمل العمل؟"
+        );
+        // From the end, and in whole paragraphs.
+        assert_eq!(end_of(reply, 20), "هل أكمل العمل؟");
+        assert_eq!(end_of("", 20), "");
+        let long = "كلمة ".repeat(100);
+        assert!(end_of(&long, 20).chars().count() <= 21);
+    }
+
+    #[test]
+    fn a_conversation_is_read_when_it_is_asked_for() {
+        let account = tempfile::tempdir().expect("a folder");
+        let folder = account.path().join("projects/x");
+        std::fs::create_dir_all(&folder).expect("made");
+        let first = concat!(
+            r#"{"type":"user","message":{"content":"أصلح الملف"}}"#,
+            "\n"
+        );
+        let talk = first.to_owned()
+            + r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Edit","input":{"file_path":"/a"}}]}}"#
+            + "\n"
+            + r#"{"type":"assistant","message":{"content":[{"type":"text","text":"**تم**."}]}}"#
+            + "\n";
+        std::fs::write(folder.join(format!("{ID}.jsonl")), &talk).expect("written");
+        let at = account.path().to_string_lossy();
+        let mut recent = open_recent().expect("it opens");
+        let answer = |recent: &mut Recent| {
+            let begin = Instant::now();
+            loop {
+                let answer = recent.take();
+                if answer.fresh || begin.elapsed() > Duration::from_secs(5) {
+                    return answer;
+                }
+                std::thread::sleep(Duration::from_millis(2));
+            }
+        };
+        recent.since(3, &at, ID, first.len() as u64);
+        let told = answer(&mut recent);
+        assert_eq!((told.turn, told.known), (3, true));
+        assert_eq!((&*told.asked, &*told.said), ("أصلح الملف", "تم."));
+        assert_eq!((told.files, told.commands), (1, 0));
+        recent.words(4, &at, "00000000-0000-4000-8000-000000000000");
+        let told = answer(&mut recent);
+        assert_eq!((told.turn, told.known), (4, false));
+        recent.picture(5, &at, ID, 1);
+        assert_eq!(answer(&mut recent).picture, "");
+    }
+}

@@ -93,6 +93,33 @@ For programs in a session, if the settings allow it:
     </message>
 </context>
 <context>
+    <name>Away</name>
+    <message>
+        <source>While you were away for %1</source>
+        <translation>في غيابك (%1)</translation>
+    </message>
+    <message>
+        <source>Files changed: %1</source>
+        <translation>الملفات المعدّلة: %1</translation>
+    </message>
+    <message>
+        <source>Commands run: %1</source>
+        <translation>الأوامر المنفّذة: %1</translation>
+    </message>
+    <message>
+        <source>Show the changes</source>
+        <translation>إظهار التغييرات</translation>
+    </message>
+    <message>
+        <source>Read the reply</source>
+        <translation>قراءة الرد</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
+    </message>
+</context>
+<context>
     <name>ChangesModel</name>
     <message>
         <source>Nothing can be read at the moment. Closing some sessions may help.</source>
@@ -619,10 +646,6 @@ For programs in a session, if the settings allow it:
         <translation>جلسة جديدة بجانب هذه</translation>
     </message>
     <message>
-        <source>Go to the session that waits longest</source>
-        <translation>انتقال إلى الجلسة الأطول انتظارًا</translation>
-    </message>
-    <message>
         <source>Add a project</source>
         <translation>إضافة مشروع</translation>
     </message>
@@ -771,6 +794,10 @@ For programs in a session, if the settings allow it:
         <translation>تكبير الجلسة لتملأ المكان، أو إظهار الجلسات الأخرى</translation>
     </message>
     <message>
+        <source>Go to the next session that waits or is done</source>
+        <translation>انتقال إلى جلسة تنتظرك أو انتهى عملها</translation>
+    </message>
+    <message>
         <source>Bring back the closed session</source>
         <translation>استعادة الجلسة المغلقة</translation>
     </message>
@@ -877,6 +904,14 @@ For programs in a session, if the settings allow it:
     <message>
         <source>This works in the main window.</source>
         <translation>هذا يعمل في النافذة الرئيسية.</translation>
+    </message>
+    <message>
+        <source>Closed: %1</source>
+        <translation>أُغلقت: %1</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>تراجع</translation>
     </message>
     <message>
         <source>Bring a session down from the top, or hide it</source>
@@ -1065,6 +1100,20 @@ For programs in a session, if the settings allow it:
     </message>
 </context>
 <context>
+    <name>Peek</name>
+    <message>
+        <source>You</source>
+        <translation>أنت</translation>
+    </message>
+</context>
+<context>
+    <name>PictureTip</name>
+    <message>
+        <source>Picture %1</source>
+        <translation>الصورة %1</translation>
+    </message>
+</context>
+<context>
     <name>Question</name>
     <message>
         <source>and %1 more</source>
@@ -1230,6 +1279,58 @@ For programs in a session, if the settings allow it:
     <message>
         <source>There is no program to run.</source>
         <translation>لا يوجد برنامج للتشغيل.</translation>
+    </message>
+</context>
+<context>
+    <name>Recent</name>
+    <message numerus="yes">
+        <source>%n min</source>
+        <translation>
+            <numerusform>أقل من دقيقة</numerusform>
+            <numerusform>دقيقة</numerusform>
+            <numerusform>دقيقتان</numerusform>
+            <numerusform>%n دقائق</numerusform>
+            <numerusform>%n دقيقة</numerusform>
+            <numerusform>%n دقيقة</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n h</source>
+        <translation>
+            <numerusform>أقل من ساعة</numerusform>
+            <numerusform>ساعة</numerusform>
+            <numerusform>ساعتان</numerusform>
+            <numerusform>%n ساعات</numerusform>
+            <numerusform>%n ساعة</numerusform>
+            <numerusform>%n ساعة</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n d</source>
+        <translation>
+            <numerusform>أقل من يوم</numerusform>
+            <numerusform>يوم</numerusform>
+            <numerusform>يومان</numerusform>
+            <numerusform>%n أيام</numerusform>
+            <numerusform>%n يومًا</numerusform>
+            <numerusform>%n يوم</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 failed</source>
+        <translation>فشل %1</translation>
+    </message>
+    <message>
+        <source>%1 failed after %2</source>
+        <translation>فشل %1، والمدة %2</translation>
+    </message>
+    <message>
+        <source>%1 is done</source>
+        <translation>انتهى %1</translation>
+    </message>
+    <message>
+        <source>%1 was done after %2</source>
+        <translation>انتهى %1، والمدة %2</translation>
     </message>
 </context>
 <context>
@@ -1636,6 +1737,14 @@ For programs in a session, if the settings allow it:
         <translation>كبيرة</translation>
     </message>
     <message>
+        <source>Say what happened while you were away</source>
+        <translation>إظهار ما حدث في غيابك</translation>
+    </message>
+    <message>
+        <source>After a minute or more, a session where something ended tells it when you come back</source>
+        <translation>إذا غبت دقيقة أو أكثر وانتهى عمل في جلسة، أخبرتك به عند عودتك</translation>
+    </message>
+    <message>
         <source>Press Claude&apos;s answers with the mouse</source>
         <translation>اختيار إجابات Claude بالفأرة</translation>
     </message>
@@ -1882,6 +1991,10 @@ For programs in a session, if the settings allow it:
 <context>
     <name>Sidebar</name>
     <message>
+        <source>folded, sessions: %1</source>
+        <translation>مطوي، عدد الجلسات: %1</translation>
+    </message>
+    <message>
         <source>New session in %1</source>
         <translation>جلسة جديدة في %1</translation>
     </message>
@@ -1892,6 +2005,10 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Settings</source>
         <translation>الإعدادات</translation>
+    </message>
+    <message>
+        <source>Width of the sidebar</source>
+        <translation>اتساع الشريط الجانبي</translation>
     </message>
     <message>
         <source>Rename</source>
@@ -1948,6 +2065,14 @@ For programs in a session, if the settings allow it:
     <message>
         <source>New session</source>
         <translation>جلسة جديدة</translation>
+    </message>
+    <message>
+        <source>List its sessions</source>
+        <translation>إظهار جلساته</translation>
+    </message>
+    <message>
+        <source>Fold</source>
+        <translation>طي الجلسات</translation>
     </message>
     <message>
         <source>Keep output for 14 days</source>
@@ -2173,6 +2298,10 @@ For programs in a session, if the settings allow it:
     <message>
         <source>%1 finished its reply in %2</source>
         <translation>أنهى %1 الرد في %2</translation>
+    </message>
+    <message>
+        <source>The program</source>
+        <translation>البرنامج</translation>
     </message>
     <message numerus="yes">
         <source>%n sessions wait for you</source>

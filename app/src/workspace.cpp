@@ -213,6 +213,7 @@ void Workspace::readSettings()
     m_keepOutput = settings.keep_output;
     m_stayAwake = settings.stay_awake;
     m_claudeLimits = settings.claude_limits;
+    m_tellAway = settings.tell_away;
     m_keepRunning = settings.keep_running;
     m_scrollback = static_cast<int>(settings.scrollback);
     // Letters of different width would leave the grid.
@@ -475,6 +476,49 @@ QString Workspace::finishedReply(int session) const
                            : tr("%1 finished its reply in %2").arg(speaker, ::isolated(place));
 }
 
+bool Workspace::runsClaude(int session) const
+{
+    const auto row = std::ranges::find(m_panes.rows(), session, &RowsModel::Row::id);
+    return row != m_panes.rows().end() && row->claude;
+}
+
+QString Workspace::speakerIn(int session) const
+{
+    const auto row = std::ranges::find(m_panes.rows(), session, &RowsModel::Row::id);
+    const QString speaker = row == m_panes.rows().end() ? QString() : speakerOf(*row);
+    return speaker.isEmpty() ? tr("The program") : speaker;
+}
+
+QString Workspace::titleOf(int session) const
+{
+    const auto row = std::ranges::find(m_panes.rows(), session, &RowsModel::Row::id);
+    return row == m_panes.rows().end() ? QString() : row->title;
+}
+
+int Workspace::projectNumberOf(int session) const
+{
+    const auto row = std::ranges::find(m_panes.rows(), session, &RowsModel::Row::id);
+    return row == m_panes.rows().end() ? 0 : row->project;
+}
+
+void Workspace::setFolded(int project, bool folded)
+{
+    m_desk->set_folded(number(project), folded);
+    look();
+}
+
+void Workspace::forgetAway(int session)
+{
+    m_desk->forget_away(number(session));
+    look();
+}
+
+void Workspace::setSidebarWidth(int width)
+{
+    m_desk->set_sidebar_width(number(width));
+    look();
+}
+
 QString Workspace::told(const Waiting &waiting, bool byName) const
 {
     if (waiting.count == 0)
@@ -511,6 +555,29 @@ void Workspace::look()
     const core::DeskView view = m_desk->view();
     std::vector<Row> rows;
     std::vector<Row> panes;
+    // What a folded project says of those in it: who needs the person comes first,
+    // then what failed or ended unseen, and then what works.
+    const auto foldUp = [&](Row &project) {
+        const auto weight = [](const core::SessionData &session) {
+            if (session.state == core::StateKind::NeedsYou)
+                return 3;
+            if (session.unread)
+                return 2;
+            return session.state == core::StateKind::Working ? 1 : 0;
+        };
+        int most = 0;
+        for (const core::SessionData &session : view.sessions) {
+            if (static_cast<int>(session.project) != project.id)
+                continue;
+            ++project.count;
+            if (project.folded && weight(session) > most) {
+                most = weight(session);
+                project.state = static_cast<int>(session.state);
+                project.word = wordFor(session.state, session.reply);
+                project.unread = session.unread;
+            }
+        }
+    };
     const auto addSessions = [&](const Row &project) {
         for (const core::SessionData &session : view.sessions) {
             if (static_cast<int>(session.project) != project.id)
@@ -538,6 +605,8 @@ void Workspace::look()
                 row.last.clear();
             row.state = static_cast<int>(session.state);
             row.word = wordFor(session.state, session.reply);
+            row.unread = session.unread;
+            row.away = session.away;
             // How far it is says more than that it works.
             if (session.state == core::StateKind::Working && session.progress >= 0) {
                 row.progress = session.progress;
@@ -554,7 +623,8 @@ void Workspace::look()
             row.since = isAlone && session.minutes == 0 ? QString() : sinceWords(session.minutes);
             const auto place = std::distance(view.sessions.data(), &session) + 1;
             row.number = place <= 9 ? static_cast<int>(place) : 0;
-            rows.push_back(row);
+            if (!project.folded)
+                rows.push_back(row);
             panes.push_back(row);
         }
     };
@@ -568,6 +638,8 @@ void Workspace::look()
         row.keeps = project.keeps;
         row.colour = project.colour;
         row.account = toQt(project.account);
+        row.folded = project.folded;
+        foldUp(row);
         rows.push_back(row);
         addSessions(row);
     }
@@ -577,6 +649,8 @@ void Workspace::look()
         row.kind = RowsModel::Kind::Other;
         const auto isAtHome = [](const auto &session) { return session.project != 0 || pathOf(session.folder) == QDir::homePath(); };
         row.title = std::ranges::all_of(view.sessions, isAtHome) ? tr("Home") : tr("Other");
+        row.folded = view.others_folded;
+        foldUp(row);
         rows.push_back(row);
         row.title.clear();
         addSessions(row);
@@ -593,6 +667,7 @@ void Workspace::look()
     m_limits = limitsOf(view.limits);
     m_focused = static_cast<int>(view.focused);
     m_sidebarHidden = view.sidebar_hidden;
+    m_sidebarWidth = static_cast<int>(view.sidebar_width);
     m_rows.become(rows);
     m_panes.become(panes);
     const auto waiting = [](const core::WaitingData &data) {

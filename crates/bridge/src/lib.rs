@@ -29,6 +29,7 @@ mod moving;
 mod page;
 mod post;
 mod reading;
+mod recent;
 mod view;
 mod watcher;
 
@@ -37,6 +38,7 @@ use differ::{Differ, open_differ};
 use library::{fit, starts_right};
 use page::page;
 use reading::{Reader, open_reader};
+use recent::{Recent, open_recent};
 
 #[allow(
     unsafe_code,
@@ -461,6 +463,10 @@ mod ffi {
         state: StateKind,
         /// What finished was a reply, not a command.
         reply: bool,
+        /// Something ended there that nobody has seen yet.
+        unread: bool,
+        /// Something happened while the person was away, see `away`.
+        away: bool,
         /// Claude Code runs in it.
         claude: bool,
         /// The command of the AI that runs in it, or empty.
@@ -497,6 +503,8 @@ mod ffi {
         keeps: bool,
         /// Counted from 1, or 0 for none.
         colour: u8,
+        /// Its sessions are not listed.
+        folded: bool,
         /// The account of Claude Code its sessions use. Empty leaves it to the
         /// shell.
         account: String,
@@ -528,6 +536,10 @@ mod ffi {
         /// Those among them that are not in front of the person.
         elsewhere: WaitingData,
         sidebar_hidden: bool,
+        /// 0 for the usual one.
+        sidebar_width: u32,
+        /// The sessions without a project are not listed.
+        others_folded: bool,
         /// Those that belong side by side, even while one hides the others.
         together: Vec<u32>,
         /// The focused one hides those beside it.
@@ -936,6 +948,40 @@ mod ffi {
         folder: String,
     }
 
+    /// What happened in a session while the person was away.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    struct AwayData {
+        known: bool,
+        /// How long they were.
+        minutes: u32,
+        kind: AlertKind,
+        /// What a command ended with.
+        code: i32,
+        /// How long it had worked, in seconds.
+        took: u32,
+        /// The command.
+        line: String,
+        /// Where the file of the conversation ended when they left.
+        begin: u64,
+    }
+
+    /// The end of a conversation.
+    #[derive(Debug, Default, Clone, PartialEq, Eq)]
+    struct RecentData {
+        fresh: bool,
+        turn: u32,
+        /// It could be read.
+        known: bool,
+        /// What the person said last, and the end of Claude's last words.
+        asked: String,
+        said: String,
+        /// How many files were written to, and commands run.
+        files: u32,
+        commands: u32,
+        /// A picture as an address that holds all of it, or empty.
+        picture: String,
+    }
+
     /// See `claude::Reply`.
     #[derive(Clone, Debug, PartialEq, Eq)]
     struct ReplyData {
@@ -1126,6 +1172,7 @@ mod ffi {
         keep_output: bool,
         stay_awake: bool,
         claude_limits: bool,
+        tell_away: bool,
         keep_running: bool,
         /// About how many lines of output a session keeps.
         scrollback: u32,
@@ -1189,6 +1236,12 @@ mod ffi {
         fn window(self: &Desk) -> WindowData;
         fn set_window(self: &mut Desk, window: WindowData);
         fn set_sidebar_hidden(self: &mut Desk, hidden: bool);
+        fn set_sidebar_width(self: &mut Desk, width: u32);
+        /// Lists the sessions of a project, or not. 0 stands for those without.
+        fn set_folded(self: &mut Desk, project: u32, folded: bool);
+        fn away(self: &Desk, id: u32) -> AwayData;
+        fn forget_away(self: &mut Desk, id: u32);
+        fn last_lines(self: &Desk, id: u32) -> Vec<String>;
 
         /// Starts the shell of a session that is in the list. If it throws,
         /// `why` says why.
@@ -1399,6 +1452,21 @@ mod ffi {
     }
 
     extern "Rust" {
+        type Recent;
+
+        fn open_recent() -> Result<Box<Recent>>;
+        /// Reads what was said last in a conversation. The answer comes later.
+        fn words(self: &Recent, turn: u32, account: &str, conversation: &str);
+        /// The same, with what was done from a place in its file on.
+        fn since(self: &Recent, turn: u32, account: &str, conversation: &str, begin: u64);
+        /// Reads a picture that the conversation calls `[Image #number]`.
+        fn picture(self: &Recent, turn: u32, account: &str, conversation: &str, number: u32);
+        /// Readable when there is an answer.
+        fn wake_fd(self: &Recent) -> i32;
+        fn take(self: &mut Recent) -> RecentData;
+    }
+
+    extern "Rust" {
         type Differ;
 
         fn open_differ() -> Result<Box<Differ>>;
@@ -1544,6 +1612,20 @@ fn trouble_of(error: &SessionError) -> ffi::TroubleData {
     ffi::TroubleData { kind, what, number }
 }
 
+impl Default for ffi::AwayData {
+    fn default() -> Self {
+        Self {
+            known: false,
+            minutes: 0,
+            kind: ffi::AlertKind::NeedsYou,
+            code: 0,
+            took: 0,
+            line: String::new(),
+            begin: 0,
+        }
+    }
+}
+
 impl Desk {
     fn start_in_window(
         &mut self,
@@ -1635,6 +1717,10 @@ impl Desk {
 
     fn set_sidebar_hidden(&mut self, hidden: bool) {
         self.change(|layout| layout.window.sidebar_hidden = hidden);
+    }
+
+    fn set_sidebar_width(&mut self, width: u32) {
+        self.change(|layout| layout.window.sidebar_width = (width > 0).then_some(width));
     }
 
     fn show(&mut self, id: u32) {

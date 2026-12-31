@@ -40,6 +40,9 @@ pub struct Project {
     /// The colour beside its name, counted from 1, or 0 for none.
     #[serde(default)]
     pub colour: u8,
+    /// Its sessions are not listed below it.
+    #[serde(default)]
+    pub folded: bool,
 }
 
 /// How many colours there are to choose from.
@@ -99,6 +102,10 @@ pub struct Window {
     pub zoomed_from: Option<f64>,
     /// The person closed the sidebar.
     pub sidebar_hidden: bool,
+    /// How wide it is, unless that was never changed.
+    pub sidebar_width: Option<u32>,
+    /// The sessions without a project are not listed.
+    pub others_folded: bool,
 }
 
 /// Where the lines between sessions side by side are.
@@ -320,6 +327,7 @@ impl Layout {
             keeps: true,
             account: None,
             colour: 0,
+            folded: false,
         });
         for place in &mut self.sessions {
             if place.project.is_none() && place.start.starts_with(folder) {
@@ -407,6 +415,18 @@ impl Layout {
     pub fn set_colour(&mut self, id: ProjectId, colour: u8) {
         if let Some(project) = self.projects.iter_mut().find(|project| project.id == id) {
             project.colour = if colour > COLOURS { 0 } else { colour };
+        }
+    }
+
+    /// Lists the sessions of a project, or not. Without one, those that have none.
+    pub fn set_folded(&mut self, id: Option<ProjectId>, folded: bool) {
+        match id {
+            None => self.window.others_folded = folded,
+            Some(id) => {
+                if let Some(project) = self.projects.iter_mut().find(|project| project.id == id) {
+                    project.folded = folded;
+                }
+            }
         }
     }
 

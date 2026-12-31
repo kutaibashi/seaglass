@@ -10,6 +10,8 @@ use ghostty_vt::terminal::{Point, PointCoordinate};
 
 /// How far up the last text is looked for.
 const ROWS: u32 = 60;
+/// So many lines are shown of a session that is looked at from outside.
+const TAIL: usize = 5;
 /// How far above the end the box of Claude Code can begin.
 const BOX: usize = 24;
 
@@ -21,6 +23,8 @@ pub struct Glance {
     pub branch: String,
     /// The last line with something to read.
     pub line: String,
+    /// The last few of them, that one among them.
+    pub tail: Vec<String>,
 }
 
 /// The branch of the repository around a folder.
@@ -56,8 +60,8 @@ fn read(file: &Path) -> Option<String> {
     fs::read_to_string(file).ok()
 }
 
-/// The last line above `end`, a row of all of the output, or above its end.
-pub(crate) fn last_line(
+/// The last lines above `end`, a row of all of the output, or above its end.
+pub(crate) fn last_lines(
     terminal: &Terminal,
     end: Option<u32>,
 ) -> Result<String, ghostty_vt::Error> {
@@ -76,13 +80,13 @@ pub(crate) fn last_line(
         .with_selection(&some);
     let bytes = terminal.format_selection_alloc(options)?;
     Ok(bytes.map_or_else(String::new, |bytes| {
-        said_last(&String::from_utf8_lossy(&bytes)).to_owned()
+        String::from_utf8_lossy(&bytes).into_owned()
     }))
 }
 
-/// The last line that says something, above the box of Claude Code if it is
+/// The last lines that say something, above the box of Claude Code if it is
 /// there: what stands in it and below is the same all the time.
-fn said_last(text: &str) -> &str {
+pub(crate) fn said_last(text: &str) -> Vec<String> {
     let lines: Vec<&str> = text.trim_end().lines().collect();
     let is_edge = |line: &&str| line.trim_start().starts_with("──────────");
     let near = lines.len().saturating_sub(BOX);
@@ -92,13 +96,19 @@ fn said_last(text: &str) -> &str {
         _ => lines.len(),
     };
     let says = |line: &&&str| line.chars().any(char::is_alphanumeric);
-    let last = lines[..end].iter().rfind(says);
-    last.map_or("", |line| line.trim())
+    let last = lines[..end].iter().rev().filter(says).take(TAIL);
+    let mut last: Vec<String> = last.map(|line| line.trim().to_owned()).collect();
+    last.reverse();
+    last
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn last_of(text: &str) -> String {
+        said_last(text).pop().unwrap_or_default()
+    }
 
     #[test]
     fn the_branch_is_read_from_the_repository_around() {
@@ -127,9 +137,9 @@ mod tests {
     fn the_box_of_claude_says_nothing() {
         let edge = "─".repeat(40);
         let claude = format!("● Done.\n\n✻ Baked for 3s\n\n{edge}\n❯ \n{edge}\n  ? for help\n");
-        assert_eq!(said_last(&claude), "✻ Baked for 3s");
-        assert_eq!(said_last("one\n  two \n\n ---\n"), "two");
-        assert_eq!(said_last(&format!("a title\n{edge}\nthe text")), "the text");
-        assert_eq!(said_last(""), "");
+        assert_eq!(last_of(&claude), "✻ Baked for 3s");
+        assert_eq!(last_of("one\n  two \n\n ---\n"), "two");
+        assert_eq!(last_of(&format!("a title\n{edge}\nthe text")), "the text");
+        assert_eq!(last_of(""), "");
     }
 }
