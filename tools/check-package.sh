@@ -38,7 +38,7 @@ printf '%s\n' fonts-ibm-plex libqt6quick6 libkf6windowsystem6 qml6-module-qtquic
     qml6-module-qtquick-dialogs qt6-wayland | grep -vxFf build/package-check/needs > "$said"
 [ ! -s "$said" ]
 result "it says what it needs"
-apt-get --simulate install "./$package" > "$said" 2>&1
+apt-get --simulate --reinstall install "./$package" > "$said" 2>&1
 grep -q '^Inst seaglass' "$said" && ! grep '^Inst' "$said" | grep -qv seaglass &&
     ! grep '^Remv' "$said" | grep -qv '^Remv arabic-terminal '
 result "it can be installed here, brings nothing else along, and replaces only what it was called before"

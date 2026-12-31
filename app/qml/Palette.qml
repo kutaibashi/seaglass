@@ -6,7 +6,8 @@ import Seaglass
 /// Finds anything there is, and goes there or does it. The bar at the upper edge
 /// opens into it, and beside the list stands what the current row holds.
 Item {
-    id: palette
+    // Not "palette": texts have one of their own since Qt 6.12.
+    id: finder
 
     required property Workspace workspace
     /// The page of the settings, which are found here, too.
@@ -72,26 +73,26 @@ Item {
     Library {
         id: library
 
-        workspace: palette.workspace
+        workspace: finder.workspace
         accent: Look.focus
-        onAsked: act => palette.asked(act)
-        onBlanksAsked: line => palette.blanksAsked(line)
-        onKeepingAsked: line => palette.keepingAsked(line)
-        onMessageAsked: words => palette.messageAsked(words)
-        onDone: palette.close()
-        onReadingAsked: (session, account, conversation, folder) => palette.readingAsked(session, account, conversation, folder)
-        onStartAsked: words => palette.startAsked(words)
-        onSettingPressed: key => palette.settings.press(key)
-        onSettingAsked: key => palette.settings.show(key)
+        onAsked: act => finder.asked(act)
+        onBlanksAsked: line => finder.blanksAsked(line)
+        onKeepingAsked: line => finder.keepingAsked(line)
+        onMessageAsked: words => finder.messageAsked(words)
+        onDone: finder.close()
+        onReadingAsked: (session, account, conversation, folder) => finder.readingAsked(session, account, conversation, folder)
+        onStartAsked: words => finder.startAsked(words)
+        onSettingPressed: key => finder.settings.press(key)
+        onSettingAsked: key => finder.settings.show(key)
         onCurrentChanged: Qt.callLater(list.reveal)
         onKindChanged: kinds.reveal()
     }
     Connections {
-        target: palette.workspace
-        enabled: palette.visible
+        target: finder.workspace
+        enabled: finder.visible
 
         function onSettingsChanged() {
-            Qt.callLater(palette.learn);
+            Qt.callLater(finder.learn);
         }
     }
     function learn() {
@@ -104,21 +105,21 @@ Item {
         cursorShape: Qt.ArrowCursor
         hoverEnabled: true
         acceptedButtons: Qt.AllButtons
-        onPressed: palette.close()
+        onPressed: finder.close()
         onWheel: wheel => wheel.accepted = true
     }
     Rectangle {
         id: card
 
-        readonly property real whole: Math.min(palette.width - (palette.width > 800 ? 40 : 2 * Look.gap), 1040)
-        readonly property real tall: Math.min(palette.height - 2 * Look.gap - 8, 640)
+        readonly property real whole: Math.min(finder.width - (finder.width > 800 ? 40 : 2 * Look.gap), 1040)
+        readonly property real tall: Math.min(finder.height - 2 * Look.gap - 8, 640)
         /// How much of the way from the bar it has come.
         property real grown: 1
 
         objectName: "paletteCard"
-        x: palette.barX + ((palette.width - whole) / 2 - palette.barX) * grown
+        x: finder.barX + ((finder.width - whole) / 2 - finder.barX) * grown
         y: 8
-        width: palette.barWidth + (whole - palette.barWidth) * grown
+        width: finder.barWidth + (whole - finder.barWidth) * grown
         height: 36 + (tall - 36) * grown
         radius: Look.page
         // It lies over text, which must not shine through.
@@ -142,7 +143,7 @@ Item {
             anchors.fill: parent
             cursorShape: Qt.ArrowCursor
             acceptedButtons: Qt.AllButtons
-            onPressed: palette.takeFocus()
+            onPressed: finder.takeFocus()
         }
         Item {
             id: content
@@ -172,7 +173,7 @@ Item {
                 Keys.onPressed: event => {
                     switch (event.key) {
                     case Qt.Key_Escape:
-                        palette.close();
+                        finder.close();
                         break;
                     case Qt.Key_Return:
                     case Qt.Key_Enter:
@@ -316,7 +317,7 @@ Item {
                             function choose() {
                                 kinds.turned.restart();
                                 library.kind = index;
-                                palette.takeFocus();
+                                finder.takeFocus();
                             }
 
                             Row {
@@ -360,7 +361,7 @@ Item {
                 visible: kinds.width - row.width > width + 40
                 color: Look.dim
                 font.pixelSize: 14
-                text: palette.workspace.isolated("Tab")
+                text: finder.workspace.isolated("Tab")
             }
             Rectangle {
                 y: field.height + kinds.height
@@ -393,8 +394,8 @@ Item {
                 objectName: "foundList"
                 anchors.left: parent.left
                 y: field.height + kinds.height + 1
-                width: palette.wide ? Math.round(parent.width * 0.528) : parent.width
-                height: parent.height - y - (palette.wide ? 0 : foot.height)
+                width: finder.wide ? Math.round(parent.width * 0.528) : parent.width
+                height: parent.height - y - (finder.wide ? 0 : foot.height)
                 contentHeight: all.height
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -468,29 +469,29 @@ Item {
                 }
             }
             Rectangle {
-                x: palette.wide ? (list.x > 0 ? list.x - 1 : list.width) : 0
+                x: finder.wide ? (list.x > 0 ? list.x - 1 : list.width) : 0
                 y: list.y
                 width: 1
                 height: parent.height - y
-                visible: palette.wide
+                visible: finder.wide
                 color: Look.button
             }
             FoundPreview {
                 id: preview
 
-                workspace: palette.workspace
+                workspace: finder.workspace
                 library: library
-                searching: palette.visible
+                searching: finder.visible
                 onPicked: (key, value) => {
-                    palette.settings.pick(key, value);
-                    palette.takeFocus();
+                    finder.settings.pick(key, value);
+                    finder.takeFocus();
                 }
 
                 anchors.right: parent.right
                 y: list.y
                 width: parent.width - list.width - 1
                 height: parent.height - y - foot.height
-                visible: palette.wide
+                visible: finder.wide
             }
             // What can be done with it, each with its key.
             Item {
@@ -500,7 +501,7 @@ Item {
 
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                width: palette.wide ? preview.width : parent.width
+                width: finder.wide ? preview.width : parent.width
                 height: deeds.length > 0 ? buttons.height + 20 : 0
 
                 Rectangle {
@@ -529,7 +530,7 @@ Item {
                             strong: index === 0
                             font.pixelSize: 15
                             text: modelData.text
-                            keys: palette.workspace.isolated(modelData.keys)
+                            keys: finder.workspace.isolated(modelData.keys)
                             onClicked: library.act(modelData.deed)
                         }
                     }
@@ -566,7 +567,7 @@ Item {
         required property bool failed
         readonly property bool isCurrent: index === library.current
         /// Without a preview it says itself why it fits.
-        readonly property bool twoLines: line !== "" && !palette.wide && group !== Library.Group.Files
+        readonly property bool twoLines: line !== "" && !finder.wide && group !== Library.Group.Files
         readonly property real body: twoLines ? 60 : 38
         readonly property bool hasSign: state_ >= 0 || assistant !== "" || group === Library.Group.Commands
 
@@ -691,7 +692,7 @@ Item {
                 }
                 Fact {
                     objectName: "foundKeys"
-                    text: found.keys ? palette.workspace.isolated(found.keys) : ""
+                    text: found.keys ? finder.workspace.isolated(found.keys) : ""
                 }
                 Fact {
                     objectName: "foundNote"
