@@ -49,7 +49,7 @@ begin() {
     local many
     many=$(cat ~/many 2> /dev/null)
     echo $((many + 1)) > ~/many
-    talk=$(printf '0199c001-0000-7000-8000-%012d' $((many + 1)))
+    talk=$(printf '0199c002-0000-7000-8000-%012d' $((many + 1)))
     name_file
     [[ $who = codex ]] && line "{\"timestamp\":\"$(now)\",\"type\":\"session_meta\",\"payload\":{\"cwd\":\"$PWD\",\"source\":\"vscode\",\"originator\":\"codex-tui\"}}"
 }

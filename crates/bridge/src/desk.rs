@@ -52,7 +52,7 @@ use crate::rows::words;
 use crate::servers::{Server, server_of, servers};
 use crate::watcher::{Known, Watched, Watcher};
 use crate::ways::Ways;
-use crate::whose::Runs;
+use crate::whose::{Runs, without_signs};
 use crate::{Session, usual_shell};
 
 /// A shell that ends sooner than this never worked, and its words matter.
@@ -2967,7 +2967,7 @@ impl Live {
         let began = processes::started(process).unwrap_or(i64::MAX);
         runs.worked = self.session.worked().filter(|at| seconds_of(*at) >= began);
         runs.title = if assistant == Assistant::Codex {
-            plain(&self.session.title(), LONGEST_TITLE)
+            plain(without_signs(&self.session.title()), LONGEST_TITLE)
         } else {
             let report = self.session.status();
             report.map_or_else(String::new, |report| plain(&report.title, 100))
@@ -4815,8 +4815,15 @@ mod tests {
         }
     }
 
+    /// Others than those of the calls. All tests see the programs of each other, and
+    /// nowhere else do two conversations have one name.
+    const CHATS: [&str; 2] = [
+        "0199c002-0000-7000-8000-000000000001",
+        "0199c002-0000-7000-8000-000000000002",
+    ];
+
     fn held(command: &str, number: usize) -> Option<(String, String)> {
-        Some((command.into(), CALLED[number - 1].into()))
+        Some((command.into(), CHATS[number - 1].into()))
     }
 
     #[test]
@@ -4909,7 +4916,7 @@ mod tests {
                 (OfferKind::Talk, "Mend the gate")
             );
             room.desk.accept(id);
-            let line = format!("{line} {}", CALLED[0]);
+            let line = format!("{line} {}", CHATS[0]);
             room.until("it runs", |room| {
                 room.live(id).session.shell().running.as_deref() == Some(&line)
             });
@@ -4956,7 +4963,7 @@ mod tests {
         room.until("its conversation", |room| room.held(id) == held("codex", 1));
         room.type_in(id, "quit\n");
         room.until("a prompt", |room| room.live(id).session.shell().at_prompt);
-        room.type_in(id, &format!("codex resume {}\n", CALLED[0]));
+        room.type_in(id, &format!("codex resume {}\n", CHATS[0]));
         room.until("the same one", |room| {
             room.data(id).talks && room.held(id) == held("codex", 1)
         });
@@ -4985,15 +4992,15 @@ mod tests {
         room.until("its conversation", |room| room.held(id) == held("codex", 1));
         room.type_in(id, "quit\n");
         room.until("a prompt", |room| room.live(id).session.shell().at_prompt);
-        room.type_in(id, &format!("codex resume {}\n", CALLED[0]));
+        room.type_in(id, &format!("codex resume {}\n", CHATS[0]));
         room.until("the same one", |room| {
             room.data(id).talks && room.held(id) == held("codex", 1)
         });
         // Another one begins in it. Then it is put aside with Ctrl+Z.
         room.type_in(id, "new\n");
         room.until("none", |room| room.held(id).is_none());
-        // Nobody asks twice within a moment, and the stand-in is slow on a busy computer.
-        std::thread::sleep(Duration::from_millis(1500));
+        // Nobody asks twice within a moment.
+        std::thread::sleep(Duration::from_millis(500));
         room.type_in(id, "ask And the fence\n");
         room.until("the other one", |room| room.held(id) == held("codex", 2));
         for _ in 0..2 {

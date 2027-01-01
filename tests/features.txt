@@ -897,6 +897,7 @@ It is known which conversation runs in which session, and where that is not cert
     core term::session when_a_program_began_to_work_is_known
     core term::session an_answer_to_its_question_is_no_new_beginning
     core bridge desk::codex_keeps_its_conversation_while_it_asks
+    core bridge whose::a_new_one_is_known_before_it_has_a_name
     core bridge desk::what_was_put_aside_is_still_known_when_it_is_in_front_again
     core bridge desk::another_ai_in_the_session_does_not_answer_with_the_words_of_codex
 A session has the title of its conversation and says what was said last

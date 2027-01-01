@@ -59,6 +59,8 @@ struct Held {
     looks: Option<(SystemTime, Instant)>,
     /// The title that was compared last.
     title: String,
+    /// The last turn before a title that names no conversation.
+    turn_before: Option<SystemTime>,
     /// Its titles name conversations.
     fits: bool,
     /// What stands behind the title of a conversation.
@@ -93,6 +95,7 @@ impl Whose {
                     worked: None,
                     looks: None,
                     title: String::new(),
+                    turn_before: None,
                     fits: false,
                     place: String::new(),
                     holds: false,
@@ -130,8 +133,13 @@ impl Held {
                 self.name = name;
                 self.worked = Some(at);
                 self.looks = None;
-                // It is compared with this one.
-                self.title.clear();
+                // A new one has no name yet when it is asked for the first time.
+                let is_new =
+                    self.title == one.title && self.names_none(one) && self.turn_before != Some(at);
+                if !is_new {
+                    // It is compared with this one.
+                    self.title.clear();
+                }
             }
         }
         if one.title != self.title {
@@ -140,30 +148,38 @@ impl Held {
         }
     }
 
+    /// Whether the title says that the conversation has no name. That of Codex has
+    /// only the place then.
+    fn names_none(&self, one: &Runs) -> bool {
+        match one.assistant {
+            Assistant::Codex => one.title == self.place && !self.place.is_empty(),
+            _ => one.title.trim().is_empty(),
+        }
+    }
+
     /// What the title says about the conversation. People can choose what stands in
     /// it, so it counts only once it has named one.
     fn compare(&mut self, one: &Runs) {
-        let title = match one.assistant {
-            // Then something else stands in front of the name.
-            Assistant::Codex if told_by(&one.title) == Told::Asks => return,
-            Assistant::Codex => match without_sign(&one.title).rsplit_once(BETWEEN) {
-                Some((title, place)) => {
-                    place.clone_into(&mut self.place);
-                    title.trim()
-                }
-                // Without a conversation, only the place stands there.
-                None if without_sign(&one.title) == self.place && !self.place.is_empty() => "",
-                None => return,
-            },
-            _ => one.title.trim(),
-        };
-        if title.is_empty() {
+        if self.names_none(one) {
+            self.turn_before = one.worked;
             if self.fits {
                 // Another one begins.
                 self.name = None;
             }
             return;
         }
+        let title = match one.assistant {
+            // Then something else stands in front of the name.
+            Assistant::Codex if told_by(&one.title) == Told::Asks => return,
+            Assistant::Codex => match one.title.rsplit_once(BETWEEN) {
+                Some((title, place)) => {
+                    place.clone_into(&mut self.place);
+                    title.trim()
+                }
+                None => return,
+            },
+            _ => one.title.trim(),
+        };
         if one.assistant != Assistant::Codex {
             // It finds its titles itself, and they change.
             self.fits = true;
@@ -202,11 +218,12 @@ impl Held {
     }
 }
 
-/// The title of Codex without the sign that turns while it works.
-fn without_sign(title: &str) -> &str {
-    let title = title.trim_start();
-    let sign = |sign| ('\u{2800}'..='\u{28ff}').contains(&sign);
-    title.strip_prefix(sign).unwrap_or(title).trim_start()
+/// The title of Codex without the signs before it: one turns while it works, and one
+/// stands there while it listens.
+pub(crate) fn without_signs(title: &str) -> &str {
+    title.trim_start_matches(|sign: char| {
+        sign.is_whitespace() || sign == '●' || ('\u{2800}'..='\u{28ff}').contains(&sign)
+    })
 }
 
 /// Whether a title is the name of a conversation, or its beginning where that is long.
@@ -571,6 +588,36 @@ mod tests {
         room.names(&[(1, "First"), (2, "Two")]);
         assert_eq!(room.titled("First | site"), Some(1));
         assert_eq!(room.titled("Question 3 | site"), None);
+    }
+
+    #[test]
+    fn the_signs_of_codex_are_no_part_of_its_title() {
+        for title in ["site", "⠋ site", "⠹  site", "● site", "● ⠋ site"] {
+            assert_eq!(without_signs(title), "site");
+        }
+        let asks = "[ ! ] Action Required | site";
+        assert_eq!(without_signs(asks), asks);
+    }
+
+    #[test]
+    fn a_new_one_is_known_before_it_has_a_name() {
+        let mut room = Room::new(Assistant::Codex, 1);
+        room.writes(1, SITE, "vscode", &[1_000]);
+        room.works(1, 1_010);
+        assert_eq!(room.titled("Question 1 | site"), Some(1));
+        assert_eq!(room.titled("site"), None);
+        room.writes(2, SITE, "vscode", &[60_000]);
+        room.works(1, 60_010);
+        for _ in 0..2 {
+            assert_eq!(room.one(), Some(2));
+        }
+        assert_eq!(room.titled("Question 2 | site"), Some(2));
+        // A turn from before the next one is noted only when that has begun.
+        room.works(1, 90_010);
+        assert_eq!(room.one(), Some(2));
+        assert_eq!(room.titled("site"), None);
+        room.writes(2, SITE, "vscode", &[60_000, 90_000]);
+        assert_eq!(room.one(), None);
     }
 
     #[test]
