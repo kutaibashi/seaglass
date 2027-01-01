@@ -62,7 +62,9 @@ result "the entry in the menu"
 appstreamcli validate --no-net /usr/share/metainfo/io.github.kutaibashi.Seaglass.metainfo.xml > "$said" 2>&1
 result "the description for software centres"
 for voice in english.tzf.gz arabic.tzf.gz tongues.bin.gz pauses.onnx.gz; do
-    cmp "third-party/voices/$voice" "/usr/share/seaglass/voice/$voice" 2>&1
+    # Fedora takes the date out of what is packed so.
+    ours=$(gzip -dc "third-party/voices/$voice" | sha256sum)
+    [ "$(gzip -dc "/usr/share/seaglass/voice/$voice" | sha256sum)" = "$ours" ] || echo "$voice"
 done > "$said"
 [ ! -s "$said" ]
 result "what understands speech is there"
