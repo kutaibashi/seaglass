@@ -20,7 +20,8 @@
 
 Seaglass keeps your sessions in projects and shows which one is working, which one failed and which one is waiting for you.
 Sessions go on when you close the window, and after a restart everything is back where it was. It also draws Arabic the way
-it is read, in every program, without a plugin or a setting.
+it is read, in every program, without a plugin or a setting. And you can [type by speaking](#type-by-speaking), in English or
+Arabic, without the internet.
 
 It is written in Rust, C++ and QML, and uses the engine of [Ghostty](https://ghostty.org) to understand what
 programs print. There are no accounts and no telemetry.
@@ -90,6 +91,7 @@ same lines in two of them and in Seaglass:
 - **Searching.** Typing احمد also finds أحمد, and vowel marks make no difference.
 - **Programs.** Claude Code's messages, lists, tables and questions read correctly. So does Arabic in Vim, which sends its
   letters in a form that has to be put together again first.
+- **Speaking.** You can [speak instead of typing](#type-by-speaking), in standard Arabic, without the internet.
 - **Interface.** The window itself can be in Arabic, with everything mirrored. It follows the language of your desktop.
 
 When Seaglass puts a paragraph on the wrong side, `Ctrl+Shift+X` moves it to the other one. [How Seaglass shows
@@ -105,6 +107,8 @@ Arabic](docs/arabic.md) has the exact rules, which may also help people who work
 
 تحافظ أسماء الملفات والمسارات والأرقام على ترتيبها داخل الجملة، ولا تتحرك حدود الجداول ولا أعمدتها. انقر وسط كلمة عربية فينتقل المؤشر إليها، واكتب «احمد» في البحث فتجد «أحمد» أيضًا. والنص الذي تنسخه هو النص الأصلي حرفًا حرفًا، مهما كان شكله على الشاشة.
 
+ويمكنك أن تتكلم بدل أن تكتب: شغّل «الكتابة بالكلام» من الإعدادات، ثم اضغط زر الميكروفون وتكلم بالفصحى، فيظهر كلامك نصًا حيث كنت تكتب. يعمل ذلك على جهازك من دون إنترنت، ولا يُحفظ صوتك.
+
 الواجهة نفسها متاحة بالعربية ومن اليمين إلى اليسار، وتتبع لغة سطح المكتب، والاختصارات كلها تعمل حين تكون لوحة المفاتيح على العربية. وإذا ظهرت فقرة في الجهة الخطأ، فاضغط `Ctrl+Shift+X` لتنقلها إلى الجهة الأخرى.
 
 إن وجدت خطأً في عرض العربية، [فأخبرنا به](https://github.com/kutaibashi/seaglass/issues/new/choose) وأرفق النص نفسه مع صورة. ولك أن تكتب بالعربية.
@@ -119,6 +123,17 @@ Each session shows the icon of the AI that works in it, the account it uses and 
 while you are looking elsewhere, the bar at the top turns amber, and a click takes you there. Seaglass recognises Claude Code,
 Codex, Antigravity, Gemini, Copilot, OpenCode, Cursor and Qwen. Claude Code has the most support, because Seaglass can also
 read its conversations; the others show what they report to the terminal.
+
+### Type by speaking
+
+Press the microphone at the top of a session, or hold `Ctrl+Shift+Space`, and say what you want to type. The words show while
+you speak and land where you were typing. Nothing is sent until you press `Enter`.
+
+It understands English and Arabic and finds out which one you speak. English works best; of Arabic, it understands the standard
+language (فصحى) better than dialects. Everything happens on your computer, without the internet, and what you say is not kept.
+You turn it on in the settings, under "Text and language". So far it has been tried with a real microphone on Ubuntu only.
+
+![Spoken words appear in a small box over the session, and the microphone button is at the top](docs/pictures/speaking.webp)
 
 ### New to terminals
 
