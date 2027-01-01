@@ -1,5 +1,6 @@
 //! Conversations of Codex. It calls their files "rollouts".
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use claude::{Deed, seconds};
@@ -61,13 +62,42 @@ pub(crate) fn held_in(file: &Path) -> Option<(PathBuf, String)> {
     Some((sessions.parent()?.to_owned(), id))
 }
 
+/// It lists them with the title it shows, by now. The last line about one counts.
+pub(crate) fn titles(home: &Path) -> HashMap<String, String> {
+    let lines = std::fs::read(home.join("session_index.jsonl")).unwrap_or_default();
+    let lines = lines.split(|byte| *byte == b'\n');
+    lines
+        .filter_map(|line| {
+            let line: Value = serde_json::from_slice(line).ok()?;
+            let word = |name: &str| Some(line[name].as_str()?.trim().to_owned());
+            Some((word("id")?, word("thread_name")?))
+        })
+        .filter(|(_, title)| !title.is_empty())
+        .collect()
+}
+
+/// How much is used, as Codex tells it itself: what it always needs counts neither
+/// as used nor as room.
+fn full(info: &Value) -> Option<u8> {
+    const ALWAYS: i64 = 12_000;
+    let held = info["last_token_usage"]["total_tokens"].as_i64()?;
+    let room = info["model_context_window"].as_i64()? - ALWAYS;
+    if room <= 0 {
+        return None;
+    }
+    let used = (held - ALWAYS).clamp(0, room);
+    // Rounded.
+    u8::try_from((used * 200 + room) / (room * 2)).ok()
+}
+
 pub(crate) fn take(talk: &mut Talk, _open: &mut Open, line: &[u8]) {
-    const WANTED: [&str; 6] = [
+    const WANTED: [&str; 7] = [
         r#""session_meta""#,
         r#""item_completed""#,
         r#""task_started""#,
         r#""task_complete""#,
         r#""turn_aborted""#,
+        r#""token_count""#,
         r#""error""#,
     ];
     let has = |word: &&str| memmem::find(line, word.as_bytes()).is_some();
@@ -98,6 +128,10 @@ pub(crate) fn take(talk: &mut Talk, _open: &mut Open, line: &[u8]) {
         }
         (Some("event_msg"), Some("error")) => {
             word("message").trim().clone_into(&mut talk.trouble);
+        }
+        (Some("event_msg"), Some("token_count")) => {
+            talk.full = full(&about["info"]).or(talk.full);
+            return;
         }
         (Some("event_msg"), Some("item_completed")) => item(talk, at, &about["item"]),
         _ => return,
@@ -132,6 +166,7 @@ fn item(talk: &mut Talk, at: i64, item: &Value) {
         about: about.trim().to_owned(),
         purpose: String::new(),
         failed: matches!(word("status"), "failed" | "declined"),
+        file: None,
     };
     let steps = match word("type") {
         "UserMessage" => return talk.ask(at, &texts()),
@@ -140,7 +175,10 @@ fn item(talk: &mut Talk, at: i64, item: &Value) {
         "ImageView" => vec![did(Deed::Look, &file_name(word("path")))],
         "FileChange" => changed(&item["changes"])
             .iter()
-            .map(|file| did(Deed::Change, &file_name(file)))
+            .map(|file| Did {
+                file: Some(file.into()),
+                ..did(Deed::Change, &file_name(file))
+            })
             .collect(),
         "McpToolCall" => vec![did(Deed::Tool, &word("tool").replace('_', " "))],
         "WebSearch" => vec![did(Deed::LookUp, word("query"))],

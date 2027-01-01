@@ -7,10 +7,10 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use assistants::Assistant;
-use claude::lines_in;
+use claude::{Speaker, lines_in};
 use ruzstd::decoding::StreamingDecoder;
 
-use crate::{Name, Talk, antigravity, claude_code, codex};
+use crate::{By, Name, Piece, Talk, Words, antigravity, claude_code, codex};
 
 /// What is not over yet, by the name the program gave it, with its place in the
 /// conversation.
@@ -74,7 +74,8 @@ impl Reader {
         }
         let take = take_of(self.assistant);
         let (talk, open) = (&mut self.talk, &mut self.open);
-        let line = |line: &[u8], _: u64| {
+        let line = |line: &[u8], after: u64| {
+            talk.place = after;
             take(talk, open, line);
             true
         };
@@ -84,9 +85,108 @@ impl Reader {
             file.seek(SeekFrom::Start(self.read))?;
             lines_in(BufReader::with_capacity(256 * 1024, file), self.read, line)?
         };
+        self.talk.open = self.open.values().flatten().min().copied();
         self.stamp = stamp;
         Ok(true)
     }
+
+    /// What is known of it, without following it any longer.
+    #[must_use]
+    pub fn into_talk(self) -> Talk {
+        self.talk
+    }
+}
+
+/// A piece of a conversation's record.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Part {
+    /// What was said and done, in order.
+    pub pieces: Vec<Piece>,
+    /// The folder it works in, if this part tells.
+    pub folder: Option<PathBuf>,
+    /// What it is about, if this part tells.
+    pub title: Option<String>,
+    /// Who began it. Only the beginning tells.
+    pub by: By,
+    /// Where to go on reading.
+    pub read: u64,
+}
+
+/// Reads a conversation from a place in its record on, about `most` bytes of it and
+/// at least one line. Only whole lines count. At the end, `read` stays where it was.
+/// A packed record is read whole, if it wasn't before.
+///
+/// # Errors
+///
+/// When it can't be read.
+pub fn read_from(name: &Name, file: &Path, begin: u64, most: u64) -> io::Result<Part> {
+    if name.assistant == Assistant::Claude {
+        let part = claude::read_from(file, begin, most)?;
+        let piece = |piece: claude::Piece| {
+            let words = Words {
+                at: piece.at,
+                text: piece.text,
+                place: 0,
+            };
+            match piece.by {
+                Speaker::Person => Piece::Asked(words),
+                Speaker::Claude => Piece::Said(words),
+            }
+        };
+        return Ok(Part {
+            pieces: part.pieces.into_iter().map(piece).collect(),
+            folder: part.folder,
+            title: part.title,
+            by: By::Unknown,
+            read: part.read,
+        });
+    }
+    let (talk, read) = if is_packed(file) {
+        let size = std::fs::metadata(file)?.len();
+        if begin >= size {
+            (Talk::default(), begin)
+        } else {
+            (after(name.assistant, file, 0, u64::MAX)?.0, size)
+        }
+    } else {
+        after(name.assistant, file, begin, most)?
+    };
+    Ok(Part {
+        pieces: talk.pieces,
+        folder: talk.folder,
+        title: None,
+        by: if begin == 0 { talk.by } else { By::Unknown },
+        read,
+    })
+}
+
+/// What a record tells behind a place, about `most` bytes of it, and where that ends.
+/// The place counts as if it were not packed.
+pub(crate) fn after(
+    assistant: Assistant,
+    file: &Path,
+    begin: u64,
+    most: u64,
+) -> io::Result<(Talk, u64)> {
+    let (mut talk, mut open) = (Talk::default(), Open::new());
+    let take = take_of(assistant);
+    let end = begin.saturating_add(most);
+    let line = |line: &[u8], after: u64| {
+        if after > begin {
+            talk.place = after;
+            take(&mut talk, &mut open, line);
+        }
+        after < end
+    };
+    let mut opened = File::open(file)?;
+    let read = if is_packed(file) {
+        lines_in(unpacked(opened)?, 0, line)?
+    } else {
+        opened.seek(SeekFrom::Start(begin))?;
+        lines_in(BufReader::with_capacity(256 * 1024, opened), begin, line)?
+    };
+    talk.open = open.values().flatten().min().copied();
+    Ok((talk, read))
 }
 
 /// When a conversation began, in seconds since 1970, without reading all of it. 0

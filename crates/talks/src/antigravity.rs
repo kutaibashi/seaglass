@@ -126,6 +126,7 @@ fn step(call: &Value, at: i64) -> Option<Did> {
     let words = &call["args"];
     let word = |name: &str| words[name].as_str().unwrap_or_default().trim();
     let file = |name: &str| file_name(word(name));
+    let mut changed = None;
     let (deed, about) = match call["name"].as_str()? {
         "run_command" => (Deed::Command, word("CommandLine").to_owned()),
         "read_file" if words["ImageOptions"].is_object() || is_picture(word("Path")) => {
@@ -137,8 +138,10 @@ fn step(call: &Value, at: i64) -> Option<Did> {
         "generate_image" => (Deed::Draw, word("ImageName").to_owned()),
         "replace_file_content" | "write_to_file" | "write_file" | "edit_file" => {
             let named = ["TargetFile", "Path", "AbsolutePath"];
-            let named = named.iter().map(|name| file(name));
-            (Deed::Change, { named }.find(|name| !name.is_empty())?)
+            let path = named.iter().map(|name| word(name));
+            let path = { path }.find(|path| !path.is_empty())?;
+            changed = Some(PathBuf::from(path));
+            (Deed::Change, file_name(path))
         }
         "invoke_subagent" => (Deed::Helper, word("Role").to_owned()),
         "call_mcp_tool" => (Deed::Tool, word("ToolName").replace('_', " ")),
@@ -153,6 +156,7 @@ fn step(call: &Value, at: i64) -> Option<Did> {
         about,
         purpose: word("toolSummary").to_owned(),
         failed: false,
+        file: changed,
     })
 }
 
@@ -254,6 +258,8 @@ mod tests {
         assert_eq!(talk.question(), "Which one is clearer?");
         assert_eq!(talk.began, 1_798_797_601);
         assert!(talk.busy && !talk.answered);
+        let open = |talk: &Talk| talk.latest().open.map(|step| step.about);
+        assert_eq!(open(talk).as_deref(), Some("a.png"));
         let more =
             line(3, "GENERIC", "RUNNING", "") + &line(3, "GENERIC", "DONE", r#","content":"much""#);
         let text = begun + &more;
@@ -261,6 +267,7 @@ mod tests {
         reader.look().expect("read");
         // The second one still goes on.
         assert!(reader.talk().busy);
+        assert_eq!(open(reader.talk()).as_deref(), Some("npm test"));
         let text = text
             + &line(4, "GENERIC", "ERROR", r#","content":"no""#)
             + &planned(5, "The **second**.", "");
@@ -274,7 +281,7 @@ mod tests {
                 (Deed::Command, "npm test", true)
             ]
         );
-        assert!(talk.answered && !talk.busy);
+        assert!(talk.answered && !talk.busy && talk.open.is_none());
         assert_eq!(talk.answer(), "The **second**.");
         std::fs::write(&file, text + &asked(6, "Why?")).expect("written");
         reader.look().expect("read");

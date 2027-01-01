@@ -52,6 +52,7 @@ pub(crate) fn take(talk: &mut Talk, open: &mut Open, line: &[u8]) {
                         about: step.about,
                         purpose: step.purpose,
                         failed: false,
+                        file: None,
                     }));
                     talk.busy = true;
                     talk.pieces.len() - 1

@@ -7,14 +7,18 @@ mod antigravity;
 mod claude_code;
 mod codex;
 mod reader;
+mod told;
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
 
 use assistants::Assistant;
-pub use claude::Deed;
+pub use claude::{Deed, Done, LastWords, Latest, Message, Reply, Saved, Step};
 
 pub use claude_code::who_wrote;
-pub use reader::{Reader, began, there};
+pub use reader::{Part, Reader, began, read_from, there};
+pub use told::{done_since, last_words, messages, replies};
 
 /// Which conversation: whose, where that program keeps its things, and its name.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -88,6 +92,40 @@ pub fn all(assistant: Assistant, home: &Path) -> Vec<(Name, PathBuf)> {
     found.into_iter().filter_map(named).collect()
 }
 
+/// The same with how long each file is, and when it last changed.
+#[must_use]
+pub fn saved(assistant: Assistant, home: &Path) -> Vec<(Name, Saved)> {
+    if assistant == Assistant::Claude {
+        let saved = claude::conversations(home).into_iter();
+        let named =
+            saved.filter_map(|one| Some((Name::new(assistant, home.into(), &one.id)?, one)));
+        return named.collect();
+    }
+    let all = all(assistant, home).into_iter();
+    all.filter_map(|(name, file)| {
+        let facts = std::fs::metadata(&file).ok()?;
+        let changed = facts.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+        let saved = Saved {
+            id: name.id.clone(),
+            file,
+            size: facts.len(),
+            changed: changed.as_secs().try_into().ok()?,
+        };
+        Some((name, saved))
+    })
+    .collect()
+}
+
+/// What a program calls its conversations, where it keeps a list of that. The
+/// others tell it while they run, or in the conversation itself.
+#[must_use]
+pub fn titles(assistant: Assistant, home: &Path) -> HashMap<String, String> {
+    match assistant {
+        Assistant::Codex => codex::titles(home),
+        _ => HashMap::new(),
+    }
+}
+
 /// When a person began a conversation at a prompt, each time in seconds since
 /// 1970. Only Antigravity keeps a list of them.
 #[must_use]
@@ -143,6 +181,8 @@ pub struct Words {
     pub at: i64,
     /// What, mostly as Markdown.
     pub text: String,
+    /// Where its line ends in the record. No other message has the same place.
+    pub place: u64,
 }
 
 /// Something that was done.
@@ -158,6 +198,8 @@ pub struct Did {
     pub purpose: String,
     /// It did not work.
     pub failed: bool,
+    /// The file it wrote to, where the record tells.
+    pub file: Option<PathBuf>,
 }
 
 /// A piece of a conversation.
@@ -204,6 +246,13 @@ pub struct Talk {
     pub trouble: String,
     /// The last step in `pieces` is not over.
     pub busy: bool,
+    /// Which of `pieces` is the first step that is not over. If it waits for the
+    /// person, it is about this one.
+    pub open: Option<usize>,
+    /// How much of what fits into it is used, in percent, where the record tells.
+    pub full: Option<u8>,
+    /// Where the line ends that was read last.
+    pub place: u64,
 }
 
 impl Talk {
@@ -238,6 +287,7 @@ impl Talk {
         self.pieces.push(Piece::Asked(Words {
             at,
             text: text.to_owned(),
+            place: self.place,
         }));
     }
 
@@ -248,6 +298,7 @@ impl Talk {
             self.pieces.push(Piece::Said(Words {
                 at,
                 text: text.to_owned(),
+                place: self.place,
             }));
         }
     }

@@ -415,6 +415,7 @@ mod tests {
             Piece::Asked(Words {
                 at: STARTED + after,
                 text: "Which one?".to_owned(),
+                place: 0,
             })
         });
         let talk = Talk {
