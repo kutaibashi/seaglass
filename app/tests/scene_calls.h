@@ -72,6 +72,19 @@ public:
         another(24, "00000000-0000-4000-8000-000000000002", m_now - 7000, 30, QStringLiteral("Check the export"), QStringLiteral("It is right."));
     }
 
+    /// The person asked something in the fourth one, too.
+    void goOn() const
+    {
+        const QByteArray name = QByteArray("home/.codex/sessions/2027/01/01/rollout-2027-01-01T10-00-00-") + idOf(4).toUtf8() + ".jsonl";
+        m_home.write(name.constData(),
+                     m_home.read(name.constData())
+                         + talk(m_now - 90, 12, told("وماذا عن أسماء المجلدات؟", "And what about the names of folders?"), {},
+                                told("ينطبق عليها الحل نفسه.", "The same works for them."), false));
+        const QJsonArray called{"codex", m_home.path("home/.codex"), idOf(4)};
+        m_home.write("data/seaglass/calls",
+                     m_home.read("data/seaglass/calls") + line({{"turns", QJsonArray{called, QJsonArray{QJsonArray{m_now - 100, true}}}}}));
+    }
+
 private:
     static constexpr const char *Main = "00000000-0000-4000-8000-0000000000a1";
 
@@ -92,8 +105,9 @@ private:
         m_home.write("data/seaglass/calls", m_home.read("data/seaglass/calls") + line({{"call", call}}));
     }
 
-    void codex(int number, const char *by, qint64 began, qint64 lasted, const QString &question,
-               const QList<std::pair<const char *, QString>> &steps, const QString &answer, bool runs = false) const
+    /// What Codex writes down about a question and its answer.
+    static QByteArray talk(qint64 began, qint64 lasted, const QString &question, const QList<std::pair<const char *, QString>> &steps,
+                           const QString &answer, bool runs)
     {
         QByteArray lines;
         const auto event = [&](qint64 when, const QJsonObject &payload) {
@@ -112,11 +126,17 @@ private:
             item(step);
         }
         if (!runs && !answer.isEmpty())
-            item({{"type", "AgentMessage"}, {"content", words(answer)}});
+            event(began + lasted, {{"type", "item_completed"}, {"item", QJsonObject{{"type", "AgentMessage"}, {"content", words(answer)}}}});
         if (!runs)
             event(began + lasted, {{"type", "task_complete"}, {"last_agent_message", answer}});
+        return lines;
+    }
+
+    void codex(int number, const char *by, qint64 began, qint64 lasted, const QString &question,
+               const QList<std::pair<const char *, QString>> &steps, const QString &answer, bool runs = false) const
+    {
         const QByteArray name = QByteArray("home/.codex/sessions/2027/01/01/rollout-2027-01-01T10-00-00-") + idOf(number).toUtf8() + ".jsonl";
-        m_home.write(name.constData(), lines);
+        m_home.write(name.constData(), talk(began, lasted, question, steps, answer, runs));
         if (!runs)
             return keep("codex", "home/.codex", number, m_home.path(name), by, began, lasted, answer.isEmpty() ? "failed" : "answered");
 

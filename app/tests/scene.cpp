@@ -224,6 +224,8 @@ int main(int argc, char *argv[])
         home.write("data/seaglass/updates.json", "{\"seen\":\"0.2.2\"}");
     if (wishes.contains(QStringLiteral("calls")) || wishes.contains(QStringLiteral("call")))
         SceneCalls(home, wishes.contains(QStringLiteral("english"))).save();
+    if (wishes.contains(QStringLiteral("own")))
+        SceneCalls(home, wishes.contains(QStringLiteral("english"))).goOn();
     const Desk desk;
     if (wishes.contains(QStringLiteral("small")) || wishes.contains(QStringLiteral("narrow")))
         desk.window->resize(1000, 700);
@@ -334,7 +336,7 @@ int main(int argc, char *argv[])
         desk.press(30, Both);
         QTest::qWait(500);
         if (wishes.contains(QStringLiteral("call")))
-            desk.click(desk.all("callRow").value(wishes.contains(QStringLiteral("failed")) ? 1 : 0));
+            desk.click(desk.all("callRow").value(wishes.contains(QStringLiteral("own")) ? 2 : wishes.contains(QStringLiteral("failed")) ? 1 : 0));
         QTest::qWait(300);
     }
     if (wishes.contains(QStringLiteral("first"))) {
