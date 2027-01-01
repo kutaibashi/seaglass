@@ -14,7 +14,7 @@ Rectangle {
     /// The AI that gets them, or empty while none runs.
     required property string speaker
     /// The last one that was there.
-    property string name: "Claude"
+    property string name
     /// The most it may grow to.
     required property real most
     readonly property bool hasKeyboard: field.activeFocus
