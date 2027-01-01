@@ -97,6 +97,34 @@ pub fn held_in(assistant: Assistant, file: &Path) -> Option<(PathBuf, String)> {
     }
 }
 
+/// What to type at a prompt to go on with a conversation. `home` is the person's
+/// own folder, `folder` the one the conversation belongs to, and `here` the one the
+/// shell is in. `None` when that can't be typed safely.
+#[must_use]
+pub fn go_on_line(name: &Name, home: &Path, folder: &Path, here: &Path) -> Option<String> {
+    if !claude::is_safe(&name.id) {
+        return None;
+    }
+    let is_usual = usual_home(name.assistant, home).as_ref() == Some(&name.home);
+    let start = match name.assistant {
+        Assistant::Claude => {
+            return claude::resume_line(&name.home, home, folder, here, &name.id);
+        }
+        // The shell may have another one set.
+        Assistant::Codex if is_usual => "env -u CODEX_HOME codex resume".to_owned(),
+        Assistant::Codex => format!("CODEX_HOME={} codex resume", claude::quoted(&name.home)?),
+        // It can't be told another place.
+        Assistant::Antigravity if is_usual => "agy --conversation".to_owned(),
+        _ => return None,
+    };
+    let go = if folder == here {
+        String::new()
+    } else {
+        format!("cd {} && ", claude::quoted(folder)?)
+    };
+    Some(format!("{go}{start} {}", name.id))
+}
+
 /// Something that was said.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Words {
@@ -225,4 +253,58 @@ impl Talk {
 fn file_name(path: &str) -> String {
     let path = path.trim_end_matches(['/', '\\']);
     path.rsplit(['/', '\\']).next().unwrap_or(path).to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ID: &str = "0199c001-0000-7000-8000-000000000001";
+
+    fn line(assistant: Assistant, own: &str, folder: &str) -> Option<String> {
+        let name = Name::new(assistant, own.into(), ID).expect("a name");
+        go_on_line(
+            &name,
+            Path::new("/home/me"),
+            Path::new(folder),
+            Path::new("/a"),
+        )
+    }
+
+    #[test]
+    fn each_goes_on_with_its_own_command() {
+        use Assistant::{Antigravity, Claude, Codex};
+        assert_eq!(
+            line(Codex, "/home/me/.codex", "/a"),
+            Some(format!("env -u CODEX_HOME codex resume {ID}"))
+        );
+        assert_eq!(
+            line(Codex, "/home/me/it's", "/b c"),
+            Some(format!(
+                r"cd '/b c' && CODEX_HOME='/home/me/it'\''s' codex resume {ID}"
+            ))
+        );
+        assert_eq!(
+            line(Antigravity, "/home/me/.gemini/antigravity-cli", "/a"),
+            Some(format!("agy --conversation {ID}"))
+        );
+        // It can't be told where that would be.
+        assert_eq!(line(Antigravity, "/other", "/a"), None);
+        assert_eq!(
+            line(Claude, "/home/me/.claude", "/a"),
+            Some(format!("env -u CLAUDE_CONFIG_DIR claude --resume {ID}"))
+        );
+        // A line break would run it too early.
+        assert_eq!(line(Codex, "/home/me/.codex", "/b\nrm x"), None);
+        let unsafe_name = Name {
+            assistant: Codex,
+            home: "/home/me/.codex".into(),
+            id: "x; rm -rf y".into(),
+        };
+        let here = Path::new("/a");
+        assert_eq!(
+            go_on_line(&unsafe_name, Path::new("/home/me"), here, here),
+            None
+        );
+    }
 }

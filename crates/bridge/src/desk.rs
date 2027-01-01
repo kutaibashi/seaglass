@@ -22,23 +22,25 @@ use projects::{
 use settings::{
     Act, ArabicFont, Beginning, Extra, Glass, Held, Keys, Language, Settings, Speech, Theme,
 };
-use talks::Name;
+use talks::{Name, go_on_line};
 use term::{
     Command, Ending, FoundSession, Keep, Lasting, Program, SessionError, SessionOptions,
     end_lasting, find_lasting, is_below,
 };
 
 use crate::amount::{LONGEST, amount, paths};
+use crate::called::name_of;
 use crate::calling::{Calling, Calls};
 use crate::chores::chores;
 use crate::chosen::Chosen;
 use crate::errand::line_of;
 use crate::ffi::{
-    ActKind, AlertData, AlertKind, AwayData, ChosenData, ConversationData, CountData, DeskView,
-    EarlierData, Elsewhere, FileData, FoundData, GuessData, GuessesData, GuideData, HeldCommand,
-    InTheBox, LimitData, LongWay, MaySend, News, NoticeData, NoticeKind, Offer, OfferKind,
-    ProjectData, RanData, Sending, SendingState, ServerData, SessionData, SettingsData, StateKind,
-    TalkData, TaskData, TextData, Tint, WaitingData, Weight, WishData, WishKind, WordsKind,
+    ActKind, AlertData, AlertKind, AwayData, CallName, ChosenData, ConversationData, CountData,
+    DeskView, EarlierData, Elsewhere, FileData, FoundData, GuessData, GuessesData, GuideData,
+    HeldCommand, InTheBox, LimitData, LongWay, MaySend, News, NoticeData, NoticeKind, Offer,
+    OfferKind, ProjectData, RanData, Sending, SendingState, ServerData, SessionData, SettingsData,
+    StateKind, TalkData, TaskData, TextData, Tint, WaitingData, Weight, WishData, WishKind,
+    WordsKind,
 };
 use crate::fixes::{Fix, FixKind, fix_for};
 use crate::guide::{Outcome, guide, lessons_of};
@@ -2363,6 +2365,23 @@ impl Desk {
         id.0
     }
 
+    /// Opens a session in which a call can go on. The person presses Enter.
+    pub(crate) fn go_on(&mut self, name: &CallName, folder: &str, instead: &str) -> u32 {
+        let folder = Path::new(folder);
+        let here = if folder.is_dir() {
+            folder.to_owned()
+        } else {
+            nearest(Path::new(instead), &self.home)
+        };
+        let line = name_of(name).and_then(|name| go_on_line(&name, &self.home, &here, &here));
+        let Some(line) = line else {
+            return 0;
+        };
+        let id = self.change(|layout| layout.open(&here, None, None));
+        self.plans.insert(id, Typing::Put(line));
+        id.0
+    }
+
     /// Puts a command at the prompt of a session, or of the focused one with 0.
     /// When that one is busy, a new one gets it. Returns the session.
     pub(crate) fn put_command(&mut self, id: u32, line: &str) -> u32 {
@@ -4669,6 +4688,34 @@ mod tests {
             matches!(&*earlier, [one] if one.conversation == ID
                 && told(&one.calls) == [("claude", 1, 0, 0)])
         });
+    }
+
+    #[test]
+    fn a_call_goes_on_where_it_was_made_when_the_person_presses_enter() {
+        let mut room = Room::new();
+        let name = CallName {
+            assistant: "codex".into(),
+            home: room.home().join(".codex").display().to_string(),
+            id: CALLED[0].into(),
+        };
+        let here = room.home().join("موقعي");
+        let text = |path: &Path| path.display().to_string();
+        let id = room.desk.go_on(&name, &text(&here), "/");
+        room.start(id);
+        assert_eq!(room.data(id).folder, text(&here));
+        let line = format!("env -u CODEX_HOME codex resume {}", CALLED[0]);
+        room.until("the line", |room| room.shows(id, &line));
+        assert!(room.live(id).session.shell().running.is_none());
+        // Its folder is gone: then where the chat is.
+        let id = room
+            .desk
+            .go_on(&name, &text(&here.join("gone")), &text(&here));
+        assert_eq!(room.data(id).folder, text(&here));
+        let bad = CallName {
+            id: "x; rm -rf y".into(),
+            ..name
+        };
+        assert_eq!(room.desk.go_on(&bad, &text(&here), "/"), 0);
     }
 
     #[test]

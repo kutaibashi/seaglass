@@ -44,19 +44,30 @@ pub(crate) fn words(latest: &Latest, state: State) -> (WordsKind, String) {
 }
 
 fn kind_of(step: &Step, has_purpose: bool) -> WordsKind {
-    match step.deed {
+    match deed_kind(step.deed) {
         // Its purpose is a sentence of its own.
-        Deed::Command if has_purpose => WordsKind::Said,
+        WordsKind::Command if has_purpose => WordsKind::Said,
+        // A row has no words of its own for pictures.
+        WordsKind::Look => WordsKind::Read,
+        WordsKind::Draw => WordsKind::Tool,
+        kind => kind,
+    }
+}
+
+pub(crate) fn deed_kind(deed: Deed) -> WordsKind {
+    match deed {
         Deed::Command => WordsKind::Command,
         Deed::Change => WordsKind::Change,
-        Deed::Read | Deed::Look => WordsKind::Read,
+        Deed::Read => WordsKind::Read,
+        Deed::Look => WordsKind::Look,
+        Deed::Draw => WordsKind::Draw,
         Deed::Search => WordsKind::Search,
         Deed::Page => WordsKind::Page,
         Deed::LookUp => WordsKind::LookUp,
         Deed::Helper => WordsKind::Helper,
         Deed::Question => WordsKind::Question,
         Deed::Plan => WordsKind::Plan,
-        Deed::Tool | Deed::Draw => WordsKind::Tool,
+        Deed::Tool => WordsKind::Tool,
     }
 }
 

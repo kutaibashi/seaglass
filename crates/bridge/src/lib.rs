@@ -15,6 +15,7 @@ use term::{
 };
 
 mod amount;
+mod called;
 mod calling;
 mod chores;
 mod chosen;
@@ -39,6 +40,7 @@ mod view;
 mod watcher;
 mod ways;
 
+use called::{Called, open_called};
 use desk::{Desk, Keeping, can_have_keys, key_name, plain, usual_act, usual_keys};
 use differ::{Differ, open_differ};
 use library::{fit, starts_right};
@@ -454,8 +456,9 @@ mod ffi {
     }
 
     /// What the words in the row of a session are.
-    #[derive(Debug)]
+    #[derive(Debug, Default)]
     enum WordsKind {
+        #[default]
         Nothing,
         /// By the AI, or as it says itself what it does.
         Said,
@@ -476,6 +479,9 @@ mod ffi {
         Tool,
         /// Other AIs work for it. The words are how many.
         Calls,
+        /// It looks at a picture, or makes one.
+        Look,
+        Draw,
     }
 
     /// How often a chat called one AI.
@@ -1137,6 +1143,102 @@ mod ffi {
         text: String,
     }
 
+    /// Which conversation: the command of its AI, where that keeps its things, and
+    /// its name there.
+    #[derive(Debug, Default, Clone, PartialEq)]
+    struct CallName {
+        assistant: String,
+        home: String,
+        id: String,
+    }
+
+    #[derive(Debug, Default)]
+    enum CallState {
+        #[default]
+        Runs,
+        Answered,
+        /// It ended without an answer.
+        Failed,
+    }
+
+    /// A conversation that a chat began with an AI.
+    #[derive(Debug, Default, Clone, PartialEq)]
+    struct CallData {
+        name: CallName,
+        assistant_name: String,
+        /// What it was asked, in one sentence.
+        title: String,
+        state: CallState,
+        /// What it does now, if it runs and that is known. See `WordsKind`.
+        step_kind: WordsKind,
+        step: String,
+        /// The beginning of its answer, or why there is none.
+        text: String,
+        /// When it began, and when it was asked last, in seconds since 1970.
+        began: i64,
+        asked: i64,
+        /// When the last of it was written.
+        ended: i64,
+        /// The message of the person during which it began, or 0.
+        group: u64,
+    }
+
+    /// A message of the person, during which calls began.
+    #[derive(Debug, Default, Clone, PartialEq)]
+    struct GroupData {
+        place: u64,
+        at: i64,
+        question: String,
+    }
+
+    #[derive(Debug, Default)]
+    enum PieceKind {
+        #[default]
+        Asked,
+        Said,
+        /// The last thing it said to a question.
+        Answer,
+        Steps,
+        /// It called an AI itself.
+        Call,
+    }
+
+    /// A piece of a conversation with an AI that was called.
+    #[derive(Debug, Default, Clone, PartialEq)]
+    struct PieceData {
+        kind: PieceKind,
+        at: i64,
+        /// What was said, as Markdown.
+        text: String,
+        /// Steps of one kind, one after the other.
+        deed: WordsKind,
+        details: Vec<String>,
+        /// How many of them did not work.
+        failed: u32,
+        /// Which of its own calls it is.
+        call: u32,
+    }
+
+    /// The calls of a chat, or one of them.
+    #[derive(Debug, Default, Clone, PartialEq)]
+    struct CalledData {
+        fresh: bool,
+        /// The number that came with the question.
+        turn: u32,
+        known: bool,
+        /// The newest first. Of one call, those that it made itself.
+        calls: Vec<CallData>,
+        /// Only of a chat, the newest first.
+        groups: Vec<GroupData>,
+        /// The rest is only there for one call.
+        call: CallData,
+        pieces: Vec<PieceData>,
+        /// The name of the AI that called it.
+        caller: String,
+        folder: String,
+        folder_is_there: bool,
+    }
+
     /// What was read of a conversation.
     #[derive(Debug, Default)]
     struct ReadData {
@@ -1548,6 +1650,10 @@ mod ffi {
         fn page(markdown: &str) -> PageData;
         /// Goes on with a conversation, or shows it where it runs.
         fn resume(self: &mut Desk, account: &str, conversation: &str, folder: &str) -> u32;
+        /// Opens a session in which a call can go on, and puts the command for that
+        /// at its prompt. Where its folder is gone, `instead` is taken. Returns the
+        /// session, or 0 when that can't be typed safely.
+        fn go_on(self: &mut Desk, name: &CallName, folder: &str, instead: &str) -> u32;
         /// Puts a command at the prompt of a session, or of the focused one with
         /// 0, and doesn't run it.
         fn put_command(self: &mut Desk, id: u32, line: &str) -> u32;
@@ -1697,6 +1803,21 @@ mod ffi {
         /// Readable when there is an answer.
         fn wake_fd(self: &Recent) -> i32;
         fn take(self: &mut Recent) -> RecentData;
+    }
+
+    extern "Rust" {
+        type Called;
+
+        /// Reads calls that were found by the desk which saves in this folder.
+        fn open_called(data: &str) -> Result<Box<Called>>;
+        /// Reads the calls of a chat. The answer comes later, and only if there is
+        /// news or `turn` is another one.
+        fn list(self: &Called, turn: u32, account: &str, conversation: &str);
+        /// The same for the conversation behind one call.
+        fn read(self: &Called, turn: u32, name: &CallName);
+        /// Readable when there is an answer.
+        fn wake_fd(self: &Called) -> i32;
+        fn take(self: &mut Called) -> CalledData;
     }
 
     extern "Rust" {

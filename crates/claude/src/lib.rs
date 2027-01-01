@@ -26,6 +26,6 @@ pub use limits::{Limit, limits};
 pub use recent::{
     Deed, Done, LastWords, Latest, Picture, Step, done_since, last_words, latest, picture,
 };
-pub use resume::{file_of, is_saved, resume_line};
+pub use resume::{file_of, is_saved, quoted, resume_line};
 pub use running::{Activity, Running, account, is_safe, running};
 pub use told::{Told, folder_of, told};

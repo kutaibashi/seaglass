@@ -57,7 +57,9 @@ pub fn resume_line(
 
 /// A path as a shell reads it back unchanged, be it Bash, Zsh or Fish. In Fish
 /// a backslash means something in quotes too, so it stands outside of them.
-fn quoted(path: &Path) -> Option<String> {
+/// `None` when that can't be typed safely.
+#[must_use]
+pub fn quoted(path: &Path) -> Option<String> {
     let path = path.to_str()?;
     // A line break would run the line too early.
     if path.contains(char::is_control) {
