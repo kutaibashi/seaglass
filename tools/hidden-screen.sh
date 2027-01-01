@@ -82,6 +82,11 @@ env -u LC_ALL -u LANGUAGE LANG="$language" SHELL="$shell" HOME="$own" XDG_CONFIG
     HIDDEN_BACK="$back" HIDDEN_WAIT="$wait" HIDDEN_PICTURE="$picture" \
     timeout 90 dbus-run-session kwin_wayland --virtual --width 3840 --height 2160 --no-lockscreen \
     --socket "hidden-$$" --exit-with-session "$part/inside.sh" > "$own/log" 2>&1 || true
+# Some helpers of a desktop don't end with it, and each holds a connection.
+for left in $(grep -lzxF "HOME=$own" /proc/[0-9]*/environ 2> /dev/null); do
+    left=${left#/proc/}
+    kill "${left%/environ}" 2> /dev/null || true
+done
 [ -s "$picture" ] || {
     cat "$own/log" >&2
     echo "no picture was taken" >&2

@@ -5444,8 +5444,13 @@ mod tests {
         assert_eq!(guide.kind, GuideKind::Failed);
         assert!(guide.words.starts_with("Nothing here has this name"));
         room.type_in(id, "read -s word\n");
-        room.until("it hides", |room| room.live(id).session.hides_typing());
-        assert_eq!(kind(&mut room, ""), GuideKind::Password);
+        // That it hides can be known before the command is known to run.
+        let begin = Instant::now();
+        while kind(&mut room, "") != GuideKind::Password {
+            assert!(begin.elapsed() < LIMIT, "never came: the password");
+            room.desk.tick(true);
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
 
     #[test]
