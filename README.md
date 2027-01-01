@@ -148,6 +148,12 @@ that delete things wait for a second word.
 
 ![What changed in the files, beside the session with Claude Code](docs/pictures/changes.webp)
 
+### When Claude asks other AIs
+
+Claude Code can ask Codex, Antigravity or another Claude for help, often in the background. The sidebar shows whom each
+conversation called and how often. `Ctrl+Shift+A` lists the calls beside the session, and each opens as a conversation that you
+can read while they still talk, and afterwards.
+
 ### One search for everything
 
 `Ctrl+Shift+P` looks through your sessions and projects, every saved conversation with Claude, the commands you ran, the
@@ -269,6 +275,7 @@ All of it is optional. The first start asks what you came for and turns on what 
 - What you said stands on a band of its own
 - What changed in the files (`Ctrl+Shift+G`), since the last commit or since the conversation began
 - Changed code has the colours of its language, and looking at it runs nothing of the project
+- Whom Claude called, such as Codex or Antigravity, and what they said to each other, live and later (`Ctrl+Shift+A`)
 - Notes on changed lines that go into your message
 - How much of the five-hour and weekly limits is used, for each account
 - How full each conversation is, before Claude Code shortens it
@@ -378,7 +385,7 @@ All of it is optional. The first start asks what you came for and turns on what 
 What Seaglass saves stays on your computer, readable only by you, in `~/.local/share/seaglass`
 (`%LOCALAPPDATA%\seaglass` on Windows). Once a day it asks GitHub
 whether there is a newer version. GitHub sees your internet address then, as with any page you open, and nothing about you or
-your sessions. One switch turns that off, and nothing is ever installed by itself. Seaglass reports nothing. Claude Code itself is asked how much of your limits is used, which can be turned off. Speech is understood on
+your sessions. One switch turns that off, and nothing is ever installed by itself. Seaglass reports nothing. It reads what Claude Code, Codex and Antigravity save about their conversations, and never changes it. Claude Code itself is asked how much of your limits is used, which can be turned off. Speech is understood on
 your computer and never saved, and the microphone is on only from your press until you end it. The helper is the only
 part that sends text anywhere, and only after you turned it on and pressed send.
 
@@ -420,6 +427,9 @@ step makes an `.rpm`. On Arch, `makepkg -si` with [PKGBUILD](packaging/arch/PKGB
 - Codex and the other AI programs show what they report to the terminal. Their states were tested with stand-ins, not with every
   real program. The reading page, the writing box and the limits are for
   Claude Code.
+- Calls to other AIs are found by looking at running programs every two seconds. Shorter ones, and those made while Seaglass was
+  closed, are looked for in what the programs saved, and only counted where it is certain who made them. So the numbers can be
+  too low. On Windows this was tested with stand-ins only.
 - Seaglass is young. Please [report](https://github.com/kutaibashi/seaglass/issues) what goes wrong, especially with Arabic.
 
 ## Licence

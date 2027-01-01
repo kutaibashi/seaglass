@@ -14,6 +14,8 @@ For a new feature, please open an issue before you write it, so that no work is 
 | `crates/arabic` | Decides sides and order. Knows nothing about windows or programs |
 | `crates/assistants` | Which AI works in a session, and with which profile |
 | `crates/claude` | Reads what Claude Code writes down about its sessions and conversations. Never changes it |
+| `crates/talks` | Reads the conversations that Codex, Antigravity and Claude Code save, also while they grow. Never changes them |
+| `crates/calls` | Which conversation called which AI, from the programs that run and from what was saved |
 | `crates/changes` | What changed in the files of a folder, read from Git |
 | `crates/find` | How Arabic is matched, and the small file with everything that can be found |
 | `crates/projects` | Projects, sessions, their order and states, and how they are saved |

@@ -77,7 +77,8 @@ nothing.
 What you said to Claude stands on a band of its own, so that your place in a long conversation is easy to find.
 `Ctrl+Shift+M` lists everything you asked, the newest first; a press opens that place in the reading page.
 
-The head of a session has buttons for that list, the reply as a page, what changed with its numbers, finding, and the menu.
+The head of a session has buttons for that list, the reply as a page, what changed with its numbers, the AIs that were called,
+finding, and the menu.
 The limits stand there, too, once 75% of them are used or while the sidebar is hidden. On a wide screen, "Lines that are easy
 to read" in the settings keeps the text to about 100 letters a line, in the middle.
 
@@ -124,6 +125,13 @@ which only reads and runs nothing of the project. Click a line, or drag over sev
 into the message" takes all your notes into the writing box, each with its file and lines; you read them there and send
 them. Until then they are kept, like a draft.
 
+**Calls to other AIs:** Claude can ask Codex, Antigravity or another Claude, often in the background. The sidebar shows the mark
+of each with the number of calls, in colour while one works. Press the marks, the button above the session or `Ctrl+Shift+A`
+for the list: each call stands under your message it was made for. `Enter` opens one. You see what Claude asked, what the other
+one did and said, and the answer, and it grows while they work. `Esc` leads back. What a person wants to ask further goes
+through "Go on with Codex yourself": it opens a session with the command at the prompt, and you press `Enter`. Under "Claude" in
+the settings, all of this can be turned off.
+
 **Saved text:** a message or a command you need again is saved from the writing box or the search, for all projects or for
 one. `{{name}}` in a command is a blank that is asked for. A message goes into the box and is never sent, a command goes to
 the prompt and is never run.
@@ -164,6 +172,7 @@ also with patterns, and says which other sessions have it.
 | `Ctrl+Shift+Space` | Type by speaking, when it is turned on: held, or pressed once and once more |
 | `Ctrl+Shift+L` | Read Claude's reply as a page |
 | `Ctrl+Shift+G` | Show what changed in the files |
+| `Ctrl+Shift+A` | The calls to other AIs in this conversation |
 | `Ctrl+Shift+M` | Your messages in this conversation |
 | `Ctrl+Shift+,` | Settings |
 | `F2` in the sidebar | Rename the session |
@@ -197,7 +206,7 @@ click makes it fill the screen.
 
 `Ctrl+Shift+,` or "Settings" in the sidebar opens the panel, in groups and with a search of its own: language, day or night,
 the colour of the glass (smoke, blue or teal), text size, fonts, the space between lines, the colours of sessions (also
-those of Konsole), solid panels, alerts, staying awake, Claude's limits, sessions that go on, how many lines are kept, saved
+those of Konsole), solid panels, alerts, staying awake, Claude's limits, calls to other AIs, sessions that go on, how many lines are kept, saved
 output and every shortcut. Everything counts at once.
 
 **New to terminals** helps people who have not used one before. The first start asks once and turns on what fits:

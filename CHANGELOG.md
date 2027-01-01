@@ -2,6 +2,22 @@
 
 What is new in each version, for people who use Seaglass.
 
+## Next
+
+**When Claude asks other AIs**
+
+- When Claude Code runs Codex, Antigravity or another Claude, often in the background, you see it: the mark of each stands at
+  the conversation in the sidebar, with the number of calls. It is in colour while one works.
+- A press on the marks, the button above the session or `Ctrl+Shift+A` lists the calls beside the session, under the message
+  they were made for. Each opens as a conversation: what Claude asked, what the other one did and said, and its answer. You
+  can read along while they work, and later, also in conversations that are closed.
+- "Go on with Codex yourself" takes up such a conversation where it ended. The command waits at the prompt.
+- Calls from before this version are found, too, where it is certain who made them. Short ones can be missing.
+
+**Repaired**
+
+- "Earlier" in the sidebar could stay empty for up to a minute after the start.
+
 ## 0.4.0, 1 January 2027
 
 **Windows**

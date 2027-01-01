@@ -503,6 +503,7 @@ A session that runs a server shows its address, and a press opens it
     window many anAddressOfAServerOpensWithOnePress
 Conversations that are not open stand below the projects, and a press goes on with one
     core bridge library::the_newest_conversations_are_at_hand_without_a_search
+    core bridge library::what_was_read_before_is_at_hand_at_once
     core bridge desk::conversations_that_are_not_open_are_listed
     window many anEarlierConversationGoesOnWithOnePress
 A session has one, two or three lines in the sidebar
@@ -888,6 +889,70 @@ It follows the folder, and says when Git does not keep it
     window changes withoutGitItSaysSo
 An answer that comes too late ends nothing
     core bridge post
+
+## Calls to other AIs
+It knows which conversation called which AI, also when two work in one folder
+    core calls running::a_program_that_a_chat_starts_is_its_call
+    core calls running::chats_in_one_folder_are_told_apart
+    core calls running::the_nearest_one_has_called
+    core calls running::of_several_the_innermost_has_called
+    core calls running::a_program_may_call_itself
+    core calls running::a_program_may_hold_several_or_none
+    core calls running::a_chat_of_another_account_is_found_there
+    core calls running::only_a_caller_that_is_gone_is_looked_for_in_other_accounts
+    core calls running::a_command_names_the_conversation_it_belongs_to
+    core processes linux::the_files_a_process_holds_are_known
+    core processes linux::what_goes_on_by_itself_has_no_terminal
+A call keeps its conversation when another one begins there, or when it goes on by itself
+    core calls running::a_call_stays_with_its_chat_when_another_one_begins_there
+    core calls running::a_call_that_goes_on_by_itself_keeps_its_chat
+    window calls anotherConversationHasItsOwnCalls
+What a plugin or the person starts is no call
+    core calls running::what_a_plugin_or_the_person_starts_is_no_call
+Calls that nobody watched are found later, if it is certain who made them
+    core calls older
+What is known is kept, only for this person, and damage loses little
+    core calls book
+What Codex, Antigravity and Claude write down is read while it grows
+    core talks
+    core claude told
+The list of chats shows whom each called and how often, in colour while one works
+    core bridge desk::a_chat_counts_its_calls
+    core bridge desk::a_called_claude_is_no_closed_chat_but_counts_for_one
+    window calls theListOfChatsSaysWhoWasCalled
+    window calls onOneLineTheyStandBeforeTheTime
+Closed chats show it, too, and their calls open without them
+    window calls theCallsOfAClosedChatOpenWithoutIt
+Ctrl+Shift+A lists the calls beside the session, each under its message
+    core bridge called::calls_stand_under_the_message_during_which_they_began
+    core bridge called::a_title_is_the_first_sentence
+    core bridge called::code_keeps_its_direction_in_a_line
+    window calls theListOpensBesideItsSession
+    window calls callsStandUnderTheirMessage
+    window calls onlyOneOfThemCanBeListed
+    window calls threeHundredCallsAreNoBurden
+    window calls inANarrowWindowItCoversTheSession
+    window calls fromTheRightItIsMirrored
+A call opens as a conversation, with its question, steps and answer
+    core bridge called::one_conversation_is_read_from_top_to_bottom
+    window calls aCallOpensAndLeadsBack
+    window calls aLongQuestionIsShortUntilItIsPressed
+    window calls oneThatCallsOthersLeadsToThem
+    window calls whatIsChosenIsCopiedAsPlainText
+One can read along while they talk
+    core bridge called::a_call_that_runs_says_what_it_does_now
+    window calls onePersonCanReadAlong
+It says when there was no answer, or when nothing is left to read
+    core bridge called::what_is_not_known_is_said_and_nothing_else_is_opened
+    window calls withoutAnAnswerItSaysSo
+Nothing in it can act, and a link is shown before it opens
+    window calls nothingInItActs
+One goes on with such a conversation by pressing Enter at the prompt
+    core bridge desk::a_call_goes_on_where_it_was_made_when_the_person_presses_enter
+    window calls goingOnPutsTheLineAtThePrompt
+Without the setting, nobody looks for calls
+    core bridge desk::without_the_setting_no_calls_are_looked_for
+    window calls withoutTheSettingItSaysWhy
 
 ## Finding
 Ctrl+Shift+P finds sessions, projects, actions, conversations and commands at once

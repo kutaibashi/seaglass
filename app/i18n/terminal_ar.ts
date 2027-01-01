@@ -120,6 +120,368 @@ For programs in a session, if the settings allow it:
     </message>
 </context>
 <context>
+    <name>CallRow</name>
+    <message>
+        <source>works</source>
+        <translation>يعمل</translation>
+    </message>
+    <message>
+        <source>no answer</source>
+        <translation>بلا رد</translation>
+    </message>
+    <message>
+        <source>done</source>
+        <translation>تم</translation>
+    </message>
+</context>
+<context>
+    <name>CalledButton</name>
+    <message>
+        <source>Show the calls</source>
+        <translation>عرض الاستدعاءات</translation>
+    </message>
+</context>
+<context>
+    <name>Calls</name>
+    <message>
+        <source>1 call</source>
+        <translation>استدعاء واحد</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n calls</source>
+        <translation>
+            <numerusform>لا استدعاءات</numerusform>
+            <numerusform>استدعاء واحد</numerusform>
+            <numerusform>استدعاءان</numerusform>
+            <numerusform>%n استدعاءات</numerusform>
+            <numerusform>%n استدعاءً</numerusform>
+            <numerusform>%n استدعاء</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n running</source>
+        <translation>
+            <numerusform>لا شيء قيد التنفيذ</numerusform>
+            <numerusform>واحد قيد التنفيذ</numerusform>
+            <numerusform>اثنان قيد التنفيذ</numerusform>
+            <numerusform>%n قيد التنفيذ</numerusform>
+            <numerusform>%n قيد التنفيذ</numerusform>
+            <numerusform>%n قيد التنفيذ</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n failed</source>
+        <translation>
+            <numerusform>لا شيء بلا رد</numerusform>
+            <numerusform>واحد بلا رد</numerusform>
+            <numerusform>اثنان بلا رد</numerusform>
+            <numerusform>%n بلا رد</numerusform>
+            <numerusform>%n بلا رد</numerusform>
+            <numerusform>%n بلا رد</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>, </source>
+        <translation>، </translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation>%1 ث</translation>
+    </message>
+    <message>
+        <source>%1 min %2 s</source>
+        <translation>%1 د %2 ث</translation>
+    </message>
+    <message>
+        <source>%1 h %2 min</source>
+        <translation>%1 س %2 د</translation>
+    </message>
+    <message>
+        <source>Working</source>
+        <translation>يعمل الآن</translation>
+    </message>
+    <message>
+        <source>It ended without an answer.</source>
+        <translation>انتهى بلا رد.</translation>
+    </message>
+    <message>
+        <source>Ran a command</source>
+        <translation>شغّل أمرًا</translation>
+    </message>
+    <message numerus="yes">
+        <source>Ran %n commands</source>
+        <translation>
+            <numerusform>لم يشغّل أي أمر</numerusform>
+            <numerusform>شغّل أمرًا</numerusform>
+            <numerusform>شغّل أمرين</numerusform>
+            <numerusform>شغّل %n أوامر</numerusform>
+            <numerusform>شغّل %n أمرًا</numerusform>
+            <numerusform>شغّل %n أمر</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Changed a file</source>
+        <translation>عدّل ملفًا</translation>
+    </message>
+    <message numerus="yes">
+        <source>Changed files %n times</source>
+        <translation>
+            <numerusform>لم يعدّل الملفات</numerusform>
+            <numerusform>عدّل الملفات مرة</numerusform>
+            <numerusform>عدّل الملفات مرتين</numerusform>
+            <numerusform>عدّل الملفات %n مرات</numerusform>
+            <numerusform>عدّل الملفات %n مرة</numerusform>
+            <numerusform>عدّل الملفات %n مرة</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Read a file</source>
+        <translation>قرأ ملفًا</translation>
+    </message>
+    <message numerus="yes">
+        <source>Read %n files</source>
+        <translation>
+            <numerusform>لم يقرأ أي ملف</numerusform>
+            <numerusform>قرأ ملفًا</numerusform>
+            <numerusform>قرأ ملفين</numerusform>
+            <numerusform>قرأ %n ملفات</numerusform>
+            <numerusform>قرأ %n ملفًا</numerusform>
+            <numerusform>قرأ %n ملف</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Looked at a picture</source>
+        <translation>عاين صورة</translation>
+    </message>
+    <message numerus="yes">
+        <source>Looked at %n pictures</source>
+        <translation>
+            <numerusform>لم يعاين أي صورة</numerusform>
+            <numerusform>عاين صورة</numerusform>
+            <numerusform>عاين صورتين</numerusform>
+            <numerusform>عاين %n صور</numerusform>
+            <numerusform>عاين %n صورة</numerusform>
+            <numerusform>عاين %n صورة</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Drew a picture</source>
+        <translation>رسم صورة</translation>
+    </message>
+    <message numerus="yes">
+        <source>Drew %n pictures</source>
+        <translation>
+            <numerusform>لم يرسم أي صورة</numerusform>
+            <numerusform>رسم صورة</numerusform>
+            <numerusform>رسم صورتين</numerusform>
+            <numerusform>رسم %n صور</numerusform>
+            <numerusform>رسم %n صورة</numerusform>
+            <numerusform>رسم %n صورة</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Searched the files</source>
+        <translation>بحث في الملفات</translation>
+    </message>
+    <message numerus="yes">
+        <source>Searched the files %n times</source>
+        <translation>
+            <numerusform>لم يبحث في الملفات</numerusform>
+            <numerusform>بحث في الملفات مرة</numerusform>
+            <numerusform>بحث في الملفات مرتين</numerusform>
+            <numerusform>بحث في الملفات %n مرات</numerusform>
+            <numerusform>بحث في الملفات %n مرة</numerusform>
+            <numerusform>بحث في الملفات %n مرة</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Read a web page</source>
+        <translation>قرأ صفحة ويب</translation>
+    </message>
+    <message numerus="yes">
+        <source>Read %n web pages</source>
+        <translation>
+            <numerusform>لم يقرأ أي صفحة ويب</numerusform>
+            <numerusform>قرأ صفحة ويب</numerusform>
+            <numerusform>قرأ صفحتي ويب</numerusform>
+            <numerusform>قرأ %n صفحات ويب</numerusform>
+            <numerusform>قرأ %n صفحة ويب</numerusform>
+            <numerusform>قرأ %n صفحة ويب</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Searched the web</source>
+        <translation>بحث في الويب</translation>
+    </message>
+    <message numerus="yes">
+        <source>Searched the web %n times</source>
+        <translation>
+            <numerusform>لم يبحث في الويب</numerusform>
+            <numerusform>بحث في الويب مرة</numerusform>
+            <numerusform>بحث في الويب مرتين</numerusform>
+            <numerusform>بحث في الويب %n مرات</numerusform>
+            <numerusform>بحث في الويب %n مرة</numerusform>
+            <numerusform>بحث في الويب %n مرة</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Asked a helper</source>
+        <translation>سأل مساعدًا</translation>
+    </message>
+    <message numerus="yes">
+        <source>Asked %n helpers</source>
+        <translation>
+            <numerusform>لم يسأل أي مساعد</numerusform>
+            <numerusform>سأل مساعدًا</numerusform>
+            <numerusform>سأل مساعدَين</numerusform>
+            <numerusform>سأل %n مساعدين</numerusform>
+            <numerusform>سأل %n مساعدًا</numerusform>
+            <numerusform>سأل %n مساعد</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Asked a question</source>
+        <translation>طرح سؤالًا</translation>
+    </message>
+    <message numerus="yes">
+        <source>Asked %n questions</source>
+        <translation>
+            <numerusform>لم يطرح أي سؤال</numerusform>
+            <numerusform>طرح سؤالًا</numerusform>
+            <numerusform>طرح سؤالين</numerusform>
+            <numerusform>طرح %n أسئلة</numerusform>
+            <numerusform>طرح %n سؤالًا</numerusform>
+            <numerusform>طرح %n سؤال</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Made a plan</source>
+        <translation>وضع خطة</translation>
+    </message>
+    <message>
+        <source>Used a tool</source>
+        <translation>استعمل أداة</translation>
+    </message>
+    <message numerus="yes">
+        <source>Used tools %n times</source>
+        <translation>
+            <numerusform>لم يستعمل أي أداة</numerusform>
+            <numerusform>استعمل أداة مرة</numerusform>
+            <numerusform>استعمل الأدوات مرتين</numerusform>
+            <numerusform>استعمل الأدوات %n مرات</numerusform>
+            <numerusform>استعمل الأدوات %n مرة</numerusform>
+            <numerusform>استعمل الأدوات %n مرة</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The calls can&apos;t be read at the moment. Closing some sessions may help.</source>
+        <translation>تتعذّر قراءة الاستدعاءات الآن. قد يفيد إغلاق بعض الجلسات.</translation>
+    </message>
+    <message>
+        <source>Other calls</source>
+        <translation>استدعاءات أخرى</translation>
+    </message>
+    <message>
+        <source>A message without words</source>
+        <translation>رسالة بلا نص</translation>
+    </message>
+    <message>
+        <source>%1 asked</source>
+        <translation>سؤال %1</translation>
+    </message>
+    <message>
+        <source>Its answer to %1</source>
+        <translation>رده على %1</translation>
+    </message>
+    <message>
+        <source>Calls</source>
+        <translation>الاستدعاءات</translation>
+    </message>
+    <message>
+        <source>There is nothing to read here. %1 may have deleted this conversation.</source>
+        <translation>لا شيء يمكن قراءته هنا. ربما حذف %1 هذه المحادثة.</translation>
+    </message>
+    <message>
+        <source>Nobody looks for calls at the moment. You can turn that on in the settings, under Claude.</source>
+        <translation>متابعة الاستدعاءات متوقفة الآن. يمكنك تشغيلها من الإعدادات، في قسم Claude.</translation>
+    </message>
+    <message>
+        <source>Nobody was called in this conversation yet.</source>
+        <translation>لم يستدعِ Claude أي برنامج آخر في هذه المحادثة بعد.</translation>
+    </message>
+    <message>
+        <source>You are reading along. %1 gets the answer.</source>
+        <translation>أنت تقرأ فقط، والرد يصل إلى %1.</translation>
+    </message>
+    <message>
+        <source>%1 got no answer.</source>
+        <translation>لم يصل رد إلى %1.</translation>
+    </message>
+    <message>
+        <source>%1 got this answer.</source>
+        <translation>وصل هذا الرد إلى %1.</translation>
+    </message>
+    <message>
+        <source>Go on with %1 yourself</source>
+        <translation>متابعة المحادثة بنفسك مع %1</translation>
+    </message>
+    <message>
+        <source>This conversation can&apos;t be opened from here.</source>
+        <translation>لا يمكن فتح هذه المحادثة من هنا.</translation>
+    </message>
+    <message>
+        <source>The folder %1 is gone, so this opened in the folder of the project.</source>
+        <translation>لم يعد المجلد %1 موجودًا، ففُتحت الجلسة في مجلد المشروع.</translation>
+    </message>
+    <message>
+        <source>There is nothing to open at %1.</source>
+        <translation>لا شيء يمكن فتحه في %1.</translation>
+    </message>
+</context>
+<context>
+    <name>CallsPanel</name>
+    <message>
+        <source>There are no calls to show. Claude Code has not run in this session yet.</source>
+        <translation>لا توجد استدعاءات لعرضها. لم يعمل Claude Code في هذه الجلسة بعد.</translation>
+    </message>
+    <message>
+        <source>Calls</source>
+        <translation>الاستدعاءات</translation>
+    </message>
+    <message>
+        <source>All %1</source>
+        <translation>الكل %1</translation>
+    </message>
+    <message>
+        <source>Back to: %1</source>
+        <translation>رجوع إلى: %1</translation>
+    </message>
+    <message>
+        <source>Close the calls</source>
+        <translation>إغلاق الاستدعاءات</translation>
+    </message>
+    <message>
+        <source>Show less</source>
+        <translation>عرض أقل</translation>
+    </message>
+    <message>
+        <source>Show all of it</source>
+        <translation>عرضه كاملًا</translation>
+    </message>
+    <message>
+        <source>To the end</source>
+        <translation>إلى النهاية</translation>
+    </message>
+    <message>
+        <source>To the answer</source>
+        <translation>إلى الرد</translation>
+    </message>
+</context>
+<context>
     <name>ChangesModel</name>
     <message>
         <source>Nothing can be read at the moment. Closing some sessions may help.</source>
@@ -729,6 +1091,14 @@ For programs in a session, if the settings allow it:
         <translation>كل ما تغيّر منذ آخر إيداع. يمكنك كتابة ملاحظات على السطور وإعطاؤها لـ Claude.</translation>
     </message>
     <message>
+        <source>Show the calls to other AIs</source>
+        <translation>عرض استدعاءات برامج الذكاء الأخرى</translation>
+    </message>
+    <message>
+        <source>Whom Claude asked in this conversation, and what they said to each other.</source>
+        <translation>البرامج التي سألها Claude في هذه المحادثة، وما دار بينها.</translation>
+    </message>
+    <message>
         <source>Your messages in this conversation</source>
         <translation>رسائلك في هذه المحادثة</translation>
     </message>
@@ -1148,6 +1518,21 @@ For programs in a session, if the settings allow it:
     </message>
 </context>
 <context>
+    <name>LinkQuestion</name>
+    <message>
+        <source>This link leads to another address than the one it shows.</source>
+        <translation>يقود هذا الرابط إلى عنوان غير الذي يظهر فيه.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>فتح</translation>
+    </message>
+</context>
+<context>
     <name>LinkTip</name>
     <message>
         <source>Ctrl and a click open it</source>
@@ -1441,6 +1826,17 @@ For programs in a session, if the settings allow it:
     </message>
 </context>
 <context>
+    <name>PassageView</name>
+    <message>
+        <source>Copy the code</source>
+        <translation>نسخ الكود</translation>
+    </message>
+    <message>
+        <source>It goes on, but it is too long for this page.</source>
+        <translation>للنص بقية، لكنه أطول من أن يُعرض هنا.</translation>
+    </message>
+</context>
+<context>
     <name>Peek</name>
     <message>
         <source>You</source>
@@ -1537,18 +1933,6 @@ For programs in a session, if the settings allow it:
     <message>
         <source>New reply</source>
         <translation>رد جديد</translation>
-    </message>
-    <message>
-        <source>This link leads to another address than the one it shows.</source>
-        <translation>يقود هذا الرابط إلى عنوان غير الذي يظهر فيه.</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>إلغاء</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>فتح</translation>
     </message>
 </context>
 <context>
@@ -1797,6 +2181,10 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Week</source>
         <translation>الأسبوع</translation>
+    </message>
+    <message>
+        <source>Calls to other AIs</source>
+        <translation>استدعاءات برامج الذكاء الأخرى</translation>
     </message>
     <message>
         <source>Give this session the whole place</source>
@@ -2251,6 +2639,14 @@ For programs in a session, if the settings allow it:
     <message>
         <source>The one your desktop has for new messages</source>
         <translation>صوت الرسائل الجديدة في سطح المكتب</translation>
+    </message>
+    <message>
+        <source>Show which AIs are called</source>
+        <translation>إظهار برامج الذكاء التي يستدعيها Claude</translation>
+    </message>
+    <message>
+        <source>When Claude asks Codex or Antigravity something, their marks stand at its conversation. A press shows what they said.</source>
+        <translation>حين يسأل Claude برنامج Codex أو Antigravity، تظهر علامته بجانب المحادثة. الضغط عليها يعرض ما دار بينهما.</translation>
     </message>
     <message>
         <source>Copy whole paragraphs from Claude</source>
@@ -3256,6 +3652,21 @@ For programs in a session, if the settings allow it:
         <translation>أنت: %1</translation>
     </message>
     <message>
+        <source>1 call running</source>
+        <translation>استدعاء واحد قيد التنفيذ</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n calls running</source>
+        <translation>
+            <numerusform>لا استدعاءات قيد التنفيذ</numerusform>
+            <numerusform>استدعاء واحد قيد التنفيذ</numerusform>
+            <numerusform>استدعاءان قيد التنفيذ</numerusform>
+            <numerusform>%n استدعاءات قيد التنفيذ</numerusform>
+            <numerusform>%n استدعاءً قيد التنفيذ</numerusform>
+            <numerusform>%n استدعاء قيد التنفيذ</numerusform>
+        </translation>
+    </message>
+    <message>
         <source>Run %1?</source>
         <translation>تشغيل %1؟</translation>
     </message>
@@ -3278,6 +3689,14 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Reading %1</source>
         <translation>يقرأ %1</translation>
+    </message>
+    <message>
+        <source>Looking at %1</source>
+        <translation>يعاين %1</translation>
+    </message>
+    <message>
+        <source>Drawing %1</source>
+        <translation>يرسم %1</translation>
     </message>
     <message>
         <source>Look for %1?</source>
