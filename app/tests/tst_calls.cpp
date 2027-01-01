@@ -4,6 +4,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QQmlContext>
+#include <QQmlProperty>
 #include <QQuickTextDocument>
 #include <QRegularExpression>
 #include <QTest>
@@ -161,6 +163,20 @@ QStringList texts(const Desk &desk, const char *name)
 }
 
 QString text(const Desk &desk, const char *name) { return texts(desk, name).value(0); }
+
+/// Those beside the marks of the AIs.
+QStringList numbers(const QQuickItem *called)
+{
+    QStringList numbers;
+    const auto look = [&](const auto &self, const QQuickItem *item) -> void {
+        if (item->objectName() == QLatin1StringView("callMarkNumber"))
+            numbers += item->property("text").toString();
+        for (const QQuickItem *child : item->childItems())
+            self(self, child);
+    };
+    look(look, called);
+    return numbers;
+}
 
 /// The words of a text that is written as a page.
 QString page(QQuickItem *part)
@@ -677,6 +693,88 @@ private Q_SLOTS:
         QTRY_COMPARE(texts(desk, "callTitle").last(), QStringLiteral("Question 1?"));
     }
 
+    void theListOfChatsSaysWhoWasCalled()
+    {
+        const Room room;
+        fill(room);
+        const Desk desk;
+        runClaude(desk);
+        const int session = desk.workspace->focused();
+        desk.workspace->act(Workspace::Act::NewSession);
+        QTRY_VERIFY(desk.workspace->focused() != session);
+        QQuickItem *row = desk.row(session);
+        QQuickItem *called = Desk::in(row, "rowCalls");
+        QTRY_VERIFY(called->isVisible());
+        QVERIFY(!Desk::in(desk.row(desk.workspace->focused()), "rowCalls")->isVisible());
+        QCOMPARE(numbers(called), (QStringList{QStringLiteral("3"), QStringLiteral("1")}));
+        // Nothing runs, so they are grey.
+        QVERIFY(Desk::in(called, "callMarkIcon")->property("rests").toBool());
+        const auto area = [&](const char *name) { return Desk::in(row, name)->mapRectToItem(row, Desk::in(row, name)->boundingRect()); };
+        desk.settle(called);
+        // On the second line, whole, and the words before them make room.
+        QVERIFY(area("rowCalls").top() >= area("rowTitle").bottom());
+        QVERIFY(area("rowCalls").right() <= row->width());
+        QVERIFY(area("rowFacts").right() <= area("rowCalls").left() && area("rowWords").right() <= area("rowCalls").left());
+        // Each has a line in the card beside the row.
+        QTest::mouseMove(desk.window, Desk::centre(Desk::in(row, "rowTitle")));
+        QTRY_VERIFY(desk.item("peek")->isVisible());
+        QStringList lines;
+        for (const QQuickItem *line : desk.all("peekCalls"))
+            lines += plain(line->property("text").toString());
+        QCOMPARE(lines, (QStringList{QStringLiteral("Codex: 3 calls, 1 failed"), QStringLiteral("Antigravity: 1 call")}));
+        QVERIFY(plain(QQmlProperty::read(row, QStringLiteral("Accessible.name"), qmlContext(row)).toString()).contains(QStringLiteral("3 calls, 1 failed")));
+        desk.click(called);
+        QCOMPARE(desk.workspace->focused(), session);
+        QVERIFY(panel(desk));
+        QTRY_COMPARE(parts(desk, "callRow").size(), 2);
+    }
+
+    void onOneLineTheyStandBeforeTheTime()
+    {
+        const Room room;
+        fill(room);
+        room.home.write("config/seaglass/settings.toml", "beginning = \"known\"\nrow_lines = 1\n");
+        const Desk desk;
+        runClaude(desk);
+        QQuickItem *row = desk.row(desk.workspace->focused());
+        QQuickItem *called = Desk::in(row, "rowCalls");
+        QTRY_VERIFY(called->isVisible());
+        QCOMPARE(row->height(), 36.0);
+        desk.settle(called);
+        const double place = called->x();
+        QVERIFY(Desk::in(row, "rowTitle")->x() + Desk::in(row, "rowTitle")->width() <= place);
+        QVERIFY(called->y() + called->height() <= row->height());
+        // The buttons of the row come beside them, and nothing moves away.
+        QTest::mouseMove(desk.window, Desk::centre(called));
+        QTRY_VERIFY(Desk::in(row, "rowClose")->isVisible());
+        QCOMPARE(called->x(), place);
+        QVERIFY(place + called->width() <= Desk::in(row, "rowMenu")->mapToItem(row, QPointF()).x());
+        desk.click(called);
+        QVERIFY(panel(desk));
+    }
+
+    void theCallsOfAClosedChatOpenWithoutIt()
+    {
+        const Room room;
+        fill(room);
+        const Desk desk;
+        QVERIFY(ready(desk));
+        const qsizetype sessions = desk.workspace->panes()->rows().size();
+        QTRY_VERIFY(desk.item("earlierTalk"));
+        QQuickItem *called = Desk::in(desk.item("earlierTalk"), "rowCalls");
+        QTRY_VERIFY(called && called->isVisible());
+        QCOMPARE(numbers(called), (QStringList{QStringLiteral("3"), QStringLiteral("1")}));
+        desk.click(called);
+        QTRY_COMPARE(parts(desk, "callRow").size(), 2);
+        QCOMPARE(desk.workspace->panes()->rows().size(), sessions);
+        desk.click(parts(desk, "callRow")[1]);
+        QTRY_COMPARE(text(desk, "callHeading"), QStringLiteral("Which colour?"));
+        escape(desk);
+        escape(desk);
+        QVERIFY(!panel(desk));
+        QVERIFY(desk.viewOf(desk.workspace->focused())->hasActiveFocus());
+    }
+
     void withoutTheSettingItSaysWhy()
     {
         const Room room;
@@ -684,6 +782,7 @@ private Q_SLOTS:
         const Desk desk;
         open(desk);
         QTRY_VERIFY(text(desk, "callsNote").startsWith(QStringLiteral("Nobody looks for calls")));
+        QVERIFY(!Desk::in(desk.row(desk.workspace->focused()), "rowCalls")->isVisible());
     }
 };
 

@@ -21,6 +21,9 @@ Rectangle {
     signal settingsWanted
     signal folderWanted
     signal conversationsWanted
+    /// Whom a session called, or a conversation that is not open.
+    signal callsWanted(int session)
+    signal earlierCallsWanted(string account, string conversation)
     signal restartAsked
     signal newsAsked
     signal versionAsked
@@ -113,8 +116,9 @@ Rectangle {
         required property bool done
         required property bool folded
         required property int count
+        required property var calls
         /// There is more to say about it than its name and how it stands.
-        readonly property bool hasFacts: side.workspace.rowLines > 1 && profile + last + branch + words + address !== ""
+        readonly property bool hasFacts: side.workspace.rowLines > 1 && (profile + last + branch + words + address !== "" || calls.length > 0)
         /// How many lines that takes: what was said has two if the person wants three.
         readonly property int factLines: !hasFacts ? 0 : saying.visible ? saying.lineCount : 1
         readonly property int lines: 1 + factLines + (line !== "" ? 1 : 0)
@@ -159,7 +163,7 @@ Rectangle {
         height: isSession ? 16 + lines * 20 : index === 0 ? 30 : 42
         opacity: drag.active ? 0.5 : 1
         Accessible.role: Accessible.ListItem
-        Accessible.name: [row.title, assistantName === row.title ? "" : assistantName, profile, isDone ? qsTr("reply finished") : row.word, row.since, words, onServer ? qsTr("on a server") : "", branch, row.folded ? qsTr("folded, sessions: %1").arg(row.count) : ""].filter(part => part !== "").join(", ")
+        Accessible.name: [row.title, assistantName === row.title ? "" : assistantName, profile, isDone ? qsTr("reply finished") : row.word, row.since, words, onServer ? qsTr("on a server") : "", branch, row.folded ? qsTr("folded, sessions: %1").arg(row.count) : "", ...row.calls.map(count => count.words)].filter(part => part !== "").join(", ")
 
         onIsCurrentChanged: if (isCurrent)
             place.go(row)
@@ -226,7 +230,7 @@ Rectangle {
             width: {
                 const room = row.width - 40 - 8 - 10;
                 if (row.isSession)
-                    return room - (row.showsButtons ? buttons.width : stands.width);
+                    return room - (called.visible && !called.below ? called.width + called.anchors.rightMargin - 10 : row.showsButtons ? buttons.width : stands.width);
                 const most = room - inside.width - more.width;
                 return Math.min(implicitWidth, most - (shared.visible ? Math.min(shared.implicitWidth + 10, most * 0.4) : 0));
             }
@@ -320,6 +324,20 @@ Rectangle {
                 onClicked: side.closeRequested(row.itemId)
             }
         }
+        // Whom it called, at the end of the second line. With one line, it stands
+        // before the time and stays there while the mouse brings the buttons.
+        CalledButton {
+            id: called
+
+            readonly property bool below: side.workspace.rowLines > 1
+
+            anchors.right: parent.right
+            anchors.rightMargin: below ? 6 : Math.max(stands.width + 10, buttons.width + 6) + 3
+            anchors.top: below ? title.bottom : title.top
+            anchors.topMargin: below ? 0 : 1
+            calls: row.isSession && !row.renaming ? row.calls : []
+            onClicked: side.callsWanted(row.itemId)
+        }
         // The branch of a project, which is that of its sessions.
         Text {
             id: shared
@@ -347,7 +365,7 @@ Rectangle {
             anchors.top: title.bottom
             height: 20
             verticalAlignment: Text.AlignVCenter
-            width: Math.min(implicitWidth, (row.width - 50) * (row.words + row.address + ownBranch.text === "" ? 1 : 0.5))
+            width: Math.min(implicitWidth, (row.width - 50 - (called.below ? called.width : 0)) * (row.words + row.address + ownBranch.text === "" ? 1 : 0.5))
             visible: row.isSession && row.hasFacts && text !== ""
             elide: Text.ElideRight
             textFormat: Text.PlainText
@@ -364,7 +382,7 @@ Rectangle {
             objectName: "rowWords"
             anchors.left: facts.visible ? facts.right : title.left
             anchors.leftMargin: facts.visible ? 10 : 0
-            anchors.right: ownBranch.visible ? ownBranch.left : parent.right
+            anchors.right: ownBranch.visible ? ownBranch.left : called.visible && called.below ? called.left : parent.right
             anchors.rightMargin: 10
             anchors.top: title.bottom
             verticalAlignment: Text.AlignVCenter
@@ -388,7 +406,7 @@ Rectangle {
             anchors.leftMargin: facts.visible ? 10 : 0
             anchors.top: title.bottom
             height: 20
-            width: Math.min(implicitContentWidth, row.width - 10 - x)
+            width: Math.min(implicitContentWidth, row.width - 10 - (called.below ? called.width : 0) - (LayoutMirroring.enabled ? row.width - x - width : x))
             visible: row.isSession && row.hasFacts && row.address !== ""
             focusPolicy: Qt.NoFocus
             text: row.address.replace(/^https?:\/\//, "").replace(/\/$/, "")
@@ -413,10 +431,10 @@ Rectangle {
             id: ownBranch
 
             objectName: "rowBranch"
-            anchors.right: parent.right
+            anchors.right: called.visible && called.below ? called.left : parent.right
             anchors.rightMargin: 10
             anchors.top: title.bottom
-            width: Math.min(implicitWidth, (row.width - 50) * 0.4)
+            width: Math.min(implicitWidth, (row.width - 50 - (called.below ? called.width : 0)) * 0.4)
             height: 20
             verticalAlignment: Text.AlignVCenter
             visible: row.isSession && row.hasFacts && text !== "" && row.address === ""
@@ -598,12 +616,16 @@ Rectangle {
 
         property string since
         property color ink: Look.sideDim
+        /// Whom a conversation called.
+        property var calls: []
         default property alias mark: marks.data
+
+        signal callsPressed
 
         width: list.width
         height: 30
         focusPolicy: Qt.NoFocus
-        Accessible.name: since === "" ? text : text + ", " + since
+        Accessible.name: [text, since, ...calls.map(count => count.words)].filter(part => part !== "").join(", ")
         background: Ground {
             id: under
 
@@ -627,7 +649,7 @@ Rectangle {
             Text {
                 anchors.left: marks.right
                 anchors.leftMargin: 10
-                anchors.right: age.left
+                anchors.right: called.visible ? called.left : age.left
                 anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
                 elide: Text.ElideRight
@@ -637,6 +659,15 @@ Rectangle {
                 font.weight: past.font.weight
                 color: Look.mix(Look.sideDim, Look.text, Math.min(1, under.share / under.light))
                 text: past.text
+            }
+            CalledButton {
+                id: called
+
+                anchors.right: age.left
+                anchors.rightMargin: 4
+                anchors.verticalCenter: parent.verticalCenter
+                calls: past.calls
+                onClicked: past.callsPressed()
             }
             Text {
                 id: age
@@ -697,7 +728,9 @@ Rectangle {
                 objectName: "earlierTalk"
                 text: modelData.title
                 since: modelData.since
+                calls: modelData.calls
                 font.pixelSize: 15
+                onCallsPressed: side.earlierCallsWanted(modelData.account, modelData.conversation)
                 onClicked: {
                     side.workspace.resume(modelData.account, modelData.conversation, modelData.folder);
                     side.chosen();
@@ -1071,6 +1104,7 @@ Rectangle {
         word: row?.word ?? ""
         state_: row?.state_ ?? 0
         since: row?.since ?? ""
+        calls: row?.calls ?? []
 
         Timer {
             id: soon

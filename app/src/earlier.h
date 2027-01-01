@@ -4,6 +4,8 @@
 #include <QString>
 #include <QtQml/qqmlregistration.h>
 
+#include "call_count.h"
+
 /// A conversation that is not open now.
 struct Earlier
 {
@@ -17,6 +19,8 @@ struct Earlier
     Q_PROPERTY(QString since MEMBER since)
     /// That of the project it belongs to, or 0.
     Q_PROPERTY(int colour MEMBER colour)
+    /// Whom it called.
+    Q_PROPERTY(QList<CallCount> calls MEMBER calls)
 
 public:
     QString account;
@@ -25,6 +29,7 @@ public:
     QString title;
     QString since;
     int colour = 0;
+    QList<CallCount> calls;
 
     bool operator==(const Earlier &) const = default;
 };

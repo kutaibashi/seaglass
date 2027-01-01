@@ -818,7 +818,7 @@ void Workspace::look()
     for (const core::EarlierData &talk : view.earlier) {
         const auto project = std::ranges::find(view.projects, talk.project, &core::ProjectData::id);
         earlier += {toQt(talk.account), toQt(talk.conversation), toQt(talk.folder), fromItsSide(toQt(talk.title)), sinceWords(talk.minutes),
-                    project == view.projects.end() ? 0 : project->colour};
+                    project == view.projects.end() ? 0 : project->colour, callCountsOf(talk.calls)};
     }
     if (earlier != m_earlier) {
         m_earlier = std::move(earlier);

@@ -70,6 +70,7 @@ qt_add_qml_module(terminal
     qml/Away.qml
     qml/Peek.qml
     qml/PictureTip.qml
+    qml/CalledButton.qml
     qml/CallMarks.qml
     qml/CallRow.qml
     qml/CallsPanel.qml

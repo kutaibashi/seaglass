@@ -54,6 +54,13 @@ Window {
         workspace.show(session);
         calls.showFor(session);
     }
+    /// The same for a conversation that is not open. It stays closed.
+    function showEarlierCalls(account: string, conversation: string) {
+        settings.close();
+        peeking = false;
+        clearFor(calls);
+        calls.showTalk(account, conversation);
+    }
     /// Does what neither the workspace nor a session does alone.
     function perform(act: int) {
         switch (act) {
@@ -715,6 +722,8 @@ Window {
                 numbers: keys.showsNumbers
                 onCloseRequested: session => window.closeSession(session)
                 onFolderWanted: folders.open()
+                onCallsWanted: session => window.showCalls(session)
+                onEarlierCallsWanted: (account, conversation) => window.showEarlierCalls(account, conversation)
                 onConversationsWanted: {
                     window.peeking = false;
                     settings.close();

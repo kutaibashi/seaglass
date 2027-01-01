@@ -12,6 +12,8 @@ Rectangle {
     property string word
     property int state_: 0
     property string since
+    /// See `CallCount`.
+    property var calls: []
 
     /// Shows a session. One that is in sight has nothing more to say than its name.
     function about(which: int, inSight: bool) {
@@ -124,6 +126,36 @@ Rectangle {
                     color: Look.dim
                     font.pixelSize: 14
                     text: peek.since
+                }
+            }
+        }
+        Column {
+            width: parent.width
+            visible: peek.calls.length > 0
+            spacing: 4
+
+            Repeater {
+                model: peek.calls
+                delegate: Row {
+                    id: one
+
+                    required property var modelData
+
+                    spacing: 8
+
+                    AssistantIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 14
+                        height: 14
+                        assistant: one.modelData.assistant
+                        rests: one.modelData.running === 0
+                    }
+                    Text {
+                        objectName: "peekCalls"
+                        color: Look.text
+                        font.pixelSize: 14
+                        text: one.modelData.words
+                    }
                 }
             }
         }
