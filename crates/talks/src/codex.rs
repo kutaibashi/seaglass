@@ -370,7 +370,9 @@ mod tests {
         let mut reader = Reader::open(&name, room.file.clone());
         assert!(reader.look().expect("read"));
         let talk = reader.talk();
-        assert_eq!(talk.folder.as_deref(), Some(Path::new("/home/me/site")));
+        // On Windows, such a path is none.
+        let site = Some(Path::new("/home/me/site")).filter(|site| site.is_absolute());
+        assert_eq!(talk.folder.as_deref(), site);
         assert_eq!(talk.began, 1_798_797_600);
         assert_eq!(talk.last, 1_798_797_604);
         assert_eq!(talk.question(), "Which one is clearer?");

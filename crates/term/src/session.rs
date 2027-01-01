@@ -54,6 +54,8 @@ use crate::wire::Frame;
 
 /// More finished commands are not kept for a window that never takes them.
 const MOST_RUNS: usize = 1000;
+/// The grey of the sixteen colours.
+const GREY: usize = 8;
 /// How long a program may keep a half-drawn frame back.
 const LONGEST_HOLD: Duration = Duration::from_secs(1);
 /// How long to wait for the last output after the program itself has ended.
@@ -294,8 +296,8 @@ pub struct Shown {
     pub rows: Vec<String>,
     /// The rest of the cursor's row, without dimmed letters.
     pub after: String,
-    /// That rest has a colour of its own, as some programs draw a hint.
-    pub tinted: bool,
+    /// That rest is grey, as some programs draw a hint.
+    pub greyed: bool,
     /// Whether the program shows the cursor.
     pub cursor: bool,
     /// What stands at the prompt, if [`Command::FollowTyping`] is on.
@@ -303,7 +305,8 @@ pub struct Shown {
 }
 
 impl Shown {
-    fn new(screen: &Screen) -> Self {
+    /// `grey` is the grey of the sixteen colours.
+    fn new(screen: &Screen, grey: Option<[u8; 3]>) -> Self {
         let Some(cursor) = screen.cursor else {
             return Self::default();
         };
@@ -314,7 +317,7 @@ impl Shown {
             .take(row + 1)
             .map(|line| line.text.clone())
             .collect();
-        let (mut after, mut tinted) = (String::new(), false);
+        let (mut after, mut greyed) = (String::new(), false);
         if let (Some(line), Some(text)) = (screen.lines.get(row), rows.last_mut()) {
             text.truncate(line.bytes_of(cell).start);
             let clear = (cell..line.cells.len()).filter(|cell| !line.look_of(*cell).dim);
@@ -322,14 +325,15 @@ impl Shown {
                 .clone()
                 .filter(|cell| !line.text_of(*cell).trim().is_empty())
                 .peekable();
-            tinted =
-                letters.peek().is_some() && letters.all(|cell| line.look_of(cell).fg.is_some());
+            greyed = grey.is_some()
+                && letters.peek().is_some()
+                && letters.all(|cell| line.look_of(cell).fg == grey);
             after.extend(clear.map(|cell| line.text_of(cell)));
         }
         Self {
             rows,
             after,
-            tinted,
+            greyed,
             cursor: cursor.visible,
             typed: screen.typed.clone(),
         }
@@ -1312,7 +1316,9 @@ impl<'a> Engine<'a> {
                         let mut frames = self.frames.borrow_mut();
                         frames.capture(&self.terminal)?;
                         // Whoever asked may have stopped waiting.
-                        let _late = answer.try_send(Shown::new(&frames.last)).is_err();
+                        let grey = self.terminal.color_palette()?.0.get(GREY).copied();
+                        let grey = grey.map(|RgbColor { r, g, b }| [r, g, b]);
+                        let _late = answer.try_send(Shown::new(&frames.last, grey)).is_err();
                     }
                 }
                 Next::Request(Request::ScreenTaken) => self.frames.borrow_mut().wanted = true,

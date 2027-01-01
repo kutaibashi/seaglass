@@ -57,6 +57,8 @@ pub(crate) struct Ai<'a> {
     pub(crate) danger: Option<(String, String)>,
     /// It waits for a message.
     pub(crate) rests: bool,
+    /// It waits for an answer.
+    pub(crate) asks: bool,
     /// It runs in the home folder, and not in one for its work.
     pub(crate) at_home: bool,
 }
@@ -203,6 +205,13 @@ fn with_ai(ai: &Ai, tongue: Tongue, language: Language) -> Guide {
                 "AI wants to read this page of the internet: {}",
             ),
         ),
+        _ if ai.asks => {
+            let words = language.of(
+                "يسألك AI سؤالًا. اقرأه في الأعلى قبل أن تجيب.",
+                "AI asks you something. Read it above before you answer.",
+            );
+            say(GuideKind::Asks, "", words)
+        }
         _ if !ai.rests => nothing(),
         _ if ai.at_home => {
             let words = language.of(
@@ -566,7 +575,7 @@ mod tests {
 
     #[test]
     fn what_an_ai_asks_is_put_in_plain_words() {
-        let asks = |assistant, kind, text: &str, danger: Option<&str>| {
+        let all = |assistant, kind, text: &str, danger: Option<&str>, asks| {
             let asked = WishData {
                 kind,
                 text: text.to_owned(),
@@ -588,6 +597,7 @@ mod tests {
                     asked: &asked,
                     danger,
                     rests: true,
+                    asks,
                     at_home: false,
                 }),
                 wants_claude: false,
@@ -597,6 +607,7 @@ mod tests {
             };
             guide(&facts, &room.learned).data
         };
+        let asks = |assistant, kind, text, danger| all(assistant, kind, text, danger, false);
         let ask = |kind, text, danger| asks(Assistant::Claude, kind, text, danger);
         let told = ask(WishKind::Command, "mkdir a && frob a | mkdir b", None);
         assert_eq!(told.kind, GuideKind::Asks);
@@ -624,6 +635,10 @@ mod tests {
         assert!(told.words.starts_with(words), "{}", told.words);
         let told = asks(Assistant::Codex, WishKind::Command, "rm a", Some("AI?"));
         assert_eq!(told.words, "Codex asks you: AI? No way back.");
+        // One that isn't known is not passed over.
+        let told = all(Assistant::Codex, WishKind::Nothing, "", None, true);
+        let words = "Codex asks you something. Read it above before you answer.";
+        assert_eq!((told.kind, &*told.words), (GuideKind::Asks, words));
     }
 
     #[test]
@@ -651,6 +666,7 @@ mod tests {
                         asked: &asked,
                         danger: danger.clone(),
                         rests: true,
+                        asks: at_home,
                         at_home,
                     };
                     let words = with_ai(&claude, Tongue::Bash, Language::Arabic).data.words;

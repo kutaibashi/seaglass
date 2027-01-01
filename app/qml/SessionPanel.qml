@@ -1105,7 +1105,7 @@ Rectangle {
         workspace: panel.workspace
         view: view
         session: panel.itemId
-        speaker: panel.speaker
+        speaker: panel.talks ? panel.speaker : ""
         most: panel.height / 2
     }
     Guide {

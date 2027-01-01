@@ -1284,6 +1284,7 @@ Commands that can't be undone wait for a second word, and the bin is offered ins
 What Claude Code, Codex or Antigravity asks permission for is put in plain words
     core assistants asked
     core bridge view::what_the_others_ask_for_is_told
+    core assistants asked::only_what_stands_on_its_ground_is_the_question_of_codex
     core bridge guide::what_an_ai_asks_is_put_in_plain_words
     window beginners whatClaudeAsksIsPutInPlainWords
 Three steps lead to the first conversation with Claude Code, and nothing is installed by itself

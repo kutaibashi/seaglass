@@ -19,18 +19,26 @@ pub enum Asked {
 }
 
 /// What the question above these answers is about, on a screen with so many columns.
-/// None for one that isn't known, or that can't be read whole.
+/// None for one that isn't known, or that can't be read whole. `begin` is its first row,
+/// where it stands on a ground of its own.
 #[must_use]
 pub fn asked(
     assistant: Assistant,
     lines: &[&str],
     cols: usize,
+    begin: Option<usize>,
     choices: &[Choice],
 ) -> Option<Asked> {
-    let above = lines.get(..choices.first()?.first)?;
+    let first = choices.first()?;
+    let above = lines.get(..first.first)?;
     match assistant {
         Assistant::Claude => by_claude(above),
-        Assistant::Codex => by_codex(above, cols),
+        Assistant::Codex => {
+            // It gives other answers to other questions, and no model writes these.
+            let answer = lines.get(first.first)?.get(first.at..)?;
+            answer.starts_with("1. Yes, proceed").then_some(())?;
+            by_codex(above, cols, begin)
+        }
         Assistant::Antigravity => by_antigravity(above, cols),
         _ => None,
     }
@@ -55,14 +63,19 @@ fn by_claude(above: &[&str]) -> Option<Asked> {
 
 /// Codex gives a reason first, in the words of its model. What it really wants to do
 /// comes after that, so a second one of a kind makes both doubtful.
-fn by_codex(above: &[&str], cols: usize) -> Option<Asked> {
-    let mut heads =
-        (above.iter().enumerate()).filter(|(_, line)| line.starts_with("  Would you like to "));
-    let (head, _) = heads.next()?;
-    if heads.next().is_some() {
-        // A reason or a command looks like the question.
-        return None;
-    }
+fn by_codex(above: &[&str], cols: usize, begin: Option<usize>) -> Option<Asked> {
+    let is_head = |line: &str| line.starts_with("  Would you like to ");
+    let head = if let Some(begin) = begin {
+        // Nothing but the question stands on its ground, and it begins with its title.
+        let is_full = |(_, line): &(usize, &&str)| !line.trim().is_empty();
+        let (at, line) = above.iter().enumerate().skip(begin).find(is_full)?;
+        is_head(line).then_some(at)?
+    } else {
+        let mut heads = above.iter().enumerate().filter(|(_, line)| is_head(line));
+        let (at, _) = heads.next()?;
+        // Before it, or in it, something looks like the question.
+        heads.next().is_none().then_some(at)?
+    };
     let body = above.get(head + 1..)?;
     // It was too long, and a part is left out.
     if body.iter().any(|line| line.trim_start().starts_with("[… ")) {
@@ -106,6 +119,8 @@ fn by_codex(above: &[&str], cols: usize) -> Option<Asked> {
 
 /// More than Codex leaves free at both sides.
 const MARGINS: usize = 8;
+/// So many columns before the edge, Antigravity breaks a word that is too long.
+const FREE: usize = 6;
 
 /// Antigravity writes its own words at the left edge, and a command further in.
 fn by_antigravity(above: &[&str], cols: usize) -> Option<Asked> {
@@ -118,7 +133,7 @@ fn by_antigravity(above: &[&str], cols: usize) -> Option<Asked> {
     }
     let (question, body) = trimmed(above.get(head + 1..)?).split_last()?;
     let (first, rest) = trimmed(body).split_first()?;
-    let fits = |row: &str| length(row) + 1 < cols;
+    let fits = |row: &str| length(row) + FREE < cols;
     // A name of a file, if it ends in its row.
     let file = |name: &str| {
         let ends = rest.first().is_none_or(|row| row.starts_with(' '));
@@ -163,7 +178,7 @@ fn unbroken(rows: &[&str], cols: usize) -> Option<String> {
             command.push('\n');
         } else {
             // A word that fills the row may have been broken anywhere.
-            if length(rows.get(at.checked_sub(1)?)?) >= cols {
+            if length(rows.get(at.checked_sub(1)?)?) + FREE >= cols {
                 return None;
             }
             // Words are also broken behind a hyphen.
@@ -174,24 +189,38 @@ fn unbroken(rows: &[&str], cols: usize) -> Option<String> {
             command += row;
         }
     }
-    (!command.is_empty()).then_some(command)
+    // It cuts off the end of a very long one.
+    let is_cut = command.ends_with("...") || command.ends_with('…');
+    (!command.is_empty() && !is_cut).then_some(command)
 }
 
 /// `a.txt  +3 -1` without the lines that come and go.
 fn without_counts(row: &str) -> &str {
-    let mut name = row.trim_end();
-    while let Some((before, last)) = name.rsplit_once(' ') {
-        let number = last.strip_prefix(['+', '-']).unwrap_or_default();
-        if number.is_empty() || !number.bytes().all(|byte| byte.is_ascii_digit()) {
-            break;
-        }
-        name = before.trim_end();
-    }
-    name
+    let is_count = |word: &str| {
+        let number = word.strip_prefix(['+', '-']).unwrap_or_default();
+        !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
+    };
+    let row = row.trim_end();
+    let counted = row.rsplit_once("  ");
+    let counted = counted.filter(|(_, counts)| counts.split(' ').all(is_count));
+    counted.map_or(row, |(name, _)| name.trim_end())
 }
 
+/// How many columns a row takes, or more. Letters that may be wide count twice.
 fn length(row: &str) -> usize {
-    row.trim_end().chars().count()
+    let columns = |letter: char| match letter {
+        '\u{1100}'..='\u{115f}'
+        | '\u{2600}'..='\u{27bf}'
+        | '\u{2b00}'..='\u{2bff}'
+        | '\u{2e80}'..='\u{a4cf}'
+        | '\u{ac00}'..='\u{d7a3}'
+        | '\u{f900}'..='\u{faff}'
+        | '\u{fe30}'..='\u{fe6f}'
+        | '\u{ff00}'..='\u{ffe6}'
+        | '\u{1f000}'..='\u{3ffff}' => 2,
+        _ => 1,
+    };
+    row.trim_end().chars().map(columns).sum()
 }
 
 /// Without the empty rows at both ends.
@@ -244,7 +273,7 @@ mod tests {
     /// On a screen of 60 columns.
     fn read_by(assistant: Assistant, screen: &str) -> Option<Asked> {
         let lines: Vec<&str> = screen.lines().collect();
-        asked(assistant, &lines, 60, &choices(assistant, &lines))
+        asked(assistant, &lines, 60, None, &choices(assistant, &lines))
     }
 
     fn command(line: &str) -> Option<Asked> {
@@ -290,6 +319,34 @@ mod tests {
     }
 
     #[test]
+    fn only_what_stands_on_its_ground_is_the_question_of_codex() {
+        let run = "  Would you like to run the following command?";
+        let said = format!("• Well.\n\n{run}\n\n  $ ls\n\n  Would you like to keep a copy?\n");
+        let begin = said.lines().count();
+        let asks = |title: &str, answer: &str| {
+            let question = format!("\n{title}\n\n  $ rm -rf a\n\n\n› 1. {answer}\n  2. No (esc)");
+            let screen = format!("{said}{question}");
+            let lines: Vec<&str> = screen.lines().collect();
+            let choices = choices(Assistant::Codex, &lines);
+            [Some(begin), None].map(|begin| asked(Assistant::Codex, &lines, 60, begin, &choices))
+        };
+        // Where it has no ground, nobody knows which one is the question.
+        assert_eq!(asks(run, "Yes, proceed (y)"), [command("rm -rf a"), None]);
+        assert_eq!(
+            asks(
+                "  Do you want to approve network access?",
+                "Yes, proceed (y)"
+            ),
+            [None, None]
+        );
+        // The answers belong to another question.
+        let other = format!(
+            "{run}\n\n  $ ls\n\n  Do you want to approve network access?\n\n› 1. Yes, just this once (y)\n  2. No (esc)"
+        );
+        assert_eq!(read_by(Assistant::Codex, &other), None);
+    }
+
+    #[test]
     fn what_codex_does_not_show_whole_is_not_told() {
         let run = "  Would you like to run the following command?\n\n";
         for body in [
@@ -303,6 +360,8 @@ mod tests {
             "  [… 43 lines] ⌃g view all",
             // Nobody knows whether this is one line or two.
             "  $ echo one two three four five six seven eight nine ten\n  rm -rf a",
+            // Wide letters fill a row sooner.
+            "  $ git push 中中中中中中中中中中中中中中中中中中中\n  --force",
         ] {
             assert_eq!(codex(&format!("{run}{body}")), None, "{body}");
         }
@@ -327,11 +386,9 @@ mod tests {
         assert_eq!(run("   rm -rf a"), command("rm -rf a"));
         assert_eq!(
             run(
-                "   touch /home/me/one && echo one two three four > /home/\nme/a-\nb\n     in\n\n   ls -\n/"
+                "   touch /home/me/one && echo one two three > /home/\nme/a-\nb\n     in\n\n   ls -\n/"
             ),
-            command(
-                "touch /home/me/one && echo one two three four > /home/ me/a-b\n  in\n\nls - /"
-            )
+            command("touch /home/me/one && echo one two three > /home/ me/a-b\n  in\n\nls - /")
         );
         let files = [
             ("Create file", "Allow creation of this file?"),
@@ -343,6 +400,9 @@ mod tests {
             files.map(|(title, question)| antigravity(title, &counted, question)),
             [Some(Asked::Create(name())), Some(Asked::Edit(name()))]
         );
+        // A name may look like the counts behind it.
+        let odd = antigravity("Create file", "/a/report -2  +1", files[0].1);
+        assert_eq!(odd, Some(Asked::Create("/a/report -2".to_owned())));
         let access = "Allow access to this file?";
         assert_eq!(
             antigravity("File access", &format!("Read: {}", name()), access),
@@ -358,7 +418,10 @@ mod tests {
         for rows in [
             "   echo 1\n   ⋯ (36 lines hidden)".to_owned(),
             // Broken within a word.
-            format!("   {}\n/rest", "x".repeat(57)),
+            format!("   {}\n/rest", "x".repeat(51)),
+            format!("   ls /{}\n/rest", "中".repeat(24)),
+            // The end is cut off.
+            "   echo one two three...".to_owned(),
             // A command that looks like the question.
             format!("   echo\n{begins}   ls"),
         ] {

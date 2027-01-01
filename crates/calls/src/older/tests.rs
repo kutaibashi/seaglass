@@ -171,7 +171,9 @@ fn nobody_is_named_who_is_not_certain() {
     assert!(room.callers().is_empty());
 }
 
+// On Windows, these paths are none.
 #[test]
+#[cfg(unix)]
 fn the_temporary_folder_of_a_chat_names_it() {
     let own = |chat: u32| format!("/tmp/claude-1000/-home-me-site/{}/scratchpad", id(chat));
     let room = Room::new();
@@ -325,6 +327,7 @@ fn a_question_of_any_length_tells_who_began_it() {
 }
 
 #[test]
+#[cfg(unix)]
 fn chats_that_had_ended_are_read_once_at_most() {
     let room = Room::new();
     let short = "/tmp/claude-1000/s/012345678901/scratchpad";

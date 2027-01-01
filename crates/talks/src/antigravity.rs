@@ -364,7 +364,9 @@ mod tests {
         std::fs::write(file, lines.join("\n")).expect("written");
         assert_eq!(first(), [1_798_797_600]);
         let typed = typed(home.path());
-        assert_eq!(typed[0].folder.as_deref(), Some(Path::new("/a")));
+        // On Windows, such a path is none.
+        let folder = Some(Path::new("/a")).filter(|folder| folder.is_absolute());
+        assert_eq!(typed[0].folder.as_deref(), folder);
         assert_eq!(typed[1].conversation.as_deref(), Some("x"));
         assert_eq!(typed.len(), 2);
     }

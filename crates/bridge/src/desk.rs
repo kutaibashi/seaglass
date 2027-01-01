@@ -1956,6 +1956,7 @@ impl Desk {
                     asked,
                     danger: danger.map(|(_, _, title, about)| (title, about)),
                     rests: live.tracker.state() != State::Working,
+                    asks: live.tracker.state() == State::NeedsYou,
                     at_home: shell.folder.as_ref() == Some(&self.home),
                 }),
             lesson: lesson.as_deref(),

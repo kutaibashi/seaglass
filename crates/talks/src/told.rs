@@ -492,7 +492,9 @@ mod tests {
         let (name, file) = (room.name(), room.file());
         let all = read_from(&name, &file, 0, u64::MAX).expect("read");
         assert_eq!(all.by, By::Person);
-        assert_eq!(all.folder.as_deref(), Some(Path::new("/home/me/site")));
+        // On Windows, such a path is none.
+        let site = Some(Path::new("/home/me/site")).filter(|site| site.is_absolute());
+        assert_eq!(all.folder.as_deref(), site);
         assert_eq!(all.read, std::fs::metadata(&file).expect("there").len());
         assert_eq!(all.pieces.len(), 5);
         let (mut pieces, mut read) = (Vec::new(), 0);

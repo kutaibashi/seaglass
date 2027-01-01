@@ -291,7 +291,8 @@ impl View {
     fn asked(&self, screen: &Screen) -> ffi::WishData {
         let asked = self.asker(screen).and_then(|(assistant, lines)| {
             let choices = assistants::choices(assistant, &lines);
-            assistants::asked(assistant, &lines, usize::from(screen.cols), &choices)
+            let begin = ground_begins(screen, choices.first()?.first);
+            assistants::asked(assistant, &lines, usize::from(screen.cols), begin, &choices)
         });
         let (kind, text) = match asked {
             None => return ffi::WishData::default(),
@@ -664,6 +665,15 @@ fn look_data(look: &Look) -> ffi::LookData {
 }
 
 /// What Claude says. On a ground of its own is what the person said.
+/// The first of the rows right above this one that share a ground of their own.
+fn ground_begins(screen: &Screen, row: usize) -> Option<usize> {
+    let ground = |row: usize| screen.lines.get(row)?.look_of(0).bg;
+    let last = row.checked_sub(1)?;
+    let own = ground(last)?;
+    let above = (0..last).rev().take_while(|row| ground(*row) == Some(own));
+    Some(above.last().unwrap_or(last))
+}
+
 fn lines_of(assistant: Assistant, screen: &Screen) -> Vec<&str> {
     (screen.lines.iter())
         .map(|line| match line.look_of(0).bg {
@@ -807,13 +817,13 @@ mod tests {
     fn what_the_others_ask_for_is_told() {
         let rows = [
             "  Would you like to run the following command?",
-            "",
+            "  ",
             "  $ rm a",
-            "",
+            "  ",
             "› 1. Yes, proceed (y)",
             "  2. No (esc)",
         ];
-        let rows: Vec<_> = (1..).zip(rows).collect();
+        let rows = [0, 1, 2, 3, 4, 5].map(|at| (at as u64 + 1, rows[at]));
         let mut asked = screen(&rows);
         asked.cols = 80;
         let mut view = View {
@@ -824,6 +834,23 @@ mod tests {
         assert_eq!((told.kind, &*told.text), (ffi::WishKind::Command, "rm a"));
         view.assistant = None;
         assert_eq!(view.frame(&asked).asked.kind, ffi::WishKind::Nothing);
+        // What it said before looks the same, and has no ground.
+        view.assistant = Some(Assistant::Codex);
+        let said = [rows[0].1, "  ", "  $ ls"];
+        let all: Vec<_> = (1..)
+            .zip(said.into_iter().chain(rows.map(|row| row.1)))
+            .collect();
+        let mut asked = screen(&all);
+        asked.cols = 80;
+        assert_eq!(view.frame(&asked).asked.kind, ffi::WishKind::Nothing);
+        for line in &mut asked.lines[3..] {
+            Arc::make_mut(line).looks = vec![Look {
+                bg: Some([50, 50, 50]),
+                ..Look::default()
+            }];
+        }
+        let told = view.frame(&asked).asked;
+        assert_eq!((told.kind, &*told.text), (ffi::WishKind::Command, "rm a"));
     }
 
     #[test]

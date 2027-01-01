@@ -134,7 +134,9 @@ mod tests {
         reader.look().expect("read");
         let talk = reader.talk();
         assert_eq!(talk.question(), "Which one is clearer?");
-        assert_eq!(talk.folder.as_deref(), Some("/home/me/site".as_ref()));
+        // On Windows, such a path is none.
+        let site = Some(std::path::Path::new("/home/me/site")).filter(|site| site.is_absolute());
+        assert_eq!(talk.folder.as_deref(), site);
         assert!(talk.busy && !talk.answered);
         let ended = r#"{"content":[{"type":"tool_result","tool_use_id":"a","is_error":true}]}"#;
         let said = r#"{"stop_reason":"end_turn","content":[{"type":"text","text":"The second."}]}"#;

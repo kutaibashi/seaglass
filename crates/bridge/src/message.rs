@@ -87,13 +87,13 @@ impl Seen {
 }
 
 /// How many pictures are with a message, as Antigravity says it above its box:
-/// "📎 2 media attached".
+/// "📎 2 media attached". Below that stand their names, if somebody opened it.
 fn attached(rows: &[String]) -> Option<String> {
     let above = rows.iter().rposition(|row| is_line(row))?;
-    let row = rows.get(..above)?.last()?;
-    let (before, _) = row.split_once(" media attached")?;
-    let number = before.split(' ').next_back()?;
-    (before.contains('📎') && !number.is_empty()).then(|| number.to_owned())
+    let mut near = (rows.get(..above)?.iter().rev()).take_while(|row| !row.trim().is_empty());
+    let (_, about) = near.find_map(|row| row.split_once('📎'))?;
+    let digits = about.trim_start().chars();
+    Some(digits.take_while(char::is_ascii_digit).collect())
 }
 
 fn is_line(row: &str) -> bool {
@@ -158,12 +158,15 @@ impl InputBox {
             let is_star = assistant == Assistant::Codex && STARS.contains(&sign);
             sign.is_whitespace() || is_star
         };
-        // The others draw their hint dimmed, and Antigravity in a colour.
-        let is_hint = assistant == Assistant::Antigravity && shown.tinted;
-        let held = if is_hint { &rows.concat() } else { &text };
+        // The others draw their hint dimmed, and Antigravity in grey.
+        let is_hint = assistant == Assistant::Antigravity && shown.greyed;
+        let is_free = is_hint || shown.after.chars().all(is_nothing);
         if rows.is_empty() {
             Self::Missing
-        } else if rows.len() == 1 && held.chars().all(is_nothing) {
+        } else if let [row] = &*rows
+            && row.trim().is_empty()
+            && is_free
+        {
             Self::Empty
         } else {
             Self::Holds(letters(&text))
@@ -441,7 +444,7 @@ mod tests {
         Shown {
             rows: rows.iter().map(|row| (*row).to_owned()).collect(),
             after: after.to_owned(),
-            tinted: false,
+            greyed: false,
             cursor: true,
             typed: None,
         }
@@ -531,6 +534,7 @@ mod tests {
         let stars = "  ⠂     ⡀   ⠈ ";
         assert_eq!(find(&["• Hi", stars, "› "], stars), InputBox::Empty);
         assert_eq!(find(&["", "› one"], stars), holds("one"));
+        assert_eq!(find(&["", "› ⠓⠑"], ""), holds(""));
         assert_eq!(
             find(&["› old", "", "› one", "", "  مرحبا"], ""),
             holds("oneمرحبا")
@@ -553,9 +557,9 @@ mod tests {
 
     #[test]
     fn the_box_of_antigravity_is_known_by_its_sign() {
-        let see = |rows: &[&str], after: &str, tinted| {
+        let see = |rows: &[&str], after: &str, greyed| {
             let mut shown = shown(rows, after);
-            shown.tinted = tinted;
+            shown.greyed = greyed;
             Seen::find(&shown, Assistant::Antigravity)
         };
         let holds = |text: &str| InputBox::Holds(text.to_owned());
@@ -583,6 +587,16 @@ mod tests {
             (Some("2"), &InputBox::Empty)
         );
         assert!(!seen.is_empty());
+        // Somebody opened them.
+        let open = [
+            "  ▾ 📎 1 Media(s) attached",
+            "    1. file · 137 B",
+            "  (ctrl+o to collapse)",
+        ];
+        let seen = see(&[&open[..], &["────", "> "]].concat(), "", false);
+        assert_eq!(seen.picture.as_deref(), Some("1"));
+        let before = ["  ▸ 📎 1 image(s)", "", "  Teal", "────", "> "];
+        assert_eq!(see(&before, "", false).picture, None);
         let said = see(&["  2 media attached", "────", "> "], "", false);
         assert_eq!(said.picture, None);
     }
