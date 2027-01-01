@@ -732,7 +732,7 @@ Damaged data is put aside, and the window opens all the same
 Only you can read what is saved
     core projects store::only_the_person_can_read_it
 
-## Writing to Claude Code
+## Writing to Claude Code, Codex and Antigravity
 Ctrl+Shift+E opens a real text box under Claude Code
     window writing itOpensWhereClaudeRuns
     window writing whatWasSaidLastStaysInSight
@@ -748,6 +748,8 @@ Ctrl+Enter sends a long message, whole and once
     core bridge desk::a_long_message_arrives_whole_and_once
     core bridge desk::every_beginning_can_be_sent
     core bridge desk::a_message_is_sent_while_the_person_reads_further_up
+    core bridge desk::a_long_message_goes_to_codex_and_antigravity_whole
+    core bridge desk::nothing_that_codex_and_antigravity_are_sent_becomes_a_command
     window writing aMessageIsSentAndTheBoxCloses
     window writing aMessageOnItsWayLeavesTheKeyboardAlone
     tour long-message
@@ -766,6 +768,7 @@ Resting the mouse on the name of a picture shows it
     core claude recent::what_is_no_picture_is_not_handed_out
 Pictures go with a message, or straight into Claude Code
     core bridge desk::pictures_go_with_the_message
+    core bridge desk::codex_and_antigravity_get_pictures_too
     core projects store::pictures_and_notes_belong_to_the_draft
     core projects store::a_new_picture_is_only_for_the_person_and_goes_after_two_weeks
     window writing picturesGoWithTheMessage
@@ -779,6 +782,8 @@ Pictures go with a message, or straight into Claude Code
 Nothing is ever sent into a question, or while Claude works
     core bridge desk::a_busy_or_asking_claude_gets_no_message
     core bridge desk::a_question_midway_is_never_answered
+    core bridge desk::a_busy_or_asking_codex_or_antigravity_gets_no_message
+    core bridge desk::a_question_of_codex_or_antigravity_midway_is_never_answered
     core bridge desk::a_message_stops_where_no_letter_appears
     window writing withoutRestNothingIsSent
     window writing aQuestionMidwayStopsTheMessage
@@ -787,6 +792,7 @@ Nothing is ever sent into a question, or while Claude works
     claude refused, it rests, and nothing was run
 Behind other text it is added, and you press Enter; you may stop it
     core bridge desk::a_message_goes_behind_other_text_and_is_not_sent
+    core bridge desk::what_codex_and_antigravity_hold_already_is_not_sent
     core bridge desk::a_stopped_message_is_never_entered
     window writing theSenderMayStopIt
     window writing behindOtherTextThePersonSends

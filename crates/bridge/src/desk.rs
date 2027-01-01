@@ -46,7 +46,7 @@ use crate::guide::{Outcome, guide, lessons_of};
 use crate::learned::Learned;
 use crate::library::{Library, Sought, Typed, name_of_source, source_of, spans};
 use crate::limits::{Askers, Meters, Shares};
-use crate::message::{InputBox, Message, Next, Why};
+use crate::message::{Message, Next, Seen, Why};
 use crate::moving::{Places, sockets};
 use crate::rows::words;
 use crate::servers::{Server, server_of, servers};
@@ -2527,7 +2527,7 @@ impl Desk {
 
     pub(crate) fn may_send(&self, id: u32) -> MaySend {
         let live = self.live.get(&SessionId(id));
-        live.map_or(MaySend::NotClaude, Live::may_send)
+        live.map_or(MaySend::Nobody, Live::may_send)
     }
 
     /// Begins to type a message for Claude, with its pictures. Returns whether
@@ -2540,7 +2540,8 @@ impl Desk {
         if live.may_send() != MaySend::Yes {
             return false;
         }
-        live.message = Message::with_pictures(text, pictures, Instant::now());
+        live.message =
+            (live.taker()).and_then(|taker| Message::new(taker, text, pictures, Instant::now()));
         live.message.is_some()
     }
 
@@ -2561,10 +2562,10 @@ impl Desk {
         let next = match may {
             // The screen is looked at last, right before anything is typed.
             MaySend::Yes => match live.session.look_at_the_end(A_LOOK) {
-                Some(shown) => message.step(&InputBox::find(&shown), Instant::now()),
+                Some(shown) => message.step(&shown, Instant::now()),
                 None => Next::Wait,
             },
-            MaySend::NotClaude => Next::Stop(Why::Ended),
+            MaySend::Nobody => Next::Stop(Why::Ended),
             _ => Next::Stop(Why::StateChanged),
         };
         let state = match next {
@@ -2603,8 +2604,11 @@ impl Desk {
     /// Whether a message that was typed is still in Claude's box.
     pub(crate) fn find_message(&self, id: u32, text: &str) -> InTheBox {
         let live = self.live.get(&SessionId(id));
-        let shown = live.and_then(|live| live.session.look(A_LOOK));
-        match shown.and_then(|shown| InputBox::find(&shown).holds(text)) {
+        let found = live.and_then(|live| {
+            let (taker, shown) = (live.taker()?, live.session.look(A_LOOK)?);
+            Seen::find(&shown, taker).holds(text)
+        });
+        match found {
             None => InTheBox::Unknown,
             Some(true) => InTheBox::Yes,
             Some(false) => InTheBox::No,
@@ -3119,12 +3123,38 @@ impl Live {
             .collect()
     }
 
+    /// The AI in front that takes messages, as of this moment.
+    fn taker(&self) -> Option<Assistant> {
+        let front = self.session.foreground().and_then(|front| front.assistant);
+        let claude = || self.speaks_as_claude().then_some(Assistant::Claude);
+        front.filter(|one| is_read(*one)).or_else(claude)
+    }
+
     /// Whether a message would be taken as one, as of this moment.
     fn may_send(&self) -> MaySend {
-        let front = self.session.foreground().filter(Program::is_claude);
-        if front.is_none() && !self.speaks_as_claude() {
-            return MaySend::NotClaude;
+        match self.taker() {
+            Some(Assistant::Claude) => self.may_send_to_claude(),
+            Some(other) => self.may_send_to(other),
+            None => MaySend::Nobody,
         }
+    }
+
+    /// Codex and Antigravity say themselves how they stand, and Codex in its title, too.
+    fn may_send_to(&self, other: Assistant) -> MaySend {
+        let report = self.session.status();
+        let said = (report.filter(|report| speaker(Some(report)) == Some(other)))
+            .map(|report| report.state);
+        // One of them may come later, so the more careful one counts.
+        match (told_by(&self.session.title()), said) {
+            (Told::Asks, _) | (_, Some(grid::State::Blocked)) => MaySend::Asks,
+            (Told::Works, _) | (_, Some(grid::State::Working)) => MaySend::Working,
+            (Told::Nothing, None) => MaySend::Unknown,
+            _ => MaySend::Yes,
+        }
+    }
+
+    fn may_send_to_claude(&self) -> MaySend {
+        let front = self.session.foreground().filter(Program::is_claude);
         let activity = front.and_then(|front| {
             let known = (self.claude.as_ref()).filter(|known| known.process == front.process);
             let account = known.and_then(|known| known.account.clone());
@@ -3593,14 +3623,38 @@ mod tests {
     impl Room {
         /// Runs it, with something in its box perhaps.
         fn with_a_box(held: &str) -> (Self, u32) {
+            Self::with_a_box_of(Assistant::Claude, held)
+        }
+
+        fn with_a_box_of(assistant: Assistant, held: &str) -> (Self, u32) {
             let mut room = Self::new();
-            std::fs::write(room.home().join("bin/claude"), WITH_A_BOX).expect("written");
+            let program = room.home().join("bin").join(assistant.command());
+            std::fs::write(&program, WITH_A_BOX).expect("written");
+            std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755))
+                .expect("allowed");
             std::fs::write(room.home().join("held"), held).expect("written");
             let id = room.open("موقعي");
-            assert_eq!(room.desk.may_send(id), MaySend::NotClaude);
-            room.run_claude(id);
+            assert_eq!(room.desk.may_send(id), MaySend::Nobody);
+            if assistant == Assistant::Claude {
+                room.run_claude(id);
+            } else {
+                room.type_in(id, &format!("{}\n", assistant.command()));
+                room.until("it rests", |room| room.desk.may_send(id) == MaySend::Yes);
+            }
             room.until("its box", |room| room.shows(id, "a line below"));
             (room, id)
+        }
+
+        /// What can be seen of its box.
+        fn seen(&self, id: u32, assistant: Assistant) -> Option<Seen> {
+            let shown = self.live(id).session.look(LIMIT)?;
+            Some(Seen::find(&shown, assistant))
+        }
+
+        fn empty_box(&mut self, id: u32, assistant: Assistant) {
+            self.until("an empty box", |room| {
+                room.seen(id, assistant).is_some_and(|seen| seen.is_empty())
+            });
         }
 
         /// Sends a message and returns how that ended.
@@ -3664,10 +3718,7 @@ mod tests {
             room.enters(1),
             [format!("idle:{}", text.replace('\t', "    "))]
         );
-        room.until("an empty box", |room| {
-            let shown = room.live(id).session.look(LIMIT);
-            shown.is_some_and(|shown| InputBox::find(&shown) == InputBox::Empty)
-        });
+        room.empty_box(id, Assistant::Claude);
         assert_eq!(room.message(id, "ثانية"), SendingState::Sent);
         room.enters(2);
         // Nothing to send is not sent.
@@ -3693,10 +3744,7 @@ mod tests {
                 entered[index].trim_start_matches("idle:").trim(),
                 text.trim()
             );
-            room.until("an empty box", |room| {
-                let shown = room.live(id).session.look(LIMIT);
-                shown.is_some_and(|shown| InputBox::find(&shown) == InputBox::Empty)
-            });
+            room.empty_box(id, Assistant::Claude);
         }
     }
 
@@ -3797,10 +3845,147 @@ mod tests {
         }
         assert!(room.left_alone());
         room.type_in(id, "\u{4}");
-        room.until("its end", |room| {
-            room.desk.may_send(id) == MaySend::NotClaude
-        });
+        room.until("its end", |room| room.desk.may_send(id) == MaySend::Nobody);
         assert_eq!(room.desk.go_on_sending(id).state, SendingState::Ended);
+    }
+
+    /// The others that take a message.
+    const OTHERS: [Assistant; 2] = [Assistant::Codex, Assistant::Antigravity];
+
+    #[test]
+    fn a_long_message_goes_to_codex_and_antigravity_whole() {
+        for assistant in OTHERS {
+            let (mut room, id) = Room::with_a_box_of(assistant, "");
+            let part = "أصلح الملف src/app.ts ثم شغّل الاختبارات، ولا تغيّر شيئًا آخر. ";
+            let text = [part.repeat(9).trim_end(), "", "• أولًا", "", "", "النهاية 👍"].join("\n");
+            assert_eq!(room.message(id, &format!("{text}\n\n")), SendingState::Sent);
+            assert_eq!(room.enters(1), [format!("idle:{text}")], "{assistant:?}");
+            room.empty_box(id, assistant);
+            assert_eq!(room.message(id, "ثانية"), SendingState::Sent);
+            assert_eq!(room.enters(2)[1], "idle:ثانية");
+        }
+    }
+
+    #[test]
+    fn nothing_that_codex_and_antigravity_are_sent_becomes_a_command() {
+        for assistant in OTHERS {
+            let (mut room, id) = Room::with_a_box_of(assistant, "");
+            let texts = [
+                "!rm is what I ran",
+                "  \t!rm behind blanks",
+                "?",
+                "see @main.rs",
+                "the value of $HOME",
+                "/compact",
+            ];
+            for (index, text) in texts.into_iter().enumerate() {
+                assert_eq!(room.message(id, text), SendingState::Sent, "{text:?}");
+                let entered = room.enters(index + 1).remove(index);
+                let words = entered.strip_prefix("idle:").expect("no command");
+                let words = words.trim_start_matches('\u{200b}');
+                assert_eq!(words.trim(), text.trim(), "{assistant:?}");
+                // A name at the end would open a list, which takes the Enter.
+                let ends = ['@', '$'].iter().any(|sign| {
+                    let last = words.split(' ').next_back().unwrap_or_default();
+                    last.starts_with(*sign) && (*sign == '@' || assistant == Assistant::Codex)
+                });
+                assert!(!ends, "{assistant:?}: {words:?}");
+                room.empty_box(id, assistant);
+            }
+        }
+    }
+
+    #[test]
+    fn codex_and_antigravity_get_pictures_too() {
+        for (assistant, entered) in [
+            (Assistant::Codex, "idle:[Image #1] [Image #2] ما هذا؟"),
+            (Assistant::Antigravity, "idle+2:ما هذا؟"),
+        ] {
+            let (mut room, id) = Room::with_a_box_of(assistant, "");
+            let pictures = ["it's a picture.png", "صورة.png"];
+            let pictures = pictures.map(|name| room.home().join(name).display().to_string());
+            for picture in &pictures {
+                std::fs::write(picture, "a picture").expect("written");
+            }
+            room.desk.keep_pictures(id, &pictures);
+            assert_eq!(room.message(id, "ما هذا؟"), SendingState::Sent);
+            assert_eq!(room.enters(1), [entered], "{assistant:?}");
+            let taken = std::fs::read_to_string(room.home().join("pictures"));
+            assert_eq!(taken.expect("taken"), pictures.join("\n") + "\n");
+            // One alone needs no words.
+            room.empty_box(id, assistant);
+            room.desk.keep_pictures(id, &pictures[..1]);
+            assert_eq!(room.message(id, ""), SendingState::Sent);
+            room.enters(2);
+        }
+    }
+
+    #[test]
+    fn what_codex_and_antigravity_hold_already_is_not_sent() {
+        for assistant in OTHERS {
+            let (mut room, id) = Room::with_a_box_of(assistant, "كان هنا");
+            let ended = room.message(id, "السطر الجديد");
+            assert_eq!(ended, SendingState::HeldText, "{assistant:?}");
+            assert!(room.left_alone());
+            let look = |room: &Room| room.desk.find_message(id, "السطر الجديد");
+            assert_eq!(look(&room), InTheBox::Yes);
+            room.type_in(id, "\r");
+            room.until("its way", |room| look(room) == InTheBox::No);
+        }
+        // A picture that the person has put there.
+        let (mut room, id) = Room::with_a_box_of(Assistant::Antigravity, "");
+        let picture = room.home().join("a.png").display().to_string();
+        std::fs::write(&picture, "a picture").expect("written");
+        room.type_in(id, &format!("\u{1b}[200~'{picture}'\u{1b}[201~"));
+        room.until("the picture", |room| room.shows(id, "1 media attached"));
+        assert_eq!(room.message(id, "نص"), SendingState::HeldText);
+        assert!(room.left_alone());
+    }
+
+    #[test]
+    fn a_question_of_codex_or_antigravity_midway_is_never_answered() {
+        let text = "نعم وافق على كل شيء 1 2 3 yes ".repeat(4);
+        let letters = text.trim_end().chars().count();
+        for (round, at) in [letters, 1, 40, letters - 1].into_iter().enumerate() {
+            for assistant in OTHERS {
+                let (mut room, id) = Room::with_a_box_of(assistant, "");
+                // One that wants words shows the cursor as well.
+                if assistant == Assistant::Codex && round % 2 == 1 {
+                    std::fs::write(room.home().join("field"), "").expect("written");
+                }
+                let status = ["waiting", "busy"][round / 3];
+                room.turn(&format!("{at} {status} {}", ["now", "file"][round % 2]));
+                let ended = room.message(id, &text);
+                assert_eq!(
+                    ended,
+                    SendingState::StateChanged,
+                    "{assistant:?} {at} {status}"
+                );
+                assert!(room.left_alone(), "{assistant:?} {at} {status}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_busy_or_asking_codex_or_antigravity_gets_no_message() {
+        for assistant in OTHERS {
+            let (mut room, id) = Room::with_a_box_of(assistant, "");
+            for (status, expected) in [
+                ("busy", MaySend::Working),
+                ("waiting", MaySend::Asks),
+                ("idle", MaySend::Yes),
+            ] {
+                room.turn(&format!("0 {status} now"));
+                room.until(status, |room| room.desk.may_send(id) == expected);
+                assert_eq!(room.desk.send_message(id, "نعم"), expected == MaySend::Yes);
+                room.desk.stop_sending(id);
+            }
+            std::fs::write(room.home().join("deaf"), "").expect("written");
+            assert_eq!(room.message(id, "مرحبا"), SendingState::NotShown);
+            assert!(room.left_alone());
+            room.type_in(id, "\u{4}");
+            room.until("its end", |room| room.desk.may_send(id) == MaySend::Nobody);
+        }
     }
 
     #[test]
@@ -3935,8 +4120,8 @@ mod tests {
             room.data(id).state == StateKind::Finished
         });
         assert_eq!(alerts[0].kind, AlertKind::ReplyFinished);
-        // Its messages can't be sent from the box for Claude.
-        assert_eq!(room.desk.may_send(id), MaySend::NotClaude);
+        // Its title doesn't say that it would take a message.
+        assert_eq!(room.desk.may_send(id), MaySend::Unknown);
     }
 
     #[test]

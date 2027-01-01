@@ -902,7 +902,7 @@ mod ffi {
         No,
     }
 
-    /// Whether Claude Code would take a message now.
+    /// Whether an AI would take a message now.
     #[derive(Debug)]
     enum MaySend {
         Yes,
@@ -912,7 +912,8 @@ mod ffi {
         Asks,
         /// It doesn't say what it does.
         Unknown,
-        NotClaude,
+        /// There is none that takes one.
+        Nobody,
     }
 
     #[derive(Debug)]

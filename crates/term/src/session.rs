@@ -294,6 +294,8 @@ pub struct Shown {
     pub rows: Vec<String>,
     /// The rest of the cursor's row, without dimmed letters.
     pub after: String,
+    /// That rest has a colour of its own, as some programs draw a hint.
+    pub tinted: bool,
     /// Whether the program shows the cursor.
     pub cursor: bool,
     /// What stands at the prompt, if [`Command::FollowTyping`] is on.
@@ -312,15 +314,22 @@ impl Shown {
             .take(row + 1)
             .map(|line| line.text.clone())
             .collect();
-        let mut after = String::new();
+        let (mut after, mut tinted) = (String::new(), false);
         if let (Some(line), Some(text)) = (screen.lines.get(row), rows.last_mut()) {
             text.truncate(line.bytes_of(cell).start);
             let clear = (cell..line.cells.len()).filter(|cell| !line.look_of(*cell).dim);
+            let mut letters = clear
+                .clone()
+                .filter(|cell| !line.text_of(*cell).trim().is_empty())
+                .peekable();
+            tinted =
+                letters.peek().is_some() && letters.all(|cell| line.look_of(cell).fg.is_some());
             after.extend(clear.map(|cell| line.text_of(cell)));
         }
         Self {
             rows,
             after,
+            tinted,
             cursor: cursor.visible,
             typed: screen.typed.clone(),
         }
