@@ -8,6 +8,8 @@
 #   tools/check-chats.sh FOLDER [codex|agy]
 #
 #   FOLDER  where they run; you must have told both before that you trust it
+#
+# With SEAGLASS_CHECK_PICTURES=FOLDER it keeps pictures of the window there.
 set -eu
 folder=$(realpath "$1")
 code=0

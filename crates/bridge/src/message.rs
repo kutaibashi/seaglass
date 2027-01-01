@@ -4,6 +4,7 @@
 //! presses Enter when the box still ends with the message. So the message can
 //! never answer a question that came up meanwhile.
 
+use std::ops::RangeInclusive;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -126,7 +127,8 @@ impl InputBox {
         let mut above = shown.rows.iter().rev();
         while let Some(row) = above.next() {
             if let Some(first) = row.strip_prefix(sign) {
-                let is_free = |row: &str| is_line(row) || row.trim().is_empty();
+                // Codex strews stars into the empty rows at first.
+                let is_free = |row: &str| is_line(row) || letters(row).is_empty();
                 let is_its = match (above.next(), assistant) {
                     (over, Assistant::Codex) => over.is_none_or(|row| is_free(row)),
                     (over, _) => over.is_some_and(|row| is_line(row)),
@@ -152,12 +154,16 @@ impl InputBox {
         }
         rows.reverse();
         let text = rows.concat() + &shown.after;
+        let is_nothing = |sign: char| {
+            let is_star = assistant == Assistant::Codex && STARS.contains(&sign);
+            sign.is_whitespace() || is_star
+        };
         // The others draw their hint dimmed, and Antigravity in a colour.
         let is_hint = assistant == Assistant::Antigravity && shown.tinted;
         let held = if is_hint { &rows.concat() } else { &text };
         if rows.is_empty() {
             Self::Missing
-        } else if rows.len() == 1 && held.trim().is_empty() {
+        } else if rows.len() == 1 && held.chars().all(is_nothing) {
             Self::Empty
         } else {
             Self::Holds(letters(&text))
@@ -178,6 +184,9 @@ impl InputBox {
         (name.len() < text.len()).then(|| &text[from..])
     }
 }
+
+/// What Codex strews into the empty room around its box in the first seconds.
+const STARS: RangeInclusive<char> = '\u{2800}'..='\u{28ff}';
 
 /// What they call a picture in their box, without signs.
 const PICTURE: &str = "Image";
@@ -518,6 +527,10 @@ mod tests {
         assert_eq!(find(&["• Hi", "────", "› "], ""), InputBox::Empty);
         assert_eq!(find(&["• Hi", "", "› "], "  "), InputBox::Empty);
         assert_eq!(find(&["› "], ""), InputBox::Empty);
+        // For a while there are stars around it.
+        let stars = "  ⠂     ⡀   ⠈ ";
+        assert_eq!(find(&["• Hi", stars, "› "], stars), InputBox::Empty);
+        assert_eq!(find(&["", "› one"], stars), holds("one"));
         assert_eq!(
             find(&["› old", "", "› one", "", "  مرحبا"], ""),
             holds("oneمرحبا")

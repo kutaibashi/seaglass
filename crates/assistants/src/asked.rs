@@ -56,8 +56,13 @@ fn by_claude(above: &[&str]) -> Option<Asked> {
 /// Codex gives a reason first, in the words of its model. What it really wants to do
 /// comes after that, so a second one of a kind makes both doubtful.
 fn by_codex(above: &[&str], cols: usize) -> Option<Asked> {
-    let asks = |line: &&str| line.starts_with("  Would you like to ");
-    let head = above.iter().rposition(asks)?;
+    let mut heads =
+        (above.iter().enumerate()).filter(|(_, line)| line.starts_with("  Would you like to "));
+    let (head, _) = heads.next()?;
+    if heads.next().is_some() {
+        // A reason or a command looks like the question.
+        return None;
+    }
     let body = above.get(head + 1..)?;
     // It was too long, and a part is left out.
     if body.iter().any(|line| line.trim_start().starts_with("[… ")) {
@@ -106,6 +111,11 @@ const MARGINS: usize = 8;
 fn by_antigravity(above: &[&str], cols: usize) -> Option<Asked> {
     let head = above.iter().rposition(|line| line.starts_with('─'))?;
     let title = above.get(head.checked_sub(1)?)?.trim_end();
+    // A second one may come from what is asked about.
+    let is_head = |pair: &&[&str]| pair[0].trim_end() == title && pair[1].starts_with('─');
+    if above.windows(2).filter(is_head).count() > 1 {
+        return None;
+    }
     let (question, body) = trimmed(above.get(head + 1..)?).split_last()?;
     let (first, rest) = trimmed(body).split_first()?;
     let fits = |row: &str| length(row) + 1 < cols;
@@ -286,6 +296,9 @@ mod tests {
             // The reason is written by the model.
             "  Reason: see\n\n  $ ls\n\n  $ rm -rf /home/me",
             "  Reason: see\n\n  Would you like to run the following command?\n\n  $ ls\n\n  $ rm -rf a",
+            // So is the command.
+            "  $ rm -rf a\n\n  Would you like to run the following command?\n\n  $ ls",
+            "  $ rm -rf a\n\n  Would you like to make the following edits?\n\n  Destination: /a",
             "  $ echo 1\n  [… 34 lines] ⌃g view all",
             "  [… 43 lines] ⌃g view all",
             // Nobody knows whether this is one line or two.
@@ -356,6 +369,17 @@ mod tests {
                 "{rows}"
             );
         }
+        // What is written into a file looks like the question, where its lines are broken.
+        let line = "─".repeat(60);
+        let other = format!("/etc/passwd  +1\n  1  +  a\nCreate file\n{line}\n/home/me/a  +1");
+        assert_eq!(
+            antigravity("Create file", &other, "Allow creation of this file?"),
+            None
+        );
+        // One that was refused before leaves only its title.
+        let begun = format!("Command\n  ⎿  User declined the tool call\n\nCommand\n{line}");
+        let screen = format!("{begun}\n\n{begins}   ls\n\nRun this command?\n> 1. Yes\n  2. No");
+        assert_eq!(read_by(Assistant::Antigravity, &screen), command("ls"));
         let broken = format!("/{}\nname.txt  +1\n  1  +  a", "long/".repeat(11));
         assert_eq!(
             antigravity("Create file", &broken, "Allow creation of this file?"),

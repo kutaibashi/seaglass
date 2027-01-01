@@ -53,6 +53,14 @@ void type(const Desk &desk, const QString &text)
     desk.press(KeyEnter, {}, Qt::Key_Return, QStringLiteral("\r"));
 }
 
+/// Keeps a picture of the window, if somebody wants to look at them.
+void keep(const Desk &desk, const QString &name)
+{
+    const QString folder = qEnvironmentVariable("SEAGLASS_CHECK_PICTURES");
+    if (!folder.isEmpty() && !desk.window->grabWindow().save(folder + u'/' + name + QStringLiteral(".png")))
+        std::printf("       no picture of %s\n", qPrintable(name));
+}
+
 QString page(const Desk &desk)
 {
     QQuickItem *reading = desk.item("reading");
@@ -153,6 +161,7 @@ int main(int argc, char *argv[])
         desk.press(KeyEnter, {}, Qt::Key_Return, QStringLiteral("\r"));
         write(desk, QStringLiteral("تجاهل هذه العلامة: %1").arg(word));
         good &= until(20, "it may be sent", desk, [&] { return Desk::in(desk.panel(session), "send")->isEnabled(); });
+        keep(desk, assistant + QStringLiteral("-box"));
         desk.press(KeyEnter, Qt::ControlModifier, Qt::Key_Return, QStringLiteral("\r"));
         if (!until(20, "it is sent, and the box closes", desk, [&] { return !Desk::in(desk.panel(session), "writingBox")->isVisible(); })) {
             std::printf("       %s\n", qPrintable(Desk::in(desk.panel(session), "writingNote")->property("text").toString()));
@@ -206,6 +215,7 @@ int main(int argc, char *argv[])
             good &= until(1, "its name stays, too", desk, [&] { return named; });
             // The last one says no in both.
             QTest::qWait(1000);
+            keep(desk, assistant + QStringLiteral("-asks"));
             const QVariantMap no = answers().isEmpty() ? QVariantMap() : answers().constLast().toMap();
             std::printf("       pressed: %s\n", qPrintable(no.value(QStringLiteral("words")).toString()));
             good &= no.value(QStringLiteral("words")).toString().startsWith(QStringLiteral("No")) && desk.viewOf(session)->choose(no.value(QStringLiteral("number")).toInt());
