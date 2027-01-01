@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/arabic", "crates/assistants", "crates/bridge", "crates/changes", "crates/claude", "crates/explain", "crates/find", "crates/grid", "crates/private", "crates/processes", "crates/projects", "crates/settings", "crates/term", "crates/turned", "crates/voice"]
+members = ["crates/arabic", "crates/assistants", "crates/bridge", "crates/changes", "crates/claude", "crates/explain", "crates/find", "crates/grid", "crates/private", "crates/processes", "crates/projects", "crates/settings", "crates/talks", "crates/term", "crates/turned", "crates/voice"]
 exclude = ["third-party/tinyasr"]
 
 [workspace.package]
@@ -21,6 +21,7 @@ private = { path = "crates/private" }
 processes = { path = "crates/processes" }
 projects = { path = "crates/projects" }
 settings = { path = "crates/settings" }
+talks = { path = "crates/talks" }
 term = { path = "crates/term" }
 turned = { path = "crates/turned" }
 voice = { path = "crates/voice" }
@@ -41,6 +42,7 @@ portable-pty = "=0.9.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 regex = "1.13"
+ruzstd = { version = "0.9", default-features = false, features = ["std"] }
 rustix = { version = "=1.1.7", features = ["system", "event", "net", "process", "termios"] }
 sysinfo = { version = "=0.40.5", default-features = false, features = ["system"] }
 tempfile = "3"

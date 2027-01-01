@@ -49,14 +49,14 @@ fn kind_of(step: &Step, has_purpose: bool) -> WordsKind {
         Deed::Command if has_purpose => WordsKind::Said,
         Deed::Command => WordsKind::Command,
         Deed::Change => WordsKind::Change,
-        Deed::Read => WordsKind::Read,
+        Deed::Read | Deed::Look => WordsKind::Read,
         Deed::Search => WordsKind::Search,
         Deed::Page => WordsKind::Page,
         Deed::LookUp => WordsKind::LookUp,
         Deed::Helper => WordsKind::Helper,
         Deed::Question => WordsKind::Question,
         Deed::Plan => WordsKind::Plan,
-        Deed::Tool => WordsKind::Tool,
+        Deed::Tool | Deed::Draw => WordsKind::Tool,
     }
 }
 

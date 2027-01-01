@@ -316,10 +316,23 @@ pub fn began(file: &Path) -> Option<i64> {
 pub(crate) fn lines(
     file: &Path,
     begin: u64,
-    mut take: impl FnMut(&[u8], u64) -> bool,
+    take: impl FnMut(&[u8], u64) -> bool,
 ) -> io::Result<u64> {
     let mut file = BufReader::with_capacity(256 * 1024, File::open(file)?);
     file.seek(SeekFrom::Start(begin))?;
+    lines_in(file, begin, take)
+}
+
+/// The same with what stands at that place, wherever it comes from.
+///
+/// # Errors
+///
+/// When it can't be read.
+pub fn lines_in(
+    mut file: impl BufRead,
+    begin: u64,
+    mut take: impl FnMut(&[u8], u64) -> bool,
+) -> io::Result<u64> {
     let mut line = Vec::new();
     let mut length = 0;
     let mut after = begin;
@@ -424,7 +437,7 @@ impl<'a> Line<'a> {
         serde_json::from_slice(line).ok()
     }
 
-    fn folder(&self) -> Option<PathBuf> {
+    pub(crate) fn folder(&self) -> Option<PathBuf> {
         self.cwd.clone().filter(|folder| folder.is_absolute())
     }
 
@@ -516,7 +529,8 @@ fn typed(content: &Content) -> Option<String> {
 }
 
 /// Seconds since 1970 of a time like `2026-12-29T00:59:30.250Z`.
-pub(crate) fn seconds(time: &str) -> Option<i64> {
+#[must_use]
+pub fn seconds(time: &str) -> Option<i64> {
     let number = |range: std::ops::Range<usize>| -> Option<i64> { time.get(range)?.parse().ok() };
     let (year, month, day) = (number(0..4)?, number(5..7)?, number(8..10)?);
     let (hour, minute, second) = (number(11..13)?, number(14..16)?, number(17..19)?);

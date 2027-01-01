@@ -1,0 +1,309 @@
+//! Conversations of Antigravity.
+
+use std::path::{Path, PathBuf};
+
+use claude::{Deed, seconds};
+use serde_json::Value;
+
+use crate::reader::Open;
+use crate::{Did, Piece, Talk, file_name};
+
+/// Around what it was asked. Behind it stand facts for the program.
+const QUESTION: (&str, &str) = ("<USER_REQUEST>", "</USER_REQUEST>");
+
+pub(crate) fn file_of(home: &Path, id: &str) -> Option<PathBuf> {
+    let folder = home.join("brain").join(id).join(".system_generated/logs");
+    // The other one shortens long texts.
+    ["transcript_full.jsonl", "transcript.jsonl"]
+        .iter()
+        .map(|name| folder.join(name))
+        .find(|file| file.is_file())
+}
+
+pub(crate) fn all(home: &Path) -> Vec<(String, PathBuf)> {
+    let talks = std::fs::read_dir(home.join("brain"));
+    let talks = talks.into_iter().flatten().flatten();
+    talks
+        .filter_map(|talk| {
+            let id = talk.file_name().to_str()?.to_owned();
+            Some((id.clone(), file_of(home, &id)?))
+        })
+        .collect()
+}
+
+/// Its home and its name.
+pub(crate) fn held_in(file: &Path) -> Option<(PathBuf, String)> {
+    let id = file.file_stem()?.to_str()?;
+    let folder = file.parent()?;
+    let ending = file.extension()?;
+    let holds = (folder.ends_with("conversations") && ending == "db")
+        || (folder.ends_with("presence") && ending == "lock");
+    holds.then(|| Some((folder.parent()?.to_owned(), id.to_owned())))?
+}
+
+pub(crate) fn take(talk: &mut Talk, open: &mut Open, line: &[u8]) {
+    let Ok(line) = serde_json::from_slice::<Value>(line) else {
+        return;
+    };
+    let word = |name: &str| line[name].as_str().unwrap_or_default();
+    let at = seconds(word("created_at")).unwrap_or(0);
+    let text = word("content");
+    match word("type") {
+        "USER_INPUT" => {
+            open.clear();
+            talk.ask(at, asked(text));
+        }
+        "PLANNER_RESPONSE" => {
+            talk.say(at, text);
+            let steps = line["tool_calls"].as_array().map_or(&[][..], |steps| steps);
+            for call in steps {
+                let place = step(call, at).map(|did| {
+                    talk.pieces.push(Piece::Did(did));
+                    talk.pieces.len() - 1
+                });
+                // Their results come in this order, and have no names.
+                open.insert(format!("{:020}", next(open)), place);
+            }
+            let ends = steps.is_empty() && !text.trim().is_empty() && word("status") == "DONE";
+            talk.end(ends);
+            talk.busy = open.values().any(Option::is_some);
+        }
+        "GENERIC" if word("status") != "RUNNING" => {
+            let first = open.keys().min().cloned();
+            let place = first.and_then(|first| open.remove(&first)).flatten();
+            if let Some(Piece::Did(did)) = place.and_then(|place| talk.pieces.get_mut(place)) {
+                did.failed = matches!(word("status"), "ERROR" | "INVALID" | "CANCELED");
+            }
+            talk.busy = open.values().any(Option::is_some);
+        }
+        "ERROR_MESSAGE" => text.trim().clone_into(&mut talk.trouble),
+        _ => return,
+    }
+    talk.at(at);
+}
+
+fn next(open: &Open) -> u64 {
+    let last = open.keys().max().and_then(|last| last.parse::<u64>().ok());
+    last.map_or(0, |last| last + 1)
+}
+
+fn asked(text: &str) -> &str {
+    let (begin, end) = QUESTION;
+    let Some((_, asked)) = text.split_once(begin) else {
+        return text;
+    };
+    // What was asked may itself speak of such a sign.
+    let own = asked.find("\n<ADDITIONAL_METADATA>").unwrap_or(asked.len());
+    let own = &asked[..own];
+    own.rsplit_once(end).map_or(own, |(own, _)| own)
+}
+
+/// Nothing for what it does only to keep order for itself.
+fn step(call: &Value, at: i64) -> Option<Did> {
+    let words = &call["args"];
+    let word = |name: &str| words[name].as_str().unwrap_or_default().trim();
+    let file = |name: &str| file_name(word(name));
+    let (deed, about) = match call["name"].as_str()? {
+        "run_command" => (Deed::Command, word("CommandLine").to_owned()),
+        "read_file" if words["ImageOptions"].is_object() || is_picture(word("Path")) => {
+            (Deed::Look, file("Path"))
+        }
+        "read_file" => (Deed::Read, file("Path")),
+        "view_file" => (Deed::Read, file("AbsolutePath")),
+        "search_web" => (Deed::LookUp, word("query").to_owned()),
+        "generate_image" => (Deed::Draw, word("ImageName").to_owned()),
+        "replace_file_content" | "write_to_file" | "write_file" | "edit_file" => {
+            let named = ["TargetFile", "Path", "AbsolutePath"];
+            let named = named.iter().map(|name| file(name));
+            (Deed::Change, { named }.find(|name| !name.is_empty())?)
+        }
+        "invoke_subagent" => (Deed::Helper, word("Role").to_owned()),
+        "call_mcp_tool" => (Deed::Tool, word("ToolName").replace('_', " ")),
+        "update_steps" | "manage_task" | "manage_subagents" | "finish" | "send_message" => {
+            return None;
+        }
+        other => (Deed::Tool, other.replace('_', " ")),
+    };
+    (!about.is_empty()).then(|| Did {
+        at,
+        deed,
+        about,
+        purpose: word("toolSummary").to_owned(),
+        failed: false,
+    })
+}
+
+fn is_picture(path: &str) -> bool {
+    let ending = path.rsplit('.').next().unwrap_or_default();
+    ["png", "jpg", "jpeg", "webp", "gif", "avif"]
+        .iter()
+        .any(|known| ending.eq_ignore_ascii_case(known))
+}
+
+#[cfg(test)]
+mod tests {
+    use assistants::Assistant;
+    use tempfile::TempDir;
+
+    use super::*;
+    use crate::{Name, Reader};
+
+    const ID: &str = "bf9821e9-0000-4000-8000-123456789abc";
+
+    fn line(second: u32, kind: &str, status: &str, more: &str) -> String {
+        format!(
+            r#"{{"step_index":{second},"type":"{kind}","status":"{status}","created_at":"2027-01-01T10:00:{second:02}Z"{more}}}"#
+        ) + "\n"
+    }
+
+    fn asked(second: u32, text: &str) -> String {
+        let content = format!(
+            r"<USER_REQUEST>\n{text}\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nsecret\n</ADDITIONAL_METADATA>"
+        );
+        line(
+            second,
+            "USER_INPUT",
+            "DONE",
+            &format!(r#","content":"{content}""#),
+        )
+    }
+
+    fn planned(second: u32, text: &str, tools: &str) -> String {
+        let more = format!(r#","content":"{text}","tool_calls":[{tools}]"#);
+        line(second, "PLANNER_RESPONSE", "DONE", &more)
+    }
+
+    fn room(text: &str) -> (TempDir, PathBuf, Reader) {
+        let home = tempfile::tempdir().expect("a folder");
+        let folder = home.path().join("brain").join(ID);
+        let folder = folder.join(".system_generated/logs");
+        std::fs::create_dir_all(&folder).expect("made");
+        let file = folder.join("transcript_full.jsonl");
+        std::fs::write(&file, text).expect("written");
+        std::fs::write(folder.join("transcript.jsonl"), "").expect("written");
+        let name = Name::new(Assistant::Antigravity, home.path().into(), ID).expect("a name");
+        assert_eq!(name.file().as_deref(), Some(&*file));
+        let mut reader = Reader::open(&name, file.clone());
+        reader.look().expect("read");
+        (home, file, reader)
+    }
+
+    fn deeds(talk: &Talk) -> Vec<(Deed, &str, bool)> {
+        let did = talk.pieces.iter().filter_map(|piece| match piece {
+            Piece::Did(did) => Some((did.deed, &*did.about, did.failed)),
+            _ => None,
+        });
+        did.collect()
+    }
+
+    const TWO: &str = r#"{"name":"read_file","args":{"Path":"/x/a.png"}},{"name":"run_command","args":{"CommandLine":"npm test","toolSummary":"Run the tests"}}"#;
+
+    #[test]
+    fn a_conversation_is_read_while_it_goes_on() {
+        let begun = asked(1, "Which one is clearer?") + &planned(2, "I look.", TWO);
+        let (home, file, mut reader) = room(&begun);
+        let talk = reader.talk();
+        assert_eq!(talk.question(), "Which one is clearer?");
+        assert_eq!(talk.began, 1_798_797_601);
+        assert!(talk.busy && !talk.answered);
+        let more =
+            line(3, "GENERIC", "RUNNING", "") + &line(3, "GENERIC", "DONE", r#","content":"much""#);
+        let text = begun + &more;
+        std::fs::write(&file, &text).expect("written");
+        reader.look().expect("read");
+        // The second one still goes on.
+        assert!(reader.talk().busy);
+        let text = text
+            + &line(4, "GENERIC", "ERROR", r#","content":"no""#)
+            + &planned(5, "The **second**.", "");
+        std::fs::write(&file, &text).expect("written");
+        reader.look().expect("read");
+        let talk = reader.talk();
+        assert_eq!(
+            deeds(talk),
+            [
+                (Deed::Look, "a.png", false),
+                (Deed::Command, "npm test", true)
+            ]
+        );
+        assert!(talk.answered && !talk.busy);
+        assert_eq!(talk.answer(), "The **second**.");
+        std::fs::write(&file, text + &asked(6, "Why?")).expect("written");
+        reader.look().expect("read");
+        assert!(!reader.talk().answered && reader.talk().answer().is_empty());
+        drop(home);
+    }
+
+    #[test]
+    fn every_kind_of_step_is_named() {
+        let tools = [
+            r#"{"name":"read_file","args":{"Path":"/x/a.rs"}}"#,
+            r#"{"name":"read_file","args":{"Path":"/x/a","ImageOptions":{}}}"#,
+            r#"{"name":"view_file","args":{"AbsolutePath":"/x/b.rs"}}"#,
+            r#"{"name":"search_web","args":{"query":"qt"}}"#,
+            r#"{"name":"generate_image","args":{"ImageName":"cover"}}"#,
+            r#"{"name":"replace_file_content","args":{"TargetFile":"/x/c.rs"}}"#,
+            r#"{"name":"write_file","args":{"Path":"/x/d.rs"}}"#,
+            r#"{"name":"invoke_subagent","args":{"Role":"Reader"}}"#,
+            r#"{"name":"call_mcp_tool","args":{"ToolName":"read_page"}}"#,
+            r#"{"name":"update_steps","args":{}}"#,
+            r#"{"name":"dream_up","args":{}}"#,
+            r#"{"name":"run_command"}"#,
+            "7",
+        ];
+        let (_home, _file, reader) = room(&planned(1, "", &tools.join(",")));
+        let wanted = [
+            (Deed::Read, "a.rs", false),
+            (Deed::Look, "a", false),
+            (Deed::Read, "b.rs", false),
+            (Deed::LookUp, "qt", false),
+            (Deed::Draw, "cover", false),
+            (Deed::Change, "c.rs", false),
+            (Deed::Change, "d.rs", false),
+            (Deed::Helper, "Reader", false),
+            (Deed::Tool, "read page", false),
+            (Deed::Tool, "dream up", false),
+        ];
+        assert_eq!(deeds(reader.talk()), wanted);
+    }
+
+    #[test]
+    fn what_went_wrong_is_told_and_damage_is_passed_over() {
+        let text = asked(1, "Go")
+            + "{\n7\n"
+            + &line(2, "ERROR_MESSAGE", "DONE", r#","content":"No more today.""#)
+            + &line(3, "DREAM", "DONE", "");
+        let (_home, _file, reader) = room(&text);
+        assert_eq!(reader.talk().trouble, "No more today.");
+        assert!(!reader.talk().answered);
+        assert_eq!(reader.talk().last, 1_798_797_602);
+    }
+
+    #[test]
+    fn a_question_may_speak_of_its_own_signs() {
+        assert_eq!(asked_text("plain"), "plain");
+        let text =
+            "<USER_REQUEST>\nWhat is </USER_REQUEST>?\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nx";
+        assert_eq!(asked_text(text), "What is </USER_REQUEST>?");
+    }
+
+    fn asked_text(text: &str) -> &str {
+        super::asked(text).trim()
+    }
+
+    #[test]
+    fn a_file_it_holds_names_the_conversation() {
+        let home = Path::new("/home/me/.gemini/antigravity-cli");
+        let wanted = Some((home.to_owned(), ID.to_owned()));
+        assert_eq!(
+            held_in(&home.join(format!("conversations/{ID}.db"))),
+            wanted
+        );
+        assert_eq!(held_in(&home.join(format!("presence/{ID}.lock"))), wanted);
+        assert_eq!(
+            held_in(&home.join(format!("conversations/{ID}.db-wal"))),
+            None
+        );
+        assert_eq!(held_in(Path::new("/x/some.db")), None);
+    }
+}

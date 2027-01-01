@@ -77,6 +77,10 @@ pub enum Deed {
     Question,
     /// Shows its plan and wants to begin.
     Plan,
+    /// Looks at a picture.
+    Look,
+    /// Makes a picture.
+    Draw,
     /// Anything else.
     Tool,
 }
@@ -94,7 +98,7 @@ pub struct Step {
 
 impl Step {
     /// Nothing for tools with which Claude only keeps order for itself.
-    fn read(tool: &Value) -> Option<Self> {
+    pub(crate) fn read(tool: &Value) -> Option<Self> {
         let input = &tool["input"];
         let word = |name: &str| input[name].as_str().unwrap_or_default().trim().to_owned();
         let file = |name: &str| {

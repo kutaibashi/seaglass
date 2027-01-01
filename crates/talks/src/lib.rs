@@ -1,0 +1,228 @@
+//! Conversations of Claude Code, Codex and Antigravity, all in one shape.
+//!
+//! What they write down about them is documented nowhere, so whatever is missing,
+//! damaged or different is simply not known. Nothing here writes to their files.
+
+mod antigravity;
+mod claude_code;
+mod codex;
+mod reader;
+
+use std::path::{Path, PathBuf};
+
+use assistants::Assistant;
+pub use claude::Deed;
+
+pub use reader::Reader;
+
+/// Which conversation: whose, where that program keeps its things, and its name.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Name {
+    /// The program.
+    pub assistant: Assistant,
+    /// The folder where it keeps its things.
+    pub home: PathBuf,
+    /// What it calls the conversation, safe to put into a command.
+    pub id: String,
+}
+
+impl Name {
+    /// Nothing for a name that could be something else, and for programs that
+    /// can't be read.
+    #[must_use]
+    pub fn new(assistant: Assistant, home: PathBuf, id: &str) -> Option<Self> {
+        (is_read(assistant) && claude::is_safe(id)).then(|| Self {
+            assistant,
+            home,
+            id: id.to_owned(),
+        })
+    }
+
+    /// Its file, if there is one.
+    #[must_use]
+    pub fn file(&self) -> Option<PathBuf> {
+        match self.assistant {
+            Assistant::Claude => claude::file_of(&self.home, &self.id),
+            Assistant::Codex => codex::file_of(&self.home, &self.id),
+            Assistant::Antigravity => antigravity::file_of(&self.home, &self.id),
+            _ => None,
+        }
+    }
+}
+
+/// Whether the conversations of a program can be read.
+#[must_use]
+pub fn is_read(assistant: Assistant) -> bool {
+    matches!(
+        assistant,
+        Assistant::Claude | Assistant::Codex | Assistant::Antigravity
+    )
+}
+
+/// Where a program keeps its things unless it was told otherwise. `home` is the
+/// person's own folder.
+#[must_use]
+pub fn usual_home(assistant: Assistant, home: &Path) -> Option<PathBuf> {
+    match assistant {
+        Assistant::Claude => Some(home.join(".claude")),
+        Assistant::Codex => Some(home.join(".codex")),
+        Assistant::Antigravity => Some(home.join(".gemini").join("antigravity-cli")),
+        _ => None,
+    }
+}
+
+/// All conversations that a program keeps in a folder, each with its file.
+#[must_use]
+pub fn all(assistant: Assistant, home: &Path) -> Vec<(Name, PathBuf)> {
+    let found = match assistant {
+        Assistant::Claude => claude::conversations(home)
+            .into_iter()
+            .map(|saved| (saved.id, saved.file))
+            .collect(),
+        Assistant::Codex => codex::all(home),
+        Assistant::Antigravity => antigravity::all(home),
+        _ => Vec::new(),
+    };
+    let named = |(id, file): (String, _)| Some((Name::new(assistant, home.into(), &id)?, file));
+    found.into_iter().filter_map(named).collect()
+}
+
+/// The conversation that a file belongs to which a program holds open.
+#[must_use]
+pub fn held_in(assistant: Assistant, file: &Path) -> Option<(PathBuf, String)> {
+    match assistant {
+        Assistant::Codex => codex::held_in(file),
+        Assistant::Antigravity => antigravity::held_in(file),
+        _ => None,
+    }
+}
+
+/// Something that was said.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Words {
+    /// When, in seconds since 1970. 0 when that is not known.
+    pub at: i64,
+    /// What, mostly as Markdown.
+    pub text: String,
+}
+
+/// Something that was done.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Did {
+    /// When, as above.
+    pub at: i64,
+    /// What kind it is.
+    pub deed: Deed,
+    /// With what: a command, the name of a file, a question.
+    pub about: String,
+    /// What it says that is for. Mostly empty.
+    pub purpose: String,
+    /// It did not work.
+    pub failed: bool,
+}
+
+/// A piece of a conversation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Piece {
+    /// What it was asked.
+    Asked(Words),
+    /// What it said.
+    Said(Words),
+    /// What it did.
+    Did(Did),
+}
+
+/// A conversation as far as it has come.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Talk {
+    /// The folder it works in.
+    pub folder: Option<PathBuf>,
+    /// When it began, in seconds since 1970. 0 when that is not known.
+    pub began: i64,
+    /// When the last of it was written.
+    pub last: i64,
+    /// Everything in it, the oldest first.
+    pub pieces: Vec<Piece>,
+    /// The last question has its final answer.
+    pub answered: bool,
+    /// What the program says went wrong since the last question. Mostly empty.
+    pub trouble: String,
+    /// The last step in `pieces` is not over.
+    pub busy: bool,
+}
+
+impl Talk {
+    /// What it was asked first.
+    #[must_use]
+    pub fn question(&self) -> &str {
+        let mut asked = self.pieces.iter().filter_map(|piece| match piece {
+            Piece::Asked(words) => Some(&*words.text),
+            _ => None,
+        });
+        asked.next().unwrap_or_default()
+    }
+
+    /// The final answer to the last question, or nothing yet.
+    #[must_use]
+    pub fn answer(&self) -> &str {
+        let said = self.pieces.iter().rev().map_while(|piece| match piece {
+            Piece::Asked(_) => None,
+            Piece::Said(words) => Some(&*words.text),
+            Piece::Did(_) => Some(""),
+        });
+        let mut said = said.filter(|said| !said.is_empty());
+        said.next().filter(|_| self.answered).unwrap_or_default()
+    }
+
+    fn ask(&mut self, at: i64, text: &str) {
+        let text = text.trim();
+        if text.is_empty() {
+            return;
+        }
+        self.wait();
+        self.pieces.push(Piece::Asked(Words {
+            at,
+            text: text.to_owned(),
+        }));
+    }
+
+    fn say(&mut self, at: i64, text: &str) {
+        let text = text.trim();
+        if !text.is_empty() {
+            self.busy = false;
+            self.pieces.push(Piece::Said(Words {
+                at,
+                text: text.to_owned(),
+            }));
+        }
+    }
+
+    /// There is something to answer.
+    fn wait(&mut self) {
+        self.answered = false;
+        self.busy = false;
+        self.trouble.clear();
+    }
+
+    /// Nothing more comes.
+    fn end(&mut self, answered: bool) {
+        self.answered = answered;
+        self.busy = false;
+    }
+
+    /// Notes a moment at which something was written.
+    fn at(&mut self, time: i64) {
+        if time > 0 {
+            if self.began == 0 {
+                self.began = time;
+            }
+            self.last = self.last.max(time);
+        }
+    }
+}
+
+/// The name of a file at the end of a path of any system.
+fn file_name(path: &str) -> String {
+    let path = path.trim_end_matches(['/', '\\']);
+    path.rsplit(['/', '\\']).next().unwrap_or(path).to_owned()
+}

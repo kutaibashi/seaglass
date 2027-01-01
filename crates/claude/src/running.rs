@@ -105,7 +105,8 @@ fn read(text: &str, began: Option<&str>) -> Option<Running> {
 }
 
 /// Whether the name of a conversation can be nothing but a name.
-pub(crate) fn is_safe(conversation: &str) -> bool {
+#[must_use]
+pub fn is_safe(conversation: &str) -> bool {
     (8..=64).contains(&conversation.len())
         && !conversation.starts_with('-')
         && conversation
