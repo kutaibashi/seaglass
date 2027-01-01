@@ -137,7 +137,8 @@ fn work(shared: &Shared, file: &Path, home: &Path) {
     let mut stale = false;
     let mut moved = true;
     loop {
-        let wishes = shared.next(!reader.queue.is_empty(), AGAIN);
+        // What was read before is told before it waits.
+        let wishes = shared.next(moved || !reader.queue.is_empty(), AGAIN);
         if wishes.over {
             return;
         }
@@ -750,6 +751,21 @@ mod tests {
         std::fs::remove_file(&file).expect("removed");
         room.until("second", |found| found.talks.is_empty());
         until(&room, &[ONE]);
+    }
+
+    #[test]
+    fn what_was_read_before_is_at_hand_at_once() {
+        let mut room = Room::new(|home| {
+            talk(home, ".claude", ONE, &line("user", "first"));
+        });
+        assert_eq!(room.talks("first"), [ONE]);
+        // Nothing is new now, and nobody asks for anything.
+        let room = room.again();
+        let begin = Instant::now();
+        while room.library.newest().is_empty() {
+            assert!(begin.elapsed() < AGAIN / 6, "it waits for something new");
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
 
     #[test]
