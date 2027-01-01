@@ -33,20 +33,33 @@ FocusScope {
 
     /// Opens it, or gives it the keyboard, or closes it when it has that.
     function toggle() {
-        if (visible && hasKeyboard) {
+        if (visible && hasKeyboard)
             close();
-            return;
-        }
-        if (!visible && !calls.openFor(workspace.focused)) {
+        else if (visible && calls.session === 0)
+            takeFocus();
+        else
+            toggleFor(workspace.focused);
+    }
+    /// The same for a session. When it shows the calls of another one, it turns to
+    /// this one.
+    function toggleFor(session: int) {
+        const belongs = visible && calls.session === session;
+        if (belongs && hasKeyboard)
+            close();
+        else if (belongs || openFor(session))
+            takeFocus();
+        else
             workspace.advise(qsTr("There are no calls to show. Claude Code has not run in this session yet."));
-            return;
-        }
-        takeFocus();
     }
     /// Lists the calls of a session.
     function showFor(session: int) {
-        if (calls.openFor(session))
+        if (openFor(session))
             takeFocus();
+    }
+    /// A session in a window of its own has no room beside it, so its calls stand
+    /// beside the one in this window.
+    function openFor(session: int): bool {
+        return calls.openFor(session, workspace.apart.indexOf(session) >= 0 ? workspace.focused : session);
     }
     /// Lists those of a conversation that is not open.
     function showTalk(account: string, conversation: string) {
@@ -90,6 +103,9 @@ FocusScope {
 
     LayoutMirroring.enabled: fromRight
     LayoutMirroring.childrenInherit: true
+    // One step back, wherever the keyboard is in it.
+    Keys.onEscapePressed: if (!calls.back())
+        close()
 
     Calls {
         id: calls
@@ -355,9 +371,7 @@ FocusScope {
         Accessible.role: Accessible.List
         Accessible.name: qsTr("Calls")
         Keys.onPressed: event => {
-            if (event.key === Qt.Key_Escape)
-                panel.close();
-            else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) && !event.isAutoRepeat)
+            if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) && !event.isAutoRepeat)
                 calls.press(currentIndex);
             else if (event.key === Qt.Key_Home)
                 currentIndex = 0;
@@ -530,9 +544,7 @@ FocusScope {
         onHeightChanged: if (follows)
             endSoon.restart()
         Keys.onPressed: event => {
-            if (event.key === Qt.Key_Escape) {
-                calls.back();
-            } else if (event.key === (panel.fromRight ? Qt.Key_Right : Qt.Key_Left) && event.modifiers & Qt.AltModifier) {
+            if (event.key === (panel.fromRight ? Qt.Key_Right : Qt.Key_Left) && event.modifiers & Qt.AltModifier) {
                 calls.back();
             } else if (event.matches(StandardKey.Copy)) {
                 panel.copy();
@@ -908,7 +920,9 @@ FocusScope {
 
             anchors.left: parent.left
             y: 15
-            width: 16
+            // The person has no mark.
+            visible: assistant !== ""
+            width: visible ? 16 : 0
             height: 16
             assistant: ""
         }
@@ -917,7 +931,7 @@ FocusScope {
 
             objectName: "callSpeakerWords"
             anchors.left: speakerIcon.right
-            anchors.leftMargin: 8
+            anchors.leftMargin: speakerIcon.visible ? 8 : 0
             anchors.verticalCenter: speakerIcon.verticalCenter
             textFormat: Text.PlainText
             color: Look.dim
@@ -1001,7 +1015,6 @@ FocusScope {
             focusPolicy: Qt.TabFocus
             text: calls.goesOn
             KeyNavigation.tab: talk
-            Keys.onEscapePressed: calls.back()
             onClicked: calls.goOn()
         }
     }

@@ -11,13 +11,21 @@ use crate::{Did, Piece, Talk, file_name};
 /// Around what it was asked. Behind it stand facts for the program.
 const QUESTION: (&str, &str) = ("<USER_REQUEST>", "</USER_REQUEST>");
 
+const WHOLE: &str = "transcript_full.jsonl";
+/// Long texts are shortened in this one.
+const SHORTENED: &str = "transcript.jsonl";
+
 pub(crate) fn file_of(home: &Path, id: &str) -> Option<PathBuf> {
     let folder = home.join("brain").join(id).join(".system_generated/logs");
-    // The other one shortens long texts.
-    ["transcript_full.jsonl", "transcript.jsonl"]
+    [WHOLE, SHORTENED]
         .iter()
         .map(|name| folder.join(name))
         .find(|file| file.is_file())
+}
+
+/// The whole one beside a shortened one. It may come later.
+pub(crate) fn whole_of(file: &Path) -> Option<PathBuf> {
+    (file.file_name()? == SHORTENED).then(|| file.with_file_name(WHOLE))
 }
 
 pub(crate) fn all(home: &Path) -> Vec<(String, PathBuf)> {
@@ -28,6 +36,21 @@ pub(crate) fn all(home: &Path) -> Vec<(String, PathBuf)> {
             let id = talk.file_name().to_str()?.to_owned();
             Some((id.clone(), file_of(home, &id)?))
         })
+        .collect()
+}
+
+/// It lists what a person typed, with the time in milliseconds. The first message
+/// has no conversation yet.
+pub(crate) fn typed_first(home: &Path) -> Vec<i64> {
+    let lines = std::fs::read(home.join("history.jsonl")).unwrap_or_default();
+    let lines = lines.split(|byte| *byte == b'\n');
+    lines
+        .filter_map(|line| {
+            let line: Value = serde_json::from_slice(line).ok()?;
+            let is_first = line["conversationId"].is_null();
+            line["timestamp"].as_i64().filter(|_| is_first)
+        })
+        .map(|at| at / 1000)
         .collect()
 }
 
@@ -196,6 +219,29 @@ mod tests {
         did.collect()
     }
 
+    #[test]
+    fn the_whole_texts_are_read_once_they_are_there() {
+        let long = asked(1, "Which of these three covers is the clearest?");
+        let (_home, file, _) = room(&long);
+        let shortened = file.with_file_name(SHORTENED);
+        std::fs::write(&shortened, asked(1, "Which of these...")).expect("written");
+        std::fs::remove_file(&file).expect("removed");
+        let name = Name::new(Assistant::Antigravity, "/x".into(), ID).expect("a name");
+        let mut reader = Reader::open(&name, shortened);
+        let question = |reader: &Reader| match reader.talk().pieces.as_slice() {
+            [Piece::Asked(words)] => words.text.clone(),
+            other => panic!("one question, not {other:?}"),
+        };
+        reader.look().expect("read");
+        assert_eq!(question(&reader), "Which of these...");
+        std::fs::write(&file, &long).expect("written");
+        assert!(reader.look().expect("read"));
+        assert_eq!(
+            question(&reader),
+            "Which of these three covers is the clearest?"
+        );
+    }
+
     const TWO: &str = r#"{"name":"read_file","args":{"Path":"/x/a.png"}},{"name":"run_command","args":{"CommandLine":"npm test","toolSummary":"Run the tests"}}"#;
 
     #[test]
@@ -232,6 +278,20 @@ mod tests {
         reader.look().expect("read");
         assert!(!reader.talk().answered && reader.talk().answer().is_empty());
         drop(home);
+    }
+
+    #[test]
+    fn what_a_person_typed_first_is_told_by_its_time() {
+        let home = tempfile::tempdir().expect("a folder");
+        assert!(super::typed_first(home.path()).is_empty());
+        let lines = [
+            r#"{"display":"Hello","timestamp":1798797600123,"workspace":"/a"}"#,
+            r#"{"display":"And?","timestamp":1798797700123,"conversationId":"x"}"#,
+            "{ broken",
+        ];
+        let file = home.path().join("history.jsonl");
+        std::fs::write(file, lines.join("\n")).expect("written");
+        assert_eq!(super::typed_first(home.path()), [1_798_797_600]);
     }
 
     #[test]

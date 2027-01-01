@@ -1217,6 +1217,8 @@ mod ffi {
         failed: u32,
         /// Which of its own calls it is.
         call: u32,
+        /// The person asked this, or what this answers.
+        own: bool,
     }
 
     /// The calls of a chat, or one of them.
@@ -1240,6 +1242,8 @@ mod ffi {
         caller_name: String,
         folder: String,
         folder_is_there: bool,
+        /// The person has asked last.
+        own: bool,
     }
 
     /// What was read of a conversation.

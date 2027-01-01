@@ -17,6 +17,8 @@ const SIGNS: [(Assistant, &str); 3] = [
 /// Claude Code sets it for what a plugin runs by itself, and not for commands.
 /// The chat knows nothing of that.
 const BY_ITSELF: &str = "CLAUDE_PROJECT_DIR";
+/// Codex can stay as a server, which then works for whoever asks it.
+const SERVES: &str = "app-server";
 /// Longer chains are nothing that happens.
 const HIGHEST: usize = 64;
 
@@ -33,6 +35,33 @@ pub struct Seen {
     pub file: PathBuf,
     /// Where it was started.
     pub folder: Option<PathBuf>,
+    /// When, in seconds since 1970.
+    pub started: i64,
+    /// Others may ask it, too. Only what it was asked as it began is certainly for
+    /// the one that started it.
+    pub serves: bool,
+}
+
+/// A conversation that goes on, and that no chat is known to have called.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Other {
+    /// Which one.
+    pub name: Name,
+    /// When its program was started, in seconds since 1970.
+    pub started: i64,
+    /// A person sits at it.
+    pub person: bool,
+    /// It is certain that it is no call.
+    pub certain: bool,
+}
+
+/// What goes on now.
+#[derive(Debug, Default)]
+pub struct Look {
+    /// The calls.
+    pub calls: Vec<Seen>,
+    /// The others.
+    pub others: Vec<Other>,
 }
 
 /// Looks for calls again and again.
@@ -47,8 +76,21 @@ pub struct Lookout {
 struct Known {
     began: Began,
     assistant: Assistant,
-    /// Nothing when nobody but the person started it.
-    caller: Option<Name>,
+    started: i64,
+    by: By,
+}
+
+/// Who started a program.
+#[derive(Clone, Debug)]
+enum By {
+    /// A chat. The program may also serve others.
+    Chat { caller: Name, serves: bool },
+    /// The person. It is not certain in a terminal that an AI opened.
+    Person { certain: bool },
+    /// A plugin or the like, without the chat.
+    Itself,
+    /// That can't be told.
+    Unknown,
 }
 
 impl Lookout {
@@ -63,9 +105,9 @@ impl Lookout {
 
     /// The calls that run now. `known` tells who called a conversation that is a
     /// call itself.
-    pub fn look(&mut self, known: impl Fn(&Name) -> Option<Name>) -> Vec<Seen> {
+    pub fn look(&mut self, known: impl Fn(&Name) -> Option<Name>) -> Look {
         let mut before = std::mem::take(&mut self.known);
-        let mut seen: Vec<Seen> = Vec::new();
+        let mut look = Look::default();
         for process in processes::all() {
             let Some(assistant) = Assistant::of_process(process).filter(|one| is_read(*one)) else {
                 continue;
@@ -74,61 +116,81 @@ impl Lookout {
                 continue;
             };
             let same = |one: &Known| one.began == began && one.assistant == assistant;
-            let caller = match before.remove(&process).filter(same) {
-                Some(one) => one.caller,
-                None => match self.caller(process, &known) {
-                    Found::Nobody => None,
-                    Found::Chat(caller) => Some(caller),
-                    Found::NotYet => continue,
-                },
-            };
-            if let Some(caller) = &caller {
-                for called in self.conversations(process, assistant) {
-                    // One that is started through another program of its name
-                    // stands there twice.
-                    if called == *caller || seen.iter().any(|one| one.called == called) {
-                        continue;
-                    }
-                    let Some(file) = called.file() else {
+            let one = match before.remove(&process).filter(same) {
+                Some(one) => one,
+                None => {
+                    let by = self.by(process, &known);
+                    // It is asked again the next time.
+                    let (Some(by), Some(started)) = (by, processes::started(process)) else {
                         continue;
                     };
-                    seen.push(Seen {
-                        process,
-                        caller: caller.clone(),
-                        called,
-                        file,
-                        folder: processes::folder(process),
-                    });
+                    Known {
+                        began,
+                        assistant,
+                        started,
+                        by,
+                    }
                 }
-            }
-            let one = Known {
-                began,
-                assistant,
-                caller,
             };
+            self.goes_on(process, &one, &mut look);
             self.known.insert(process, one);
         }
-        seen
+        let Look { calls, others } = &mut look;
+        others.retain(|other| calls.iter().all(|call| call.called != other.name));
+        look
     }
 
-    fn caller(&self, process: u32, known: &impl Fn(&Name) -> Option<Name>) -> Found {
+    /// Adds the conversations that a program holds.
+    fn goes_on(&self, process: u32, one: &Known, look: &mut Look) {
+        for called in self.conversations(process, one.assistant) {
+            let (person, certain) = match &one.by {
+                By::Chat { caller, serves } => {
+                    // One that is started through another program of its name
+                    // stands there twice.
+                    let is_there = look.calls.iter().any(|one| one.called == called);
+                    if called != *caller
+                        && !is_there
+                        && let Some(file) = called.file()
+                    {
+                        look.calls.push(Seen {
+                            process,
+                            caller: caller.clone(),
+                            called,
+                            file,
+                            folder: processes::folder(process),
+                            started: one.started,
+                            serves: *serves,
+                        });
+                    }
+                    continue;
+                }
+                By::Person { certain } => (true, *certain),
+                By::Itself => (false, true),
+                By::Unknown => (false, false),
+            };
+            look.others.push(Other {
+                name: called,
+                started: one.started,
+                person,
+                certain,
+            });
+        }
+    }
+
+    /// Nothing while that can't be told yet.
+    fn by(&self, process: u32, known: &impl Fn(&Name) -> Option<Name>) -> Option<By> {
         // A program that is just starting has its name before its variables.
-        let Some(by_itself) = processes::variable(process, BY_ITSELF) else {
-            return Found::NotYet;
-        };
-        if by_itself.is_some() {
-            return Found::Nobody;
+        if processes::variable(process, BY_ITSELF)?.is_some() {
+            return Some(By::Itself);
         }
         let mut told = Vec::new();
         for (assistant, name) in SIGNS {
-            match processes::variable(process, name) {
-                Some(Some(id)) => told.push((assistant, id)),
-                Some(None) => {}
-                None => return Found::NotYet,
+            if let Some(id) = processes::variable(process, name)? {
+                told.push((assistant, id));
             }
         }
         if told.is_empty() {
-            return Found::Nobody;
+            return Some(By::Person { certain: true });
         }
         let above = std::iter::successors(processes::parent(process), |one| {
             processes::parent(*one).filter(|above| *above > 1)
@@ -138,15 +200,16 @@ impl Lookout {
             Some((assistant, one))
         });
         if let Some((assistant, above, id)) = nearest(above, &told) {
-            let Some(home) = self.home_of(assistant, above) else {
-                return Found::NotYet;
-            };
-            let name = id.to_str().and_then(|id| Name::new(assistant, home, id));
-            return name.map_or(Found::Nobody, Found::Chat);
+            let home = self.home_of(assistant, above)?;
+            let caller = id.to_str().and_then(|id| Name::new(assistant, home, id));
+            let serves = processes::arguments(process)?
+                .iter()
+                .any(|word| word == SERVES);
+            return Some(caller.map_or(By::Unknown, |caller| By::Chat { caller, serves }));
         }
         if processes::has_terminal(process) {
-            // The person started it, in a terminal that came from such a program.
-            return Found::Nobody;
+            // In a terminal that came from such a program.
+            return Some(By::Person { certain: false });
         }
         // It was started apart, and what started it may be gone.
         let told = told.iter();
@@ -155,10 +218,10 @@ impl Lookout {
             self.named(*assistant, own, id.to_str()?)
         });
         let named: Vec<_> = named.collect();
-        match innermost(&named, known) {
-            Some(caller) => Found::Chat(caller),
-            None => Found::NotYet,
-        }
+        innermost(&named, known).map(|caller| By::Chat {
+            caller,
+            serves: true,
+        })
     }
 
     /// The conversation of this name, in the place where it really is. Only for a
@@ -203,10 +266,18 @@ impl Lookout {
             let name = id.and_then(|id| Name::new(assistant, account, &id));
             return name.into_iter().collect();
         }
+        let own = self.home_of(assistant, process);
+        // A file is known by the place where it really is. The program may have
+        // been told a link.
+        let real = own.as_ref().and_then(|own| own.canonicalize().ok());
         let held = processes::open_files(process).into_iter();
         let mut held: Vec<_> = held
             .filter_map(|file| {
                 let (home, id) = held_in(assistant, &file)?;
+                let home = own
+                    .clone()
+                    .filter(|_| real.as_ref() == Some(&home))
+                    .unwrap_or(home);
                 Name::new(assistant, home, &id)
             })
             .collect();
@@ -236,14 +307,6 @@ impl Lookout {
         }
         None
     }
-}
-
-enum Found {
-    Chat(Name),
-    /// No chat called it.
-    Nobody,
-    /// That may be known later.
-    NotYet,
 }
 
 /// The nearest program above that is one of those which are told. Others above it
@@ -317,9 +380,15 @@ mod tests {
             let home = tempfile::tempdir().expect("a folder");
             let bin = home.path().join("bin");
             std::fs::create_dir(&bin).expect("made");
-            for name in ["claude", "codex", "agy"] {
+            let waits = "#!/bin/bash\nread -r _\n:\n";
+            for (name, does) in [
+                ("claude", AI),
+                ("codex", AI),
+                ("agy", AI),
+                ("app-server", waits),
+            ] {
                 let file = bin.join(name);
-                std::fs::write(&file, AI).expect("written");
+                std::fs::write(&file, does).expect("written");
                 std::fs::set_permissions(&file, PermissionsExt::from_mode(0o755)).expect("allowed");
             }
             let lookout = Lookout::new(home.path().to_owned());
@@ -351,6 +420,13 @@ mod tests {
 
         /// What is seen once `number` conversations have begun and a moment later.
         fn sees(&mut self, number: usize) -> Vec<(Name, Name)> {
+            let calls = self.looks(number).calls.into_iter();
+            let mut calls: Vec<_> = calls.map(|one| (one.caller, one.called)).collect();
+            calls.sort_unstable();
+            calls
+        }
+
+        fn looks(&mut self, number: usize) -> Look {
             let begun = || std::fs::read_to_string(self.home.path().join("begun"));
             let begin = Instant::now();
             while begun().unwrap_or_default().lines().count() < number {
@@ -358,17 +434,14 @@ mod tests {
                 std::thread::sleep(Duration::from_millis(5));
             }
             let home = self.home.path().to_owned();
-            let mut calls: HashMap<Name, Name> = HashMap::new();
+            let first = self.lookout.look(|_| None).calls.into_iter();
+            let calls: HashMap<Name, Name> = first.map(|one| (one.called, one.caller)).collect();
             // What is called by one that was called is known in the second look.
-            for _ in 0..2 {
-                let seen = self.lookout.look(|name| calls.get(name).cloned());
-                // Others may run on this computer.
-                let own = seen.into_iter().filter(|one| one.file.starts_with(&home));
-                calls = own.map(|one| (one.called, one.caller)).collect();
-            }
-            let mut calls: Vec<_> = calls.into_iter().map(|(a, b)| (b, a)).collect();
-            calls.sort_unstable();
-            calls
+            let mut look = self.lookout.look(|name| calls.get(name).cloned());
+            // Others may run on this computer.
+            look.calls.retain(|one| one.called.home.starts_with(&home));
+            look.others.retain(|one| one.name.home.starts_with(&home));
+            look
         }
     }
 
@@ -394,6 +467,25 @@ mod tests {
         let mut room = Room::new();
         room.start(&format!("claude {ONE} setsid --fork codex {TWO}"));
         assert_eq!(room.sees(2), [(room.at(Claude, ONE), room.at(Codex, TWO))]);
+    }
+
+    #[test]
+    fn one_that_stays_may_work_for_others() {
+        let mut room = Room::new();
+        room.start(&format!("claude {ONE} setsid --fork codex {TWO}"));
+        room.start(&format!("claude {ONE} codex {THREE}"));
+        // This one still stands below its chat, but it says what it is.
+        room.start(&format!("claude {ONE} codex {FOUR} app-server"));
+        let begun = processes::started(std::process::id()).expect("a time");
+        let look = room.looks(6);
+        let serves = |id| {
+            let name = room.at(Codex, id);
+            let one = look.calls.iter().find(|one| one.called == name);
+            one.map(|one| (one.serves, (begun..begun + 600).contains(&one.started)))
+        };
+        assert_eq!(serves(TWO), Some((true, true)));
+        assert_eq!(serves(THREE), Some((false, true)));
+        assert_eq!(serves(FOUR), Some((true, true)));
     }
 
     #[test]
@@ -469,7 +561,27 @@ mod tests {
         room.start(&format!(
             "claude {TWO} env CLAUDE_PROJECT_DIR=/x claude {THREE}"
         ));
-        assert_eq!(room.sees(3), []);
+        let look = room.looks(3);
+        assert_eq!(look.calls, []);
+        let of = |assistant, id| {
+            let name = room.at(assistant, id);
+            let other = look.others.iter().find(|one| one.name == name);
+            other.map(|one| (one.person, one.certain))
+        };
+        assert_eq!(of(Codex, ONE), Some((true, true)));
+        assert_eq!(of(Claude, TWO), Some((true, true)));
+        assert_eq!(of(Claude, THREE), Some((false, true)));
+    }
+
+    #[test]
+    fn a_folder_that_is_a_link_is_one_place() {
+        let mut room = Room::new();
+        let own = room.home.path().join(".codex");
+        let real = room.home.path().join("dotfiles/codex");
+        std::fs::create_dir_all(&real).expect("made");
+        std::os::unix::fs::symlink(&real, &own).expect("linked");
+        room.start(&format!("claude {ONE} codex {TWO}"));
+        assert_eq!(room.sees(2), [(room.at(Claude, ONE), room.at(Codex, TWO))]);
     }
 
     #[test]

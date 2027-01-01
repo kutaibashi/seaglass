@@ -179,6 +179,12 @@ pub fn began(process: u32) -> Option<Began> {
     everyone(|everyone| Some(everyone.get(&process)?.began))
 }
 
+/// The same as a number that can be counted with.
+#[must_use]
+pub fn started(process: u32) -> Option<i64> {
+    began(process)?.try_into().ok()
+}
+
 /// What the shell that leads a terminal has started and what still runs.
 #[must_use]
 pub fn in_terminal_of(leader: u32) -> Vec<u32> {

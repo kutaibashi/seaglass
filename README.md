@@ -429,7 +429,9 @@ step makes an `.rpm`. On Arch, `makepkg -si` with [PKGBUILD](packaging/arch/PKGB
   Claude Code.
 - Calls to other AIs are found by looking at running programs every two seconds. Shorter ones, and those made while Seaglass was
   closed, are looked for in what the programs saved, and only counted where it is certain who made them. So the numbers can be
-  too low. On Windows this was tested with stand-ins only.
+  too low. A helper that stays and works for several conversations is only counted for what it is asked right after its start.
+- On Windows, a call to Codex or Antigravity is seen while it runs only once that program runs a command itself. Others are found
+  later. This was tested there with stand-ins only.
 - Seaglass is young. Please [report](https://github.com/kutaibashi/seaglass/issues) what goes wrong, especially with Arabic.
 
 ## Licence

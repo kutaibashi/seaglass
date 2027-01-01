@@ -394,12 +394,24 @@ For programs in a session, if the settings allow it:
         <translation>سؤال %1</translation>
     </message>
     <message>
+        <source>You asked</source>
+        <translation>سؤالك</translation>
+    </message>
+    <message>
         <source>Its answer to %1</source>
         <translation>رده على %1</translation>
     </message>
     <message>
+        <source>Its answer to you</source>
+        <translation>رده عليك</translation>
+    </message>
+    <message>
         <source>Calls</source>
         <translation>الاستدعاءات</translation>
+    </message>
+    <message>
+        <source>Reading the conversation…</source>
+        <translation>تجري قراءة المحادثة…</translation>
     </message>
     <message>
         <source>There is nothing to read here. %1 may have deleted this conversation.</source>
@@ -410,8 +422,16 @@ For programs in a session, if the settings allow it:
         <translation>متابعة الاستدعاءات متوقفة الآن. يمكنك تشغيلها من الإعدادات، في قسم Claude.</translation>
     </message>
     <message>
+        <source>Reading the calls…</source>
+        <translation>تجري قراءة الاستدعاءات…</translation>
+    </message>
+    <message>
         <source>Nobody was called in this conversation yet.</source>
         <translation>لم يستدعِ Claude أي برنامج آخر في هذه المحادثة بعد.</translation>
+    </message>
+    <message>
+        <source>You went on with this conversation yourself.</source>
+        <translation>تابعت هذه المحادثة بنفسك.</translation>
     </message>
     <message>
         <source>You are reading along. %1 gets the answer.</source>

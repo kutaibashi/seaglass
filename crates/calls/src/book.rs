@@ -60,9 +60,15 @@ pub struct Book {
     calls: Vec<Call>,
     /// Conversations that nobody could be found for.
     looked: HashSet<Name>,
+    /// Since when the person asks in one that was called, and since when a chat
+    /// does so again.
+    turns: HashMap<Name, Vec<Turn>>,
     /// Something is in it that is not in the file.
     changed: bool,
 }
+
+/// A time in seconds since 1970, and whether the person asks from then on.
+type Turn = (i64, bool);
 
 /// A conversation as it stands in the file: the command of its program, the
 /// folder of that, and its name.
@@ -83,6 +89,7 @@ enum Line {
     },
     /// So many names, all of one program.
     Looked(String, String, Vec<String>),
+    Turns(Written, Vec<Turn>),
 }
 
 fn write_name(name: &Name) -> Option<Written> {
@@ -118,6 +125,7 @@ impl Book {
             file,
             calls: Vec::new(),
             looked: HashSet::new(),
+            turns: HashMap::new(),
             changed: false,
         };
         for line in text.split(|byte| *byte == b'\n') {
@@ -149,6 +157,11 @@ impl Book {
                         .map(|id| (command.clone(), home.clone(), id));
                     let names = names.filter_map(|name| read_name(&name));
                     book.looked.extend(names);
+                }
+                Ok(Line::Turns(name, turns)) => {
+                    if let Some(name) = read_name(&name) {
+                        book.turns.insert(name, turns);
+                    }
                 }
                 Err(_) => {}
             }
@@ -216,6 +229,38 @@ impl Book {
         }
     }
 
+    /// Forgets that nobody was found for these, because they were deleted.
+    pub fn forget(&mut self, names: &[Name]) {
+        for name in names {
+            self.changed |= self.looked.remove(name);
+        }
+    }
+
+    /// Notes who goes on with a conversation that was called: the person or a
+    /// chat, with a program that was started then.
+    pub fn goes_on(&mut self, called: &Name, started: i64, person: bool) {
+        if self.caller_of(called).is_none() {
+            return;
+        }
+        let last = self.turns.get(called).and_then(|turns| turns.last());
+        let (since, before) = last.copied().unwrap_or((i64::MIN, false));
+        // Two may hold it at the same time. The later one counts.
+        if person != before && started > since {
+            let turns = self.turns.entry(called.clone()).or_default();
+            turns.push((started, person));
+            self.changed = true;
+        }
+    }
+
+    /// Whether the person asked what was asked in a conversation at some time. The
+    /// first questions are always those of the chat.
+    #[must_use]
+    pub fn is_persons(&self, called: &Name, at: i64) -> bool {
+        let turns = self.turns.get(called).into_iter().flatten().rev();
+        let mut turns = turns.skip_while(|(since, _)| *since > at);
+        turns.next().is_some_and(|(_, person)| *person)
+    }
+
     /// How often each chat called each program.
     #[must_use]
     pub fn counts(&self) -> HashMap<Name, Vec<Count>> {
@@ -255,6 +300,10 @@ impl Book {
             true
         });
         let gone = self.calls.len() != before;
+        if gone {
+            let called: HashSet<&Name> = self.calls.iter().map(|call| &call.called).collect();
+            self.turns.retain(|name, _| called.contains(name));
+        }
         self.changed |= gone || moved;
         gone
     }
@@ -276,6 +325,12 @@ impl Book {
         };
         for line in self.calls.iter().filter_map(Line::of) {
             put(&line)?;
+        }
+        let turns: BTreeMap<&Name, &Vec<Turn>> = self.turns.iter().collect();
+        for (name, turns) in turns {
+            if let Some(name) = write_name(name) {
+                put(&Line::Turns(name, turns.clone()))?;
+            }
         }
         let mut looked: BTreeMap<(&str, &str), Vec<String>> = BTreeMap::new();
         for name in &self.looked {
@@ -405,6 +460,41 @@ mod tests {
         assert!(again.is_settled(&room.name(Assistant::Antigravity, 9)));
         assert!(again.is_settled(&room.name(Assistant::Codex, 5)));
         assert!(!again.is_settled(&room.name(Assistant::Codex, 9)));
+    }
+
+    #[test]
+    fn who_goes_on_with_a_call_is_known() {
+        let room = Room::new();
+        let mut book = room.book();
+        let (one, other) = (room.call(1, 2), room.call(1, 3));
+        let name = one.called.clone();
+        // Nobody had called this one.
+        book.goes_on(&name, 100, true);
+        assert!(!book.is_persons(&name, 200));
+        book.add(one.clone());
+        book.add(other);
+        // The chat is there from the beginning.
+        book.goes_on(&name, 90, false);
+        book.goes_on(&name, 100, true);
+        book.goes_on(&name, 200, false);
+        // The program of the person is still open, which says nothing new.
+        for _ in 0..3 {
+            book.goes_on(&name, 100, true);
+            book.goes_on(&name, 200, false);
+        }
+        let asked = |book: &Book| [50, 99, 100, 199, 200, 300].map(|at| book.is_persons(&name, at));
+        let wanted = [false, false, true, true, false, false];
+        assert_eq!(asked(&book), wanted);
+        book.save().expect("saved");
+        let mut again = room.book();
+        assert_eq!((asked(&again), again.turns[&name].len()), (wanted, 2));
+        std::fs::remove_file(&one.file).expect("gone");
+        again.forget_gone();
+        assert!(again.turns.is_empty());
+        let gone = room.name(Assistant::Codex, 9);
+        again.looked([gone.clone()]);
+        again.forget(std::slice::from_ref(&gone));
+        assert!(!again.is_settled(&gone));
     }
 
     #[test]

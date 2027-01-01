@@ -383,6 +383,99 @@ private Q_SLOTS:
         QTRY_VERIFY(!part(desk, "callsBack"));
         escape(desk);
         QVERIFY(!panel(desk));
+
+        // The same from a button in the head.
+        desk.press(KeyA, Both);
+        QTRY_COMPARE(parts(desk, "callRow").size(), 2);
+        desk.click(parts(desk, "callRow")[1]);
+        QTRY_VERIFY(part(desk, "callsBack"));
+        part(desk, "callsBack")->forceActiveFocus(Qt::TabFocusReason);
+        escape(desk);
+        QTRY_COMPARE(parts(desk, "callsPick").size(), 3);
+        QVERIFY(part(desk, "callsList")->hasActiveFocus());
+        parts(desk, "callsPick")[1]->forceActiveFocus(Qt::TabFocusReason);
+        escape(desk);
+        QVERIFY(!panel(desk));
+    }
+
+    void whatThePersonAskedIsTheirs()
+    {
+        const Room room;
+        const qint64 first = room.now - 900;
+        const qint64 later = room.now - 300;
+        room.wrote(first, QStringLiteral("Ask somebody"));
+        room.called(1, first + 10,
+                    Talk(first + 10).asked(QStringLiteral("Which colour?")).said(QStringLiteral("Blue.")).over(5).text()
+                        + Talk(later).asked(QStringLiteral("And why?")).said(QStringLiteral("It is calm.")).over(5).text());
+        const QJsonArray name{"codex", room.home.path("home/.codex"), idOf(1)};
+        room.append(QStringLiteral("data/seaglass/calls"), lineOf({{"turns", QJsonArray{name, QJsonArray{QJsonArray{later - 10, true}}}}}));
+        const Desk desk;
+        open(desk);
+        // The list tells what Claude got.
+        QTRY_COMPARE(texts(desk, "callText"), QStringList{QStringLiteral("Blue.")});
+        desk.click(part(desk, "callRow"));
+        QTRY_COMPARE(texts(desk, "callSpeakerWords"),
+                     (QStringList{QStringLiteral("Claude asked"), QStringLiteral("Its answer to Claude"), QStringLiteral("You asked"),
+                                  QStringLiteral("Its answer to you")}));
+        QCOMPARE(text(desk, "callFoot"), QStringLiteral("You went on with this conversation yourself."));
+    }
+
+    void theySwitchToTheSessionThatIsAsked()
+    {
+        const Room room;
+        fill(room);
+        const Desk desk;
+        desk.window->resize(2600, 800);
+        open(desk);
+        const int first = desk.workspace->focused();
+        QTRY_COMPARE(parts(desk, "callRow").size(), 2);
+        desk.workspace->act(Workspace::Act::NewSession);
+        QTRY_VERIFY(desk.workspace->focused() != first);
+        const int second = desk.workspace->focused();
+        runClaude(desk);
+        type(desk, QStringLiteral("anew 3f2b8c1e-0000-4000-8000-00000000000a"));
+        desk.workspace->showBeside(first, second);
+        QTRY_COMPARE(desk.workspace->shown().size(), 2);
+        desk.click(desk.viewOf(second));
+        QTRY_COMPARE(desk.workspace->focused(), second);
+        // Those of the other one are in sight. The keys ask for these.
+        QTRY_VERIFY(panel(desk));
+        desk.press(KeyA, Both);
+        QTRY_VERIFY(text(desk, "callsNote").startsWith(QStringLiteral("Nobody was called")));
+        QTRY_VERIFY(panel(desk) && parts(desk, "callRow").isEmpty());
+        QVERIFY(part(desk, "callsList")->hasActiveFocus());
+        // So does the button of the first one.
+        QQuickItem *button = Desk::in(desk.panel(first), "pageCalls");
+        QTRY_VERIFY(button && button->isVisible());
+        desk.click(button);
+        QTRY_COMPARE(parts(desk, "callRow").size(), 2);
+        desk.press(KeyA, Both);
+        QVERIFY(!panel(desk));
+    }
+
+    void thoseOfAWindowOfItsOwnStandInThisOne()
+    {
+        const Room room;
+        fill(room);
+        room.home.write("config/seaglass/settings.toml", "beginning = \"known\"\nmore_windows = true\n");
+        const Desk desk;
+        runClaude(desk);
+        const int first = desk.workspace->focused();
+        desk.workspace->act(Workspace::Act::NewSession);
+        QTRY_VERIFY(desk.workspace->focused() != first);
+        const int second = desk.workspace->focused();
+        desk.workspace->setApart(first, true);
+        QTRY_COMPARE(desk.workspace->shown(), QList<int>{second});
+        QTRY_VERIFY(QGuiApplication::focusWindow() && QGuiApplication::focusWindow() != desk.window);
+        desk.window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(desk.window));
+        QQuickItem *called = Desk::in(desk.row(first), "rowCalls");
+        QTRY_VERIFY(called->isVisible());
+        desk.click(called);
+        QTRY_COMPARE(parts(desk, "callRow").size(), 2);
+        QVERIFY(part(desk, "callsList")->hasActiveFocus());
+        QCOMPARE(desk.workspace->shown(), QList<int>{second});
+        QCOMPARE(desk.workspace->apart(), QList<int>{first});
     }
 
     void withoutAnAnswerItSaysSo()
@@ -503,7 +596,7 @@ private Q_SLOTS:
         desk.click(desk.viewOf(desk.workspace->focused()));
         type(desk, QStringLiteral("anew 3f2b8c1e-0000-4000-8000-00000000000a"));
         QTRY_VERIFY(text(desk, "callsNote").startsWith(QStringLiteral("Nobody was called")));
-        QVERIFY(parts(desk, "callRow").isEmpty());
+        QTRY_VERIFY(parts(desk, "callRow").isEmpty());
         QVERIFY(desk.viewOf(desk.workspace->focused())->hasActiveFocus());
     }
 
@@ -778,11 +871,24 @@ private Q_SLOTS:
     void withoutTheSettingItSaysWhy()
     {
         const Room room;
+        fill(room);
         room.home.write("config/seaglass/settings.toml", "beginning = \"known\"\ncalls = false\n");
         const Desk desk;
         open(desk);
-        QTRY_VERIFY(text(desk, "callsNote").startsWith(QStringLiteral("Nobody looks for calls")));
+        const auto saysWhy = [&] { return text(desk, "callsNote").startsWith(QStringLiteral("Nobody looks for calls")); };
+        QVERIFY(saysWhy());
+        // Also those that were seen before.
+        QTest::qWait(1500);
+        QVERIFY(saysWhy() && parts(desk, "callRow").isEmpty());
         QVERIFY(!Desk::in(desk.row(desk.workspace->focused()), "rowCalls")->isVisible());
+        QVERIFY(desk.workspace->changeSetting(QStringLiteral("calls"), QStringLiteral("true")));
+        QTRY_COMPARE(parts(desk, "callRow").size(), 2);
+        QVERIFY(text(desk, "callsNote").isEmpty());
+        desk.click(parts(desk, "callRow")[1]);
+        QTRY_VERIFY(part(desk, "callAnswer"));
+        QVERIFY(desk.workspace->changeSetting(QStringLiteral("calls"), QStringLiteral("false")));
+        QTRY_VERIFY(saysWhy());
+        QTRY_VERIFY(!part(desk, "callAnswer") && parts(desk, "callRow").isEmpty());
     }
 };
 

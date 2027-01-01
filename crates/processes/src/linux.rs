@@ -110,6 +110,22 @@ pub fn began(process: u32) -> Option<Began> {
     stat(process)?.nth(19)
 }
 
+/// The same in seconds since 1970.
+#[must_use]
+pub fn started(process: u32) -> Option<i64> {
+    /// Linux counts in these for programs, whatever it uses itself.
+    const IN_A_SECOND: i64 = 100;
+    let system = std::fs::read_to_string("/proc/stat").ok()?;
+    let mut lines = system.lines();
+    let begin: i64 = lines
+        .find_map(|line| line.strip_prefix("btime "))?
+        .trim()
+        .parse()
+        .ok()?;
+    let after: i64 = began(process)?.parse().ok()?;
+    Some(begin + after / IN_A_SECOND)
+}
+
 /// The groups of programs in the terminal that `leader` leads, without its own
 /// group: for each, the first process that is still there.
 #[must_use]

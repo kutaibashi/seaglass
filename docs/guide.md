@@ -130,7 +130,8 @@ of each with the number of calls, in colour while one works. Press the marks, th
 for the list: each call stands under your message it was made for. `Enter` opens one. You see what Claude asked, what the other
 one did and said, and the answer, and it grows while they work. `Esc` leads back. What a person wants to ask further goes
 through "Go on with Codex yourself": it opens a session with the command at the prompt, and you press `Enter`. Under "Claude" in
-the settings, all of this can be turned off.
+the settings, all of this can be turned off. Your own questions stand there as "You asked", and the list keeps the answer that
+Claude got.
 
 **Saved text:** a message or a command you need again is saved from the writing box or the search, for all projects or for
 one. `{{name}}` in a command is a blank that is asked for. A message goes into the box and is never sent, a command goes to

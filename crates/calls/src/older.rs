@@ -4,18 +4,20 @@
 //! Two signs say so. The question stands in something the chat wrote before, and the
 //! program ran in a folder that belongs to the chat. Each counts only if it points to
 //! one chat that went on at that time, and they must not say different things.
+//! What a person began is never one, whatever it says.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs::File;
-use std::io::{BufReader, Read};
+use std::io::BufReader;
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use aho_corasick::AhoCorasick;
 use assistants::Assistant;
 use claude::{lines_in, seconds};
 use memchr::memmem;
 use serde_json::Value;
-use talks::{Name, Reader, all, usual_home};
+use talks::{By, Name, Reader, all, typed_first, usual_home};
 
 use crate::{Call, State};
 
@@ -35,6 +37,8 @@ const FOLDER: &str = "/tmp/claude-";
 /// A number in there belongs to the chat that names it so many times more often
 /// than any other.
 const CLEARLY: u32 = 10;
+/// After so many lines it is asked whether the search goes on.
+const LINES: usize = 500;
 
 /// What was found.
 #[derive(Debug, Default)]
@@ -43,13 +47,20 @@ pub struct Older {
     pub calls: Vec<Call>,
     /// Conversations that nobody was found for, and nobody will be.
     pub looked: Vec<Name>,
+    /// Settled ones that were deleted.
+    pub gone: Vec<Name>,
 }
+
+/// What was read of the chats. Most of them never change again, so it is kept for
+/// the next search.
+#[derive(Debug, Default)]
+pub struct Before(HashMap<PathBuf, (Stamp, Looked)>);
+
+type Stamp = (u64, Option<SystemTime>);
 
 /// A conversation that somebody may have called.
 struct Open {
-    call: Option<Call>,
-    name: Name,
-    began: i64,
+    call: Call,
     /// The mark of the temporary folder it ran in.
     folder: Option<String>,
     /// The chats that wrote its question before.
@@ -68,9 +79,11 @@ pub fn older(
     home: &Path,
     accounts: &[PathBuf],
     now: i64,
-    is_settled: impl Fn(&Name) -> bool,
+    settled: &HashSet<Name>,
+    before: &mut Before,
     goes_on: impl Fn() -> bool,
 ) -> Option<Older> {
+    let mut found = Older::default();
     let mut open = Vec::new();
     let mut pieces = Vec::new();
     let mut owners = Vec::new();
@@ -79,17 +92,58 @@ pub fn older(
         .filter_map(|one| Some((one, usual_home(one, home)?)));
     let places = others.chain(accounts.iter().map(|one| (Assistant::Claude, one.clone())));
     for (assistant, place) in places {
-        for (name, file) in all(assistant, &place) {
+        let listed = all(assistant, &place);
+        let is_here = |name: &&Name| name.assistant == assistant && name.home == place;
+        // Without the folder, they may be back tomorrow.
+        if place.is_dir() {
+            let there: HashSet<&Name> = listed.iter().map(|(name, _)| name).collect();
+            let gone = settled.iter().filter(is_here);
+            found
+                .gone
+                .extend(gone.filter(|name| !there.contains(name)).cloned());
+        }
+        let typed = typed_first(assistant, &place);
+        for (name, file) in listed {
             if !goes_on() {
                 return None;
             }
-            if is_settled(&name) || (assistant == Assistant::Claude && !is_by_a_program(&file)) {
+            if settled.contains(&name) {
                 continue;
             }
-            let Some((one, question)) = read(name, file) else {
-                continue;
+            let mut by = By::Unknown;
+            if assistant == Assistant::Claude {
+                by = begun_by(&file);
+            }
+            let one = Some(by).filter(|by| *by != By::Person);
+            let one = one.and_then(|_| read(name.clone(), file.clone()));
+            let (one, question) = match one {
+                Some((_, _, By::Person | By::Itself)) => {
+                    found.looked.push(name);
+                    continue;
+                }
+                Some((one, question, _))
+                    if !question.is_empty()
+                        && (assistant != Assistant::Claude || by == By::Program) =>
+                {
+                    (one, question)
+                }
+                // A moment after it began, it may not say yet what it is.
+                _ => {
+                    let about = file.metadata().and_then(|about| about.modified());
+                    let rests = about.is_ok_and(|changed| seconds_of(changed) < now - SETTLED);
+                    if by == By::Person || rests {
+                        found.looked.push(name);
+                    }
+                    continue;
+                }
             };
-            for piece in pieces_of(&question) {
+            let is_typed = |at: &i64| (at - one.call.began).abs() <= ABOUT;
+            let of_it = pieces_of(&question);
+            if typed.iter().any(is_typed) || (of_it.is_empty() && one.folder.is_none()) {
+                found.looked.push(name);
+                continue;
+            }
+            for piece in of_it {
                 pieces.push(piece);
                 owners.push(open.len());
             }
@@ -97,8 +151,12 @@ pub fn older(
         }
     }
     if open.is_empty() {
-        return Some(Older::default());
+        return Some(found);
     }
+    // A chat that had ended before the first of them began has called none. Only
+    // what it says about folders counts.
+    let first = open.iter().map(|one| one.call.began).min().unwrap_or(0) - RESTS;
+    let by_folder = open.iter().any(|one| one.folder.is_some());
     let wanted = AhoCorasick::new(&pieces).ok()?;
     let mut spans: HashMap<Name, Span> = HashMap::new();
     let mut folders: HashMap<String, HashMap<Name, u32>> = HashMap::new();
@@ -107,14 +165,29 @@ pub fn older(
             if !goes_on() {
                 return None;
             }
-            let looked = look_through(&file, &wanted, |piece, at| {
-                let one = &mut open[owners[piece]];
-                if at <= one.began + ABOUT && chat != one.name {
-                    one.wrote.insert(chat.clone());
-                }
-            });
-            for (mark, times) in looked.folders {
-                let of_mark = folders.entry(mark).or_default();
+            let Ok(about) = file.metadata() else {
+                continue;
+            };
+            let stamp = (about.len(), about.modified().ok());
+            let had_ended = stamp.1.is_some_and(|changed| seconds_of(changed) < first);
+            if had_ended && !by_folder {
+                continue;
+            }
+            let is_known = matches!(before.0.get(&file), Some((known, _)) if *known == stamp);
+            if !had_ended || !is_known {
+                let looked = look_through(&file, &wanted, &goes_on, |piece, at| {
+                    let one = &mut open[owners[piece]];
+                    if at <= one.call.began + ABOUT && chat != one.call.called {
+                        one.wrote.insert(chat.clone());
+                    }
+                })?;
+                before.0.insert(file.clone(), (stamp, looked));
+            }
+            let Some((_, looked)) = before.0.get(&file) else {
+                continue;
+            };
+            for (mark, times) in &looked.folders {
+                let of_mark = folders.entry(mark.clone()).or_default();
                 *of_mark.entry(chat.clone()).or_default() += times;
             }
             let span = spans.entry(chat).or_insert(Span {
@@ -125,39 +198,43 @@ pub fn older(
             span.last = span.last.max(looked.last);
         }
     }
-    let mut found = Older::default();
     for one in open {
         let went_on = |chat: &Name| {
             let Some(span) = spans.get(chat) else {
                 return false;
             };
-            (span.first - ABOUT..=span.last.saturating_add(RESTS)).contains(&one.began)
+            (span.first - ABOUT..=span.last.saturating_add(RESTS)).contains(&one.call.began)
         };
         let mut wrote = one.wrote.iter().filter(|chat| went_on(chat));
         let wrote = wrote.next().filter(|_| wrote.next().is_none());
         let folder = one.folder.as_ref().and_then(|mark| owner(mark, &folders));
-        let folder = folder.filter(|chat| went_on(chat) && **chat != one.name);
+        let folder = folder.filter(|chat| went_on(chat) && **chat != one.call.called);
         let caller = match (wrote, folder) {
             (Some(one), Some(other)) if one != other => None,
             (one, other) => one.or(other),
         };
-        match (caller, one.call) {
+        let call = one.call;
+        match caller {
             // It may still be at work.
-            (Some(_), Some(call)) if call.state == State::Failed && call.ended >= now - SETTLED => {
-            }
-            (Some(caller), Some(call)) => found.calls.push(Call {
+            Some(_) if call.state == State::Failed && call.ended >= now - SETTLED => {}
+            Some(caller) => found.calls.push(Call {
                 caller: caller.clone(),
                 ..call
             }),
-            _ if one.began < now - SETTLED => found.looked.push(one.name),
-            _ => {}
+            None if call.began < now - SETTLED => found.looked.push(call.called),
+            None => {}
         }
     }
     Some(found)
 }
 
-/// Reads one conversation, and gives its first question.
-fn read(name: Name, file: PathBuf) -> Option<(Open, String)> {
+fn seconds_of(time: SystemTime) -> i64 {
+    let since = time.duration_since(UNIX_EPOCH).unwrap_or_default();
+    i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
+}
+
+/// Reads one conversation, and gives its first question and who began it.
+fn read(name: Name, file: PathBuf) -> Option<(Open, String, By)> {
     let mut reader = Reader::open(&name, file.clone());
     reader.look().ok()?;
     let talk = reader.talk();
@@ -165,7 +242,7 @@ fn read(name: Name, file: PathBuf) -> Option<(Open, String)> {
     let call = Call {
         // Nobody yet.
         caller: name.clone(),
-        called: name.clone(),
+        called: name,
         file,
         folder: talk.folder.clone(),
         began: talk.began,
@@ -182,25 +259,37 @@ fn read(name: Name, file: PathBuf) -> Option<(Open, String)> {
         marks.pop()
     });
     // Without a question, it is the helper of another conversation.
-    let call = (!question.is_empty()).then_some(call);
     let open = Open {
-        began: talk.began,
-        name,
         call,
         folder,
         wrote: BTreeSet::new(),
     };
-    Some((open, question))
+    Some((open, question, talk.by))
 }
 
-/// Whether a conversation of Claude Code was begun by a program and not by a
-/// person.
-fn is_by_a_program(file: &Path) -> bool {
-    /// It stands in each message.
-    const MOST: u64 = 64 * 1024;
-    let mut begin = Vec::new();
-    let read = File::open(file).and_then(|file| file.take(MOST).read_to_end(&mut begin));
-    read.is_ok() && memmem::find(&begin, br#""entrypoint":"sdk-cli""#).is_some()
+/// Who began a conversation of Claude Code. Each message says how it came there,
+/// and the first one counts.
+fn begun_by(file: &Path) -> By {
+    /// In a text, there are strokes before the quotes.
+    const SIGN: &[u8] = br#""entrypoint":""#;
+    let Ok(file) = File::open(file) else {
+        return By::Unknown;
+    };
+    let mut by = By::Unknown;
+    let file = BufReader::with_capacity(64 * 1024, file);
+    let _whole = lines_in(file, 0, |line, _| {
+        let Some(at) = memmem::find(line, SIGN) else {
+            return true;
+        };
+        by = if line[at + SIGN.len()..].starts_with(b"sdk-cli\"") {
+            By::Program
+        } else {
+            By::Person
+        };
+        false
+    })
+    .is_ok();
+    by
 }
 
 /// Each file in which a chat of an account wrote, with those of its helpers.
@@ -217,7 +306,7 @@ fn chats(account: &Path) -> Vec<(Name, PathBuf)> {
     files
 }
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct Looked {
     first: i64,
     last: i64,
@@ -225,19 +314,31 @@ struct Looked {
     folders: HashMap<String, u32>,
 }
 
-/// Looks for pieces of questions in what a chat did, and tells when.
-fn look_through(file: &Path, wanted: &AhoCorasick, mut found: impl FnMut(usize, i64)) -> Looked {
+/// Looks for pieces of questions in what a chat did, and tells when. Nothing when
+/// the search does not go on.
+fn look_through(
+    file: &Path,
+    wanted: &AhoCorasick,
+    goes_on: impl Fn() -> bool,
+    mut found: impl FnMut(usize, i64),
+) -> Option<Looked> {
     let mut looked = Looked {
         first: i64::MAX,
         ..Looked::default()
     };
     let Ok(file) = File::open(file) else {
-        return looked;
+        return Some(looked);
     };
     let file = BufReader::with_capacity(256 * 1024, file);
     let mut letters = String::new();
+    let (mut lines, mut is_over) = (0, false);
     // What could be read counts.
     let _whole = lines_in(file, 0, |line, _| {
+        lines += 1;
+        if lines % LINES == 0 && !goes_on() {
+            is_over = true;
+            return false;
+        }
         let has = |word: &str| memmem::find(line, word.as_bytes()).is_some();
         if !has(r#""type":"assistant""#) {
             return true;
@@ -269,7 +370,7 @@ fn look_through(file: &Path, wanted: &AhoCorasick, mut found: impl FnMut(usize, 
         true
     })
     .is_ok();
-    looked
+    (!is_over).then_some(looked)
 }
 
 /// The time of a line, without reading all of it.

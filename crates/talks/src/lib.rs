@@ -87,6 +87,16 @@ pub fn all(assistant: Assistant, home: &Path) -> Vec<(Name, PathBuf)> {
     found.into_iter().filter_map(named).collect()
 }
 
+/// When a person began a conversation at a prompt, each time in seconds since
+/// 1970. Only Antigravity keeps a list of them.
+#[must_use]
+pub fn typed_first(assistant: Assistant, home: &Path) -> Vec<i64> {
+    match assistant {
+        Assistant::Antigravity => antigravity::typed_first(home),
+        _ => Vec::new(),
+    }
+}
+
 /// The conversation that a file belongs to which a program holds open.
 #[must_use]
 pub fn held_in(assistant: Assistant, file: &Path) -> Option<(PathBuf, String)> {
@@ -160,9 +170,25 @@ pub enum Piece {
     Did(Did),
 }
 
+/// Who began a conversation, as its program tells.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum By {
+    /// It doesn't tell, or not clearly.
+    #[default]
+    Unknown,
+    /// A person, at a prompt or in an editor.
+    Person,
+    /// A command that was given the question.
+    Program,
+    /// Another conversation of the same program, for a helper.
+    Itself,
+}
+
 /// A conversation as far as it has come.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Talk {
+    /// Who began it. Only Codex tells in the conversation itself.
+    pub by: By,
     /// The folder it works in.
     pub folder: Option<PathBuf>,
     /// When it began, in seconds since 1970. 0 when that is not known.

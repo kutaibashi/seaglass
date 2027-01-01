@@ -27,6 +27,8 @@ class Calls : public QObject
     Q_PROPERTY(bool open READ isOpen NOTIFY opened)
     /// The session it stands beside, or 0.
     Q_PROPERTY(int host READ host NOTIFY opened)
+    /// The session that holds the conversation, or 0.
+    Q_PROPERTY(int session READ session NOTIFY opened)
     /// The person sees it. Only then it looks for more.
     Q_PROPERTY(bool watched READ isWatched WRITE setWatched NOTIFY watchedChanged)
     Q_PROPERTY(CallLines *list READ list CONSTANT)
@@ -60,6 +62,7 @@ public:
     void setWorkspace(Workspace *workspace);
     bool isOpen() const { return m_open; }
     int host() const { return m_host; }
+    int session() const { return m_session; }
     bool isWatched() const { return m_poll.isActive(); }
     void setWatched(bool watched);
     CallLines *list() { return &m_list; }
@@ -77,9 +80,9 @@ public:
     int outcome() const { return m_outcome; }
     QString asked() const { return m_asked; }
 
-    /// Lists the calls of the conversation in a session. Returns false when there is
-    /// none.
-    Q_INVOKABLE bool openFor(int session);
+    /// Lists the calls of the conversation in a session, beside it or another one.
+    /// Returns false when there is none.
+    Q_INVOKABLE bool openFor(int session, int host);
     /// The same for a conversation that is not open, beside a session.
     Q_INVOKABLE void openTalk(int host, const QString &account, const QString &conversation);
     Q_INVOKABLE void close();
@@ -113,8 +116,14 @@ private:
     /// Opens the calls of a conversation. `session` is the one that holds it, or 0.
     void begin(int host, int session, const QString &account, const QString &conversation);
     void enter(const CallLine &call);
+    /// Nothing is known of the conversation yet.
+    void forget();
     /// Something else is shown now.
     void turn();
+    /// What was read counts no longer.
+    void renew();
+    /// The person may have turned it on or off in the settings.
+    void heed();
     /// Looks for news.
     void look();
     void ask();
@@ -130,6 +139,10 @@ private:
     std::optional<rust::Box<core::Called>> m_called;
     std::unique_ptr<QSocketNotifier> m_wake;
     QBasicTimer m_poll;
+    /// Until it says that it is still reading.
+    QBasicTimer m_patience;
+    bool m_isLate = false;
+    bool m_follows = true;
     /// Counts what was shown, so that no answer comes to the wrong one.
     quint32 m_turn = 0;
     bool m_open = false;

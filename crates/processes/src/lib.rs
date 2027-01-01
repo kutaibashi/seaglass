@@ -15,7 +15,7 @@ use windows as system;
 
 pub use system::{
     Began, all, arguments, began, below, folder, has_terminal, in_terminal_of, name, open_files,
-    parent, variable,
+    parent, started, variable,
 };
 #[cfg(windows)]
 pub use windows::end;
@@ -67,6 +67,9 @@ mod tests {
         assert!(is_below(me, above) && !is_below(above, me));
         assert!(began(me).is_some());
         assert_eq!(began(me), began(me));
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+        let now = i64::try_from(now.expect("after 1970").as_secs()).expect("a number");
+        assert!(started(me).is_some_and(|at| (now - 600..=now + 2).contains(&at)));
         assert!(all().contains(&me) && all().contains(&above));
     }
 

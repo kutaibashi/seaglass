@@ -1,7 +1,7 @@
 //! Finds conversations and commands. A thread of its own reads what Claude Code
 //! saved, bit by bit, and answers searches in between.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
@@ -101,6 +101,8 @@ struct Wishes {
     ran: Vec<Ran>,
     learn: bool,
     clear: bool,
+    /// What is not among the newest.
+    without: Option<HashSet<Source>>,
     over: bool,
 }
 
@@ -136,6 +138,7 @@ fn work(shared: &Shared, file: &Path, home: &Path) {
     // Whether an answer would be another one now, and the newest conversations.
     let mut stale = false;
     let mut moved = true;
+    let mut without = HashSet::new();
     loop {
         // What was read before is told before it waits.
         let wishes = shared.next(moved || !reader.queue.is_empty(), AGAIN);
@@ -146,6 +149,10 @@ fn work(shared: &Shared, file: &Path, home: &Path) {
             reader.store.clear();
             reader.queue.clear();
             stale = true;
+            moved = true;
+        }
+        if let Some(others) = wishes.without {
+            without = others;
             moved = true;
         }
         for ran in wishes.ran {
@@ -176,7 +183,7 @@ fn work(shared: &Shared, file: &Path, home: &Path) {
             moved = true;
         }
         if moved && reader.queue.is_empty() {
-            let newest = reader.store.talks(None, NEWEST);
+            let newest = reader.store.latest_without(&without, NEWEST);
             *lock(&shared.newest) = newest;
             moved = false;
         }
@@ -425,6 +432,7 @@ impl Wishes {
             || !self.ran.is_empty()
             || self.learn
             || self.clear
+            || self.without.is_some()
             || self.over
     }
 }
@@ -500,6 +508,11 @@ impl Library {
     /// again.
     pub(crate) fn clear(&self) {
         self.ask(|wishes| wishes.clear = true);
+    }
+
+    /// Leaves these out of the newest. They can still be searched.
+    pub(crate) fn leave_out(&self, others: HashSet<Source>) {
+        self.ask(|wishes| wishes.without = Some(others));
     }
 
     /// The conversations that changed last, the newest first. Nothing until all
@@ -766,6 +779,32 @@ mod tests {
             assert!(begin.elapsed() < AGAIN / 6, "it waits for something new");
             std::thread::sleep(Duration::from_millis(5));
         }
+    }
+
+    #[test]
+    fn many_that_are_left_out_push_nobody_away() {
+        let id = |number: usize| format!("{number:08}-0000-4000-8000-123456789abc");
+        let room = Room::new(|home| {
+            talk(home, ".claude", ONE, &line("user", "first"));
+            for number in 0..NEWEST + 5 {
+                talk(home, ".claude", &id(number), &line("user", "called"));
+            }
+        });
+        let others = (0..NEWEST + 5).map(|number| Source {
+            account: room.folder.path().join(".claude"),
+            conversation: id(number),
+        });
+        room.library.leave_out(others.collect());
+        let begin = Instant::now();
+        let newest = loop {
+            let newest = room.library.newest();
+            if newest.len() == 1 {
+                break newest;
+            }
+            assert!(begin.elapsed() < LIMIT, "never came: {}", newest.len());
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        assert_eq!(newest[0].source.conversation, ONE);
     }
 
     #[test]

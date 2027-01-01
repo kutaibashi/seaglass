@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::File;
 use std::io::{self, BufWriter, Read, Write};
 use std::ops::Range;
@@ -294,13 +294,29 @@ impl Store {
         self.talks_counted(wanted, most).0
     }
 
+    /// The latest without some of them.
+    #[must_use]
+    pub fn latest_without(&self, without: &HashSet<Source>, most: usize) -> Vec<TalkFound> {
+        self.found(None, without, most).0
+    }
+
     /// The same, and how many there are in all.
     #[must_use]
     pub fn talks_counted(&self, wanted: Option<&Wanted>, most: usize) -> (Vec<TalkFound>, usize) {
+        self.found(wanted, &HashSet::new(), most)
+    }
+
+    fn found(
+        &self,
+        wanted: Option<&Wanted>,
+        without: &HashSet<Source>,
+        most: usize,
+    ) -> (Vec<TalkFound>, usize) {
         let mut found: Vec<_> = self
             .talks
             .iter()
             .filter(|(_, talk)| !talk.folder.as_os_str().is_empty())
+            .filter(|(source, _)| !without.contains(source))
             .filter_map(|(source, talk)| {
                 let (rank, titled, said) = talk.fits(wanted)?;
                 Some((rank, !titled, Reverse(talk.changed), source, talk, said))

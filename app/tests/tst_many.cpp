@@ -120,6 +120,7 @@ class ManyTest : public QObject
 
 private Q_SLOTS:
     void init() { qunsetenv("SEAGLASS_TEST_AWAY"); }
+    void cleanup() { QGuiApplication::setLayoutDirection(Qt::LeftToRight); }
 
     void aSessionTellsWhatItIsAboutBesideItsRow()
     {
@@ -241,8 +242,17 @@ private Q_SLOTS:
         keep(desk, "10-row-address");
         desk.click(Desk::in(row, "rowAddress"));
         QTRY_COMPARE(Desktop::instance().opened, QList<QUrl>{QUrl(QStringLiteral("http://localhost:4321/"))});
+        // From the right it begins below the name as well, and knows its width.
+        // The list makes its rows anew when it is turned around.
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("Binding loop")));
+        QGuiApplication::setLayoutDirection(Qt::RightToLeft);
+        const auto inRow = [&desk](const char *name) { return Desk::in(desk.row(desk.workspace->focused()), name); };
+        const auto end = [&inRow](const char *name) { return inRow(name)->x() + inRow(name)->width(); };
+        QTRY_VERIFY(desk.row(desk.workspace->focused()) && inRow("rowAddress"));
+        QTRY_COMPARE(end("rowAddress"), end("rowTitle"));
+        QCOMPARE(inRow("rowAddress")->width(), inRow("rowAddress")->property("implicitContentWidth").toReal());
         desk.press(KeyEnter, {}, Qt::Key_Return, QStringLiteral("\r"));
-        QTRY_COMPARE_WITH_TIMEOUT(textIn(row, "rowAddress"), QString(), Soon);
+        QTRY_COMPARE_WITH_TIMEOUT(textIn(desk.row(desk.workspace->focused()), "rowAddress"), QString(), Soon);
     }
 
     void anEarlierConversationGoesOnWithOnePress()

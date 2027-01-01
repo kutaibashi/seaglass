@@ -6,5 +6,5 @@ mod older;
 mod running;
 
 pub use book::{Book, Call, Count, State};
-pub use older::{Older, older};
-pub use running::{Lookout, Seen};
+pub use older::{Before, Older, older};
+pub use running::{Look, Lookout, Other, Seen};

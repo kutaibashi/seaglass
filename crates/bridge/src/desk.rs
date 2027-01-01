@@ -2634,6 +2634,21 @@ impl Desk {
             false => Arc::default(),
         };
         let changed = calls != self.calls;
+        if let Some(library) = &self.library
+            && calls.called != self.calls.called
+        {
+            // They would push closed chats out of the newest.
+            let called = calls.called.iter();
+            let called = called.filter(|name| name.assistant == Assistant::Claude);
+            library.leave_out(
+                called
+                    .map(|name| find::Source {
+                        account: name.home.clone(),
+                        conversation: name.id.clone(),
+                    })
+                    .collect(),
+            );
+        }
         self.calls = calls;
         changed
     }
@@ -4637,6 +4652,40 @@ mod tests {
     }
 
     #[test]
+    fn what_the_person_asks_in_a_call_is_known_as_theirs() {
+        let (mut room, id) = Room::with_codex();
+        room.type_in(id, &format!("calls {}\n", CALLED[0]));
+        room.until("it runs", |room| {
+            told(&room.data(id).calls) == [("codex", 1, 1, 0)]
+        });
+        room.end_call(CALLED[0], "answer");
+        room.until("its answer", |room| {
+            told(&room.data(id).calls) == [("codex", 1, 0, 0)]
+        });
+        // They go on with it in a session of their own.
+        std::fs::remove_file(room.home().join(format!("go-{}", CALLED[0]))).expect("removed");
+        let other = room.open("");
+        room.type_in(other, &format!("codex {}\n", CALLED[0]));
+        let name = Name::new(Assistant::Codex, room.home().join(".codex"), CALLED[0]);
+        let (name, file) = (
+            name.expect("a name"),
+            room.folder.path().join("seaglass/calls"),
+        );
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("a time");
+        let now = i64::try_from(now.as_secs()).expect("a time");
+        room.until("it is theirs", |_| {
+            let book = calls::Book::open(file.clone());
+            book.is_persons(&name, now + 9) && !book.is_persons(&name, now - 900)
+        });
+        // It is one call as before, and none that runs.
+        assert_eq!(told(&room.data(id).calls), [("codex", 1, 0, 0)]);
+        assert!(room.data(other).calls.is_empty());
+        room.end_call(CALLED[0], "answer");
+    }
+
+    #[test]
     fn without_the_setting_no_calls_are_looked_for() {
         let (mut room, id) = Room::with_codex();
         assert!(room.desk.change_setting("calls", "false"));
@@ -4650,7 +4699,8 @@ mod tests {
         // Before it was off, calls of other tests may have been seen.
         let kept = std::fs::read_to_string(room.folder.path().join("seaglass/calls"));
         let home = room.home().display().to_string();
-        assert!(!kept.unwrap_or_default().contains(&home));
+        let is_call = |line: &str| line.contains(CALLED[0]) && line.contains(&home);
+        assert!(!kept.unwrap_or_default().lines().any(is_call));
         assert!(room.desk.change_setting("calls", "true"));
         room.until("it is seen", |room| {
             told(&room.data(id).calls) == [("codex", 1, 1, 0)]

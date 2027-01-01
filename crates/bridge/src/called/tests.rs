@@ -59,6 +59,36 @@ fn over(after: i64) -> String {
     )
 }
 
+#[test]
+fn what_the_person_asked_is_theirs() {
+    let mut room = Room::new();
+    let chats = asked(10, "Which one?") + &said(20, "The first.") + &over(20);
+    let persons = asked(100, "And why?") + &ran(110, "ls", "completed") + &said(120, "So.");
+    let again = asked(200, "Sure?") + &said(210, "Yes.") + &over(210);
+    let whole = chats.clone() + &persons + &over(120);
+    room.call(None, 1, 10, State::Answered, &whole);
+    let name = room.name(1);
+    room.book.goes_on(&name, TEN + 90, true);
+    room.book.save().expect("saved");
+    let own = |talk: &CalledData| talk.pieces.iter().map(|one| one.own).collect::<Vec<_>>();
+    let talk = room.read(1).expect("an answer");
+    assert_eq!(own(&talk), [false, false, true, true, true]);
+    assert!(talk.own);
+    // The chat got its own answer, and that took ten seconds.
+    let of_call = |call: &CallData| (call.state, call.text.clone(), call.ended - call.asked);
+    let wanted = (CallState::Answered, "The first.".to_owned(), 10);
+    assert_eq!(of_call(&talk.call), wanted);
+    let list = room.list().expect("an answer");
+    assert_eq!(of_call(&list.calls[0]), wanted);
+    // Then the chat asks again.
+    std::fs::write(room.file(1), whole + &again).expect("written");
+    room.book.goes_on(&name, TEN + 190, false);
+    room.book.save().expect("saved");
+    let talk = room.read(1).expect("an answer");
+    assert_eq!(own(&talk)[4..], [true, false, false]);
+    assert_eq!((talk.own, talk.call.text.as_str()), (false, "Yes."));
+}
+
 struct Room {
     data: TempDir,
     book: Book,

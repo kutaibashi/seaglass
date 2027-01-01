@@ -51,7 +51,8 @@ Window {
         settings.close();
         peeking = false;
         clearFor(calls);
-        workspace.show(session);
+        if (!stage.own[session])
+            workspace.show(session);
         calls.showFor(session);
     }
     /// The same for a conversation that is not open. It stays closed.
@@ -655,8 +656,10 @@ Window {
                 onCallsRequested: session => {
                     if (own[session])
                         window.come();
-                    workspace.show(session);
-                    window.perform(Workspace.Act.Calls);
+                    else
+                        workspace.show(session);
+                    window.clearFor(calls);
+                    calls.toggleFor(session);
                 }
                 onChangesRequested: session => {
                     if (own[session])

@@ -14,6 +14,8 @@
 namespace {
 
 constexpr int PollMs = 1000;
+/// Words that are gone again at once would only flicker.
+constexpr int PatienceMs = 400;
 constexpr qint64 Minute = 60;
 constexpr qint64 Hour = 60 * Minute;
 
@@ -135,7 +137,8 @@ void Calls::setWorkspace(Workspace *workspace)
             if (m_open && m_host > 0 && std::ranges::none_of(panes, [&](const auto &row) { return row.id == m_host; }))
                 close();
         });
-        connect(workspace, &Workspace::settingsChanged, this, &Calls::changed);
+        connect(workspace, &Workspace::settingsChanged, this, &Calls::heed);
+        m_follows = workspace->followsCalls();
     }
     Q_EMIT workspaceChanged();
 }
@@ -155,20 +158,25 @@ void Calls::setWatched(bool watched)
 
 void Calls::timerEvent(QTimerEvent *event)
 {
-    if (event->timerId() == m_poll.timerId())
+    if (event->timerId() == m_poll.timerId()) {
         look();
-    else
+    } else if (event->timerId() == m_patience.timerId()) {
+        m_patience.stop();
+        m_isLate = true;
+        Q_EMIT changed();
+    } else {
         QObject::timerEvent(event);
+    }
 }
 
-bool Calls::openFor(int session)
+bool Calls::openFor(int session, int host)
 {
     if (!m_workspace || session <= 0)
         return false;
     const core::ConversationData talk = m_workspace->desk().conversation(static_cast<quint32>(session));
     if (!talk.known)
         return false;
-    begin(session, session, toQt(talk.account), toQt(talk.conversation));
+    begin(host, session, toQt(talk.account), toQt(talk.conversation));
     return true;
 }
 
@@ -193,11 +201,7 @@ void Calls::begin(int host, int session, const QString &account, const QString &
     if (account != m_account || conversation != m_conversation) {
         m_account = account;
         m_conversation = conversation;
-        m_calls = {};
-        m_counts.clear();
-        m_only.clear();
-        m_unfolded.clear();
-        m_list.become({});
+        forget();
     }
     m_host = host;
     m_session = session;
@@ -219,17 +223,43 @@ void Calls::close()
     Q_EMIT opened();
 }
 
+void Calls::forget()
+{
+    m_calls = {};
+    m_counts.clear();
+    m_only.clear();
+    m_unfolded.clear();
+    m_list.become({});
+}
+
 void Calls::turn()
+{
+    renew();
+    Q_EMIT turned();
+}
+
+void Calls::renew()
 {
     ++m_turn;
     m_read = {};
     m_shown.clear();
     m_outcome = -1;
     m_talk.become({});
+    m_isLate = false;
+    m_patience.start(PatienceMs, this);
     answer(false);
     ask();
     Q_EMIT changed();
-    Q_EMIT turned();
+}
+
+void Calls::heed()
+{
+    if (m_workspace->followsCalls() == m_follows)
+        return;
+    m_follows = !m_follows;
+    m_path.clear();
+    forget();
+    renew();
 }
 
 void Calls::look()
@@ -252,7 +282,7 @@ void Calls::look()
 
 void Calls::ask()
 {
-    if (!m_open || !m_called)
+    if (!m_open || !m_called || !m_follows)
         return;
     if (m_path.empty())
         (*m_called)->list(m_turn, toRust(m_account.toUtf8()), toRust(m_conversation.toUtf8()));
@@ -265,6 +295,7 @@ void Calls::take()
     core::CalledData data = (*m_called)->take();
     if (!data.fresh || !m_open || data.turn != m_turn)
         return;
+    m_patience.stop();
     if (m_path.empty()) {
         m_counts = callCountsOf(data.counts);
         m_calls = std::move(data);
@@ -361,13 +392,13 @@ void Calls::showTalk()
         switch (piece.kind) {
         case core::PieceKind::Asked:
             line.kind = static_cast<int>(CallLines::Kind::Asked);
-            line.assistant = toQt(m_read.caller);
-            line.name = callerName;
-            line.title = tr("%1 asked").arg(callerName);
+            line.assistant = piece.own ? QString() : toQt(m_read.caller);
+            line.name = piece.own ? QString() : callerName;
+            line.title = piece.own ? tr("You asked") : tr("%1 asked").arg(callerName);
             break;
         case core::PieceKind::Answer:
             line.kind = static_cast<int>(CallLines::Kind::Answer);
-            line.title = tr("Its answer to %1").arg(callerName);
+            line.title = piece.own ? tr("Its answer to you") : tr("Its answer to %1").arg(callerName);
             m_outcome = static_cast<int>(lines.size());
             break;
         case core::PieceKind::Steps:
@@ -418,21 +449,25 @@ QString Calls::note() const
 {
     if (!m_open)
         return {};
-    if (!m_path.empty())
-        return m_read.fresh && m_talk.rowCount() == 0
-            ? tr("There is nothing to read here. %1 may have deleted this conversation.").arg(m_path.back().name)
-            : QString();
-    if (!m_calls.fresh || !m_calls.calls.empty())
-        return {};
-    return m_workspace && !m_workspace->followsCalls()
-        ? tr("Nobody looks for calls at the moment. You can turn that on in the settings, under Claude.")
-        : tr("Nobody was called in this conversation yet.");
+    if (!m_follows)
+        return tr("Nobody looks for calls at the moment. You can turn that on in the settings, under Claude.");
+    if (!m_path.empty()) {
+        if (!m_read.fresh)
+            return m_isLate ? tr("Reading the conversation…") : QString();
+        return m_talk.rowCount() == 0 ? tr("There is nothing to read here. %1 may have deleted this conversation.").arg(m_path.back().name)
+                                      : QString();
+    }
+    if (!m_calls.fresh)
+        return m_isLate ? tr("Reading the calls…") : QString();
+    return m_calls.calls.empty() ? tr("Nobody was called in this conversation yet.") : QString();
 }
 
 QString Calls::foot() const
 {
     if (m_path.empty() || !m_read.known)
         return {};
+    if (m_read.own)
+        return tr("You went on with this conversation yourself.");
     const QString caller = shortName(toQt(m_read.caller), toQt(m_read.caller_name));
     switch (m_read.call.state) {
     case core::CallState::Runs:

@@ -401,12 +401,19 @@ Rectangle {
         T.Button {
             id: server
 
+            /// Where it begins, from the side on which a line begins.
+            readonly property real begins: {
+                const after = facts.visible ? facts : title;
+                const near = LayoutMirroring.enabled ? row.width - after.x - after.width : after.x;
+                return facts.visible ? near + facts.width + 10 : near;
+            }
+
             objectName: "rowAddress"
             anchors.left: facts.visible ? facts.right : title.left
             anchors.leftMargin: facts.visible ? 10 : 0
             anchors.top: title.bottom
             height: 20
-            width: Math.min(implicitContentWidth, row.width - 10 - (called.below ? called.width : 0) - (LayoutMirroring.enabled ? row.width - x - width : x))
+            width: Math.min(implicitContentWidth, row.width - 10 - (called.below ? called.width : 0) - begins)
             visible: row.isSession && row.hasFacts && row.address !== ""
             focusPolicy: Qt.NoFocus
             text: row.address.replace(/^https?:\/\//, "").replace(/\/$/, "")

@@ -263,7 +263,8 @@ impl Work {
                 ..kept.call.clone()
             };
         }
-        let data = told(call, self.follow(call));
+        let talk = self.follow(call).clone();
+        let data = told(call, &self.without_person(call, talk));
         if call.state != State::Runs {
             self.readers.remove(&call.called);
             let kept = Kept {
@@ -276,6 +277,29 @@ impl Work {
         data
     }
 
+    /// What belongs to the call itself. The person may have gone on with it.
+    fn without_person(&self, call: &Call, mut talk: Talk) -> Talk {
+        let mut is_persons = false;
+        let before = talk.pieces.len();
+        talk.pieces.retain(|piece| {
+            if let Piece::Asked(words) = piece {
+                is_persons = self.book.is_persons(&call.called, words.at);
+            }
+            !is_persons
+        });
+        if talk.pieces.len() != before {
+            talk.trouble.clear();
+            if is_persons {
+                talk.answered = matches!(talk.pieces.last(), Some(Piece::Said(_)));
+                talk.last = talk.pieces.last().map_or(call.ended, |piece| match piece {
+                    Piece::Asked(words) | Piece::Said(words) => words.at,
+                    Piece::Did(did) => did.at,
+                });
+            }
+        }
+        talk
+    }
+
     fn talk(&mut self, name: &Name) -> CalledData {
         let mut calls = self.book.calls().iter();
         let Some(call) = calls.find(|call| call.called == *name).cloned() else {
@@ -285,14 +309,23 @@ impl Work {
         self.readers.retain(|reader, _| reader == name);
         let talk = self.follow(&call).clone();
         let calls: Vec<_> = own.iter().map(|call| self.call(call)).collect();
-        let folder = call.folder.as_ref().or(talk.folder.as_ref());
+        let mut pieces = pieces(&talk, &calls);
+        let mut is_own = false;
+        for piece in &mut pieces {
+            if piece.kind == PieceKind::Asked {
+                is_own = self.book.is_persons(name, piece.at);
+            }
+            piece.own = is_own;
+        }
+        let folder = call.folder.as_ref().or(talk.folder.as_ref()).cloned();
         CalledData {
             known: true,
-            pieces: pieces(&talk, &calls),
-            call: told(&call, &talk),
+            pieces,
+            own: is_own,
+            call: told(&call, &self.without_person(&call, talk)),
             caller: call.caller.assistant.command().to_owned(),
             caller_name: call.caller.assistant.name().to_owned(),
-            folder_is_there: folder.is_some_and(|folder| folder.is_dir()),
+            folder_is_there: folder.as_ref().is_some_and(|folder| folder.is_dir()),
             folder: folder.map_or_else(String::new, |folder| folder.to_string_lossy().into()),
             calls,
             ..CalledData::default()

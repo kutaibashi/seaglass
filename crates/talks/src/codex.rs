@@ -7,7 +7,7 @@ use memchr::memmem;
 use serde_json::Value;
 
 use crate::reader::Open;
-use crate::{Did, Piece, Talk, file_name};
+use crate::{By, Did, Piece, Talk, file_name};
 
 /// The length of its names.
 const NAME: usize = 36;
@@ -84,6 +84,9 @@ pub(crate) fn take(talk: &mut Talk, _open: &mut Open, line: &[u8]) {
         (Some("session_meta"), _) => {
             let folder = Some(PathBuf::from(word("cwd"))).filter(|folder| folder.is_absolute());
             talk.folder = talk.folder.take().or(folder);
+            if talk.by == By::Unknown {
+                talk.by = begun_by(about);
+            }
         }
         (Some("event_msg"), Some("task_started")) => talk.wait(),
         (Some("event_msg"), Some("task_complete")) => {
@@ -100,6 +103,20 @@ pub(crate) fn take(talk: &mut Talk, _open: &mut Open, line: &[u8]) {
         _ => return,
     }
     talk.at(at);
+}
+
+fn begun_by(about: &Value) -> By {
+    let word = |name: &str| about[name].as_str().unwrap_or_default();
+    if about["source"].is_object() || !matches!(word("thread_source"), "" | "user") {
+        return By::Itself;
+    }
+    match word("source") {
+        "exec" | "mcp" => By::Program,
+        "cli" => By::Person,
+        // Whoever uses its server says so. Its own windows have its name.
+        "vscode" if word("originator").to_lowercase().starts_with("codex") => By::Person,
+        _ => By::Unknown,
+    }
 }
 
 fn item(talk: &mut Talk, at: i64, item: &Value) {

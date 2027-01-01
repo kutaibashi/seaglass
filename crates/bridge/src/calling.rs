@@ -9,8 +9,8 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use calls::{Book, Call, Count, Lookout, Older, State, older};
-use talks::{Name, Piece, Reader, Talk};
+use calls::{Before, Book, Call, Count, Lookout, Older, Seen, State, older};
+use talks::{By, Name, Piece, Reader, Talk};
 
 use crate::post::lock;
 
@@ -18,6 +18,9 @@ use crate::post::lock;
 const OFTEN: Duration = Duration::from_secs(2);
 /// How often calls are looked for that nobody watched.
 const SELDOM: Duration = Duration::from_secs(60 * 60);
+/// So soon after its program began, in seconds, a question is that of the chat
+/// which started it. Later ones may be anybody's if it stays.
+const AT_ONCE: i64 = 60;
 /// That search rests so long after each file, because nobody waits for it.
 const A_BREATH: Duration = Duration::from_millis(1);
 
@@ -154,6 +157,8 @@ struct Watch {
     followed: HashMap<Name, Followed>,
     search: Option<Search>,
     searched: Option<Instant>,
+    /// What the last search has read.
+    before: Before,
 }
 
 impl Watch {
@@ -165,6 +170,7 @@ impl Watch {
             followed: HashMap::new(),
             search: None,
             searched: None,
+            before: Before::default(),
         }
     }
 
@@ -176,7 +182,9 @@ impl Watch {
     /// Takes what was found of older calls, and looks for them when it is time.
     fn search(&mut self) {
         if let Some(search) = self.search.take_if(|search| search.is_done()) {
-            let found = search.finish().unwrap_or_default();
+            let (before, found) = search.finish().unwrap_or_default();
+            self.before = before;
+            let found = found.unwrap_or_default();
             for call in found.calls {
                 // Somebody was seen calling it since.
                 if !self.book.is_settled(&call.called) {
@@ -184,23 +192,39 @@ impl Watch {
                 }
             }
             self.book.looked(found.looked);
+            self.book.forget(&found.gone);
         }
         let is_time = self.searched.is_none_or(|last| last.elapsed() > SELDOM);
         if is_time && self.search.is_none() {
             self.searched = Some(Instant::now());
             self.book.forget_gone();
-            self.search = Search::start(self.home.clone(), self.book.settled()).ok();
+            let before = std::mem::take(&mut self.before);
+            self.search = Search::start(self.home.clone(), self.book.settled(), before).ok();
         }
     }
 
     /// Looks at what runs, and how far it has come.
     fn look(&mut self) {
-        let seen = self.lookout.look(|name| self.book.caller_of(name).cloned());
+        let look = self.lookout.look(|name| self.book.caller_of(name).cloned());
         let now = now();
         let mut held = HashSet::new();
-        for one in seen {
-            let asked = last_question(self.follow(&one.called, &one.file));
+        for other in look.others {
+            if other.person {
+                self.book.goes_on(&other.name, other.started, true);
+            }
+            if other.certain && !self.book.is_settled(&other.name) {
+                // What it says must not make a call of it later.
+                self.book.looked([other.name]);
+            }
+        }
+        for one in look.calls {
+            let talk = self.follow(&one.called, &one.file);
+            let (asked, is_call) = (last_question(talk), is_call(talk, &one));
             held.insert(one.called.clone());
+            if !is_call {
+                continue;
+            }
+            self.book.goes_on(&one.called, one.started, false);
             self.book.add(Call {
                 caller: one.caller,
                 called: one.called,
@@ -250,13 +274,26 @@ impl Watch {
     }
 }
 
-/// When it was asked what it works on now.
-fn last_question(talk: &Talk) -> Option<i64> {
-    let mut asked = talk.pieces.iter().rev().filter_map(|piece| match piece {
+/// When something was asked, the newest first.
+fn questions(talk: &Talk) -> impl Iterator<Item = i64> {
+    talk.pieces.iter().rev().filter_map(|piece| match piece {
         Piece::Asked(words) => Some(words.at),
         _ => None,
-    });
-    asked.next().filter(|at| *at > 0)
+    })
+}
+
+/// When it was asked what it works on now.
+fn last_question(talk: &Talk) -> Option<i64> {
+    questions(talk).next().filter(|at| *at > 0)
+}
+
+/// Whether a conversation that a program holds is a call of the one that started
+/// it. Helpers are none: they have no question, or say what they are.
+fn is_call(talk: &Talk, one: &Seen) -> bool {
+    let at_once = one.started - 1..=one.started + AT_ONCE;
+    talk.by != By::Itself
+        && !talk.question().is_empty()
+        && (!one.serves || questions(talk).any(|at| at_once.contains(&at)))
 }
 
 fn now() -> i64 {
@@ -267,11 +304,11 @@ fn now() -> i64 {
 /// The search for calls that nobody watched, on its way.
 struct Search {
     stop: Arc<AtomicBool>,
-    thread: Option<JoinHandle<Option<Older>>>,
+    thread: Option<JoinHandle<(Before, Option<Older>)>>,
 }
 
 impl Search {
-    fn start(home: PathBuf, settled: HashSet<Name>) -> std::io::Result<Self> {
+    fn start(home: PathBuf, settled: HashSet<Name>, mut before: Before) -> std::io::Result<Self> {
         let stop = Arc::new(AtomicBool::new(false));
         let thread = std::thread::Builder::new()
             .name("older calls".into())
@@ -283,13 +320,8 @@ impl Search {
                         std::thread::sleep(A_BREATH);
                         !stop.load(Ordering::Relaxed)
                     };
-                    older(
-                        &home,
-                        &accounts,
-                        now(),
-                        |name| settled.contains(name),
-                        goes_on,
-                    )
+                    let found = older(&home, &accounts, now(), &settled, &mut before, goes_on);
+                    (before, found)
                 }
             })?;
         Ok(Self {
@@ -302,8 +334,8 @@ impl Search {
         self.thread.as_ref().is_none_or(JoinHandle::is_finished)
     }
 
-    fn finish(mut self) -> Option<Older> {
-        self.thread.take()?.join().ok()?
+    fn finish(mut self) -> Option<(Before, Option<Older>)> {
+        self.thread.take()?.join().ok()
     }
 }
 
@@ -313,5 +345,59 @@ impl Drop for Search {
         if let Some(thread) = self.thread.take() {
             let _broke = thread.join().is_err();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use assistants::Assistant;
+    use talks::Words;
+
+    use super::*;
+
+    const STARTED: i64 = 1_798_797_600;
+
+    /// A program that is asked at these times, in seconds after it began.
+    fn counts(serves: bool, by: By, asked: &[i64]) -> bool {
+        let named = |assistant, id| Name::new(assistant, "/home/me/x".into(), id).expect("a name");
+        let one = Seen {
+            process: 1,
+            caller: named(Assistant::Claude, "3f2b8c1e-0000-4000-8000-123456789abc"),
+            called: named(Assistant::Codex, "0199c001-0000-7000-8000-000000000001"),
+            file: PathBuf::new(),
+            folder: None,
+            started: STARTED,
+            serves,
+        };
+        let asked = asked.iter().map(|after| {
+            Piece::Asked(Words {
+                at: STARTED + after,
+                text: "Which one?".to_owned(),
+            })
+        });
+        let talk = Talk {
+            by,
+            pieces: asked.collect(),
+            ..Talk::default()
+        };
+        is_call(&talk, &one)
+    }
+
+    #[test]
+    fn what_a_server_is_asked_later_may_be_from_anybody() {
+        // It begins for the chat, and then works for others.
+        assert!(counts(true, By::Unknown, &[2]));
+        assert!(!counts(true, By::Unknown, &[AT_ONCE + 1]));
+        // An older conversation is asked again.
+        assert!(counts(true, By::Program, &[-900, 1]));
+        assert!(!counts(true, By::Program, &[-900]));
+        // One that was only started for this stands below its chat.
+        assert!(counts(false, By::Program, &[AT_ONCE * 9]));
+    }
+
+    #[test]
+    fn helpers_of_a_called_program_are_no_calls() {
+        assert!(!counts(false, By::Unknown, &[]));
+        assert!(!counts(false, By::Itself, &[2]));
     }
 }

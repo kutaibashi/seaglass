@@ -57,15 +57,17 @@ impl Reader {
     ///
     /// When the file is gone or can't be read. What was known stays.
     pub fn look(&mut self) -> io::Result<bool> {
-        self.file = there(&self.file).ok_or(io::ErrorKind::NotFound)?;
+        let now = there(&self.file).ok_or(io::ErrorKind::NotFound)?;
+        let is_other = now != self.file;
+        self.file = now;
         let mut file = File::open(&self.file)?;
         let facts = file.metadata()?;
         let stamp = Some((facts.len(), facts.modified().ok()));
-        if self.stamp == stamp {
+        if self.stamp == stamp && !is_other {
             return Ok(false);
         }
         let packed = is_packed(&self.file);
-        if packed || facts.len() < self.read {
+        if packed || is_other || facts.len() < self.read {
             self.read = 0;
             self.talk = Talk::default();
             self.open.clear();
@@ -96,9 +98,13 @@ fn is_packed(file: &Path) -> bool {
     file.to_string_lossy().ends_with(PACKED)
 }
 
-/// A file as it is called now. It may have been packed or unpacked since.
+/// A file as it is called now. It may have been packed or unpacked since, or there
+/// is a better one.
 #[must_use]
 pub fn there(file: &Path) -> Option<PathBuf> {
+    if let Some(whole) = antigravity::whole_of(file).filter(|whole| whole.is_file()) {
+        return Some(whole);
+    }
     if file.is_file() {
         return Some(file.to_owned());
     }

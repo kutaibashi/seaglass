@@ -1,8 +1,11 @@
 use std::cell::Cell;
 use std::fmt::Write;
+use std::time::Duration;
 
 use serde_json::json;
 use tempfile::TempDir;
+
+use Assistant::Codex;
 
 use super::*;
 
@@ -51,13 +54,23 @@ impl Room {
     }
 
     fn codex(&self, number: u32, at: i64, folder: &str, question: &str) {
+        self.codex_by(
+            number,
+            at,
+            &json!({"cwd": folder, "source": "exec"}),
+            question,
+        );
+    }
+
+    /// The same with other facts about it.
+    fn codex_by(&self, number: u32, at: i64, facts: &Value, question: &str) {
         let line = |kind: &str, payload: &Value| {
             json!({"timestamp": time(at), "type": kind, "payload": payload}).to_string() + "\n"
         };
         let content = json!([{"type": "text", "text": question}]);
         let item = json!({"type": "UserMessage", "content": content});
         let over = json!({"type": "task_complete", "last_agent_message": "The first."});
-        let text = line("session_meta", &json!({ "cwd": folder }))
+        let text = line("session_meta", facts)
             + &line(
                 "event_msg",
                 &json!({"type": "item_completed", "item": item}),
@@ -69,10 +82,21 @@ impl Room {
         std::fs::write(days.join(name), text).expect("written");
     }
 
-    fn looks(&self, now: i64) -> (Vec<(String, String)>, Vec<String>) {
+    /// What is found with these settled.
+    fn finds(&self, now: i64, settled: &[Name], before: &mut Before) -> Older {
         let accounts = [self.home.path().join(".claude")];
-        let found = older(self.home.path(), &accounts, now, |_| false, || true);
-        let found = found.expect("nobody stopped it");
+        let settled = settled.iter().cloned().collect();
+        let found = older(self.home.path(), &accounts, now, &settled, before, || true);
+        found.expect("nobody stopped it")
+    }
+
+    fn named(&self, assistant: Assistant, number: u32) -> Name {
+        let own = usual_home(assistant, self.home.path()).expect("a folder");
+        Name::new(assistant, own, &id(number)).expect("a name")
+    }
+
+    fn looks(&self, now: i64) -> (Vec<(String, String)>, Vec<String>) {
+        let found = self.finds(now, &[], &mut Before::default());
         let calls = found.calls.into_iter();
         let mut calls: Vec<_> = calls.map(|one| (one.caller.id, one.called.id)).collect();
         calls.sort_unstable();
@@ -197,11 +221,8 @@ fn one_that_may_still_be_at_work_has_not_failed() {
     let (begin, _) = text.trim_end().rsplit_once('\n').expect("lines");
     std::fs::write(&file, format!("{begin}\n")).expect("written");
     assert_eq!(room.looks(TEN + 120), (Vec::new(), Vec::new()));
-    let accounts = [room.home.path().join(".claude")];
-    let later = TEN + 9 * HOUR;
-    let found = older(room.home.path(), &accounts, later, |_| false, || true);
-    let calls = found.expect("found").calls;
-    assert_eq!(calls[0].state, State::Failed);
+    let found = room.finds(TEN + 9 * HOUR, &[], &mut Before::default());
+    assert_eq!(found.calls[0].state, State::Failed);
 }
 
 #[test]
@@ -210,10 +231,12 @@ fn what_is_settled_is_not_looked_at_again_and_what_is_new_is() {
     room.codex(9, TEN, "/home/me", ASKED);
     assert!(room.looks(TEN + 60).1.is_empty());
     assert_eq!(room.looks(TEN + 2 * HOUR).1, [id(9)]);
-    let accounts = [room.home.path().join(".claude")];
     let now = TEN + 9 * HOUR;
-    let found = older(room.home.path(), &accounts, now, |_| true, || true);
-    assert!(found.expect("found").looked.is_empty());
+    let settled = [room.named(Codex, 9), room.named(Codex, 8)];
+    let found = room.finds(now, &settled, &mut Before::default());
+    assert!(found.looked.is_empty());
+    // One of them was deleted, so its name is not kept either.
+    assert_eq!(found.gone, [room.named(Codex, 8)]);
     // Somebody closes the window while it reads.
     let asked = Cell::new(0);
     let stops = || {
@@ -221,5 +244,116 @@ fn what_is_settled_is_not_looked_at_again_and_what_is_new_is() {
         asked.get() < 2
     };
     room.did(1, TEN, &json!({ "command": ASKED }));
-    assert!(older(room.home.path(), &accounts, now, |_| false, stops).is_none());
+    let accounts = [room.home.path().join(".claude")];
+    let before = &mut Before::default();
+    let found = older(
+        room.home.path(),
+        &accounts,
+        now,
+        &HashSet::new(),
+        before,
+        stops,
+    );
+    assert!(found.is_none());
+}
+
+#[test]
+fn what_a_person_or_a_helper_began_is_no_call() {
+    let began = |facts: &Value| {
+        let room = Room::new();
+        // The chat wrote the brief, and the person pasted it.
+        let brief = json!({"file_path": "/x/brief.md", "content": ASKED});
+        room.did(1, TEN, &brief);
+        room.codex_by(9, TEN + 60, facts, ASKED);
+        room.looks(TEN + 120)
+    };
+    let none = (Vec::new(), vec![id(9)]);
+    assert_eq!(began(&json!({"source": "cli"})), none);
+    assert_eq!(
+        began(&json!({"source": "vscode", "originator": "codex_vscode"})),
+        none
+    );
+    let helper = json!({"source": {"subagent": {"thread_spawn": {"depth": 1}}}});
+    assert_eq!(began(&helper), none);
+    // A plugin asks the server of Codex in the name of the chat.
+    let plugin = json!({"source": "vscode", "originator": "Claude Code"});
+    assert_eq!(began(&plugin).0, [(id(1), id(9))]);
+    assert_eq!(began(&json!({})).0, [(id(1), id(9))]);
+}
+
+#[test]
+fn what_was_typed_into_antigravity_is_no_call() {
+    let room = Room::new();
+    room.did(1, TEN, &json!({ "command": ASKED }));
+    let own = room.home.path().join(".gemini/antigravity-cli");
+    for (number, at) in [(8, TEN + 60), (9, TEN + 120)] {
+        let logs = own.join(format!("brain/{}/.system_generated/logs", id(number)));
+        std::fs::create_dir_all(&logs).expect("made");
+        let asked = json!({
+            "type": "USER_INPUT", "created_at": time(at),
+            "content": format!("<USER_REQUEST>\n{ASKED}\n</USER_REQUEST>")
+        });
+        let said = json!({
+            "type": "PLANNER_RESPONSE", "created_at": time(at + 1), "status": "DONE",
+            "content": "The first."
+        });
+        let file = logs.join("transcript_full.jsonl");
+        std::fs::write(file, format!("{asked}\n{said}\n")).expect("written");
+    }
+    let typed = json!({"display": ASKED, "timestamp": (TEN + 61) * 1000, "workspace": "/x"});
+    std::fs::write(own.join("history.jsonl"), format!("{typed}\n")).expect("written");
+    let (calls, looked) = room.looks(TEN + 180);
+    assert_eq!((calls, looked), (vec![(id(1), id(9))], vec![id(8)]));
+}
+
+#[test]
+fn a_question_of_any_length_tells_who_began_it() {
+    let room = Room::new();
+    let long = format!("{ASKED} {}", "And this, too. ".repeat(9000));
+    room.did(1, TEN, &json!({ "command": long }));
+    let asked = json!({
+        "type": "user", "timestamp": time(TEN + 60), "cwd": "/home/me",
+        "message": {"content": long}, "zz": {}, "entrypoint": "sdk-cli"
+    });
+    // As it is written, with that behind the words.
+    let text = asked.to_string();
+    let behind = text.replacen(r#""entrypoint":"sdk-cli","#, "", 1);
+    let behind = behind.trim_end_matches('}').to_owned() + r#"},"entrypoint":"sdk-cli"}"#;
+    let file = room.home.path().join(".claude/projects/x");
+    std::fs::write(file.join(format!("{}.jsonl", id(8))), behind + "\n").expect("written");
+    assert_eq!(room.callers(), [id(1)]);
+}
+
+#[test]
+fn chats_that_had_ended_are_read_once_at_most() {
+    let room = Room::new();
+    let short = "/tmp/claude-1000/s/018037222005/scratchpad";
+    for chat in [1, 2] {
+        room.did(chat, TEN, &json!({"command": format!("ls {short}")}));
+    }
+    let chat = |number| {
+        let name = format!(".claude/projects/x/{}.jsonl", id(number));
+        room.home.path().join(name)
+    };
+    let set = |file: &Path, at: i64| {
+        let at = UNIX_EPOCH + Duration::from_secs(at.try_into().expect("a time"));
+        let file = File::options().append(true).open(file).expect("open");
+        file.set_modified(at).expect("set");
+    };
+    set(&chat(1), TEN - 9 * HOUR);
+    set(&chat(2), TEN + 60);
+    // Only words are looked for. The first chat could not have asked this.
+    let mut before = Before::default();
+    room.codex(9, TEN + 60, "/home/me", ASKED);
+    room.finds(TEN + 120, &[], &mut before);
+    assert!(!before.0.contains_key(&chat(1)) && before.0.contains_key(&chat(2)));
+    // The first one counts when a folder has to be known, and is then known.
+    room.codex(8, TEN + 60, short, "Go on");
+    room.finds(TEN + 120, &[], &mut before);
+    assert!(before.0.contains_key(&chat(1)));
+    let (_, looked) = before.0.get_mut(&chat(1)).expect("known");
+    looked.folders.insert("kept".to_owned(), 1);
+    room.finds(TEN + 120, &[], &mut before);
+    assert!(before.0[&chat(1)].1.folders.contains_key("kept"));
+    assert_eq!(before.0[&chat(2)].1.folders.len(), 1);
 }
