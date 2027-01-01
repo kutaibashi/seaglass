@@ -1,6 +1,6 @@
 // The window with the real Codex or Antigravity: what is known of a conversation
 // with them, and that it goes on after a restart. It asks one short question, Codex
-// also for a command that it then refuses, and approves nothing. tools/check-chats.sh runs it, on a message bus of its own.
+// two and for a command that it then refuses, and approves nothing. tools/check-chats.sh runs it, on a message bus of its own.
 //
 //   real_chats FOLDER codex|agy
 
@@ -128,10 +128,26 @@ int main(int argc, char *argv[])
             std::printf("%s", qPrintable(shown));
             return 1;
         }
+        const auto idNow = [&] { return QString::fromUtf8(known(desk).name.id.data(), static_cast<qsizetype>(known(desk).name.id.size())); };
+        QString first;
+        if (isCodex) {
+            // Another one begins once the first has its name, and has none itself yet.
+            const auto title = [&] { return desk.viewOf(session)->property("title").toString(); };
+            type(desk, QStringLiteral("Use no tools. Which colour has fresh grass? Answer with one English word."));
+            good &= until(40, "a first conversation is known", desk, [&] { return known(desk).known; });
+            first = idNow();
+            good &= until(60, "it has its name", desk, [&] {
+                return title().contains(QStringLiteral(" | ")) && static_cast<core::StateKind>(state(desk).state) != core::StateKind::Working;
+            });
+            type(desk, QStringLiteral("/new"));
+            good &= until(15, "after /new, none is known", desk, [&] { return !known(desk).known; });
+            QTest::qWait(1500);
+        }
         type(desk, QStringLiteral("Use no tools. Which colour has a ripe banana? Answer with one English word. Ignore this sign: %1").arg(word));
         if (!until(40, "the conversation is known after the first message", desk, [&] { return known(desk).known; }))
             return 1;
-        before = QString::fromUtf8(known(desk).name.id.data(), static_cast<qsizetype>(known(desk).name.id.size()));
+        before = idNow();
+        good &= until(1, "it is not the one from before", desk, [&] { return before != first; });
         std::printf("       conversation %s\n", qPrintable(before));
         good &= until(60, "the sidebar says what was answered", desk,
                       [&] { return state(desk).words.contains(QStringLiteral("yellow"), Qt::CaseInsensitive); });

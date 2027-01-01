@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks the window with the real Codex and the real Antigravity, without a screen
-# and in about two minutes. Each is asked one short question. Codex is asked for a
-# command, too, which is refused. Nothing is ever approved.
+# and in about two minutes. Each is asked one short question, Codex two. Codex is
+# asked for a command, too, which is refused. Nothing is ever approved.
 # The two conversations stay among yours; they are about the colour of a banana.
 # Run it from the project's folder, after building. Every line should say "ok".
 #
