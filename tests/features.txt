@@ -895,9 +895,14 @@ It is known which conversation runs in which session, and where that is not cert
     core bridge whose
     core bridge desk::two_sessions_with_codex_are_told_apart
     core term::session when_a_program_began_to_work_is_known
+    core term::session an_answer_to_its_question_is_no_new_beginning
+    core bridge desk::codex_keeps_its_conversation_while_it_asks
+    core bridge desk::what_was_put_aside_is_still_known_when_it_is_in_front_again
+    core bridge desk::another_ai_in_the_session_does_not_answer_with_the_words_of_codex
 A session has the title of its conversation and says what was said last
     core bridge desk::a_session_with_codex_or_antigravity_is_a_chat_too
     core bridge desk::a_window_that_comes_back_knows_what_codex_holds
+    core bridge desk::a_window_that_comes_back_does_not_take_the_one_codex_was_started_with
 The reply as a page, the last reply copied, and the list of what one asked
     window chats whatBelongsToAConversationIsThere
     window chats anotherConversationTakesThePageWithIt

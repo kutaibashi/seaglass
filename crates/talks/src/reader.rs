@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{self, BufRead, BufReader, Seek, SeekFrom};
+use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -158,6 +158,24 @@ pub fn read_from(name: &Name, file: &Path, begin: u64, most: u64) -> io::Result<
         by: if begin == 0 { talk.by } else { By::Unknown },
         read,
     })
+}
+
+/// Whether a record can be read on from a place. Codex unpacks one to go on with it,
+/// and what was read of the packed one is no place in that.
+#[must_use]
+pub fn goes_on_from(file: &Path, place: u64) -> bool {
+    let Some(before) = place.checked_sub(1).filter(|_| !is_packed(file)) else {
+        return true;
+    };
+    let byte = || {
+        let mut file = File::open(file)?;
+        file.seek(SeekFrom::Start(before))?;
+        let mut byte = [0];
+        file.read_exact(&mut byte)?;
+        io::Result::Ok(byte)
+    };
+    // One that can't be read now is read later.
+    byte().map_or(true, |byte| byte == *b"\n")
 }
 
 /// What a record tells behind a place, about `most` bytes of it, and where that ends.

@@ -10,8 +10,10 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use assistants::Assistant;
+use assistants::{Assistant, Told, told_by};
 use talks::{By, Name, first_asked, in_front, read_from, saved, titles, turns};
+
+use crate::desk::plain;
 
 /// So far apart, in milliseconds, the two moments are at most. Antigravity notes only
 /// whole seconds.
@@ -25,6 +27,8 @@ const SOON: Duration = Duration::from_millis(1500);
 const LONGEST: Duration = Duration::from_secs(10);
 /// Between what a conversation is about and where it is, in the title of Codex.
 const BETWEEN: &str = " | ";
+/// Behind what Codex has cut off in its title.
+const CUT: &str = "...";
 
 /// An AI that runs in a session.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -140,13 +144,15 @@ impl Held {
     /// it, so it counts only once it has named one.
     fn compare(&mut self, one: &Runs) {
         let title = match one.assistant {
-            Assistant::Codex => match one.title.rsplit_once(BETWEEN) {
+            // Then it says only that.
+            Assistant::Codex if told_by(&one.title) == Told::Asks => return,
+            Assistant::Codex => match without_sign(&one.title).rsplit_once(BETWEEN) {
                 Some((title, place)) => {
                     place.clone_into(&mut self.place);
                     title.trim()
                 }
                 // Without a conversation, only the place stands there.
-                None if one.title == self.place && !self.place.is_empty() => "",
+                None if without_sign(&one.title) == self.place && !self.place.is_empty() => "",
                 None => return,
             },
             _ => one.title.trim(),
@@ -165,7 +171,9 @@ impl Held {
         }
         let all = titles(one.assistant, &one.home);
         if let Some(name) = &self.name {
-            let is_its = all.get(&name.id).is_some_and(|known| known == title);
+            let is_its = all
+                .get(&name.id)
+                .is_some_and(|known| is_shown(known, title));
             let asked = name.file().and_then(|file| first_asked(name, &file).ok()?);
             if is_its
                 || asked
@@ -181,7 +189,7 @@ impl Held {
                 return;
             }
         }
-        let mut others = all.iter().filter(|(_, known)| *known == title);
+        let mut others = all.iter().filter(|(_, known)| is_shown(known, title));
         let other = others.next().filter(|_| others.next().is_none());
         match other.and_then(|(id, _)| named_here(one, id)) {
             Some(other) => {
@@ -192,6 +200,24 @@ impl Held {
             None => {}
         }
     }
+}
+
+/// The title of Codex without the sign that turns while it works.
+fn without_sign(title: &str) -> &str {
+    let title = title.trim_start();
+    let sign = |sign| ('\u{2800}'..='\u{28ff}').contains(&sign);
+    title.strip_prefix(sign).unwrap_or(title).trim_start()
+}
+
+/// Whether a title is the name of a conversation, or its beginning where that is long.
+fn is_shown(name: &str, title: &str) -> bool {
+    let even = |text: &str| {
+        let words = plain(text, usize::MAX);
+        words.split_whitespace().collect::<Vec<_>>().join(" ")
+    };
+    let (name, title) = (even(name), even(title));
+    let begins = |begin: &str| !begin.is_empty() && name.starts_with(begin);
+    name == title || title.strip_suffix(CUT).is_some_and(begins)
 }
 
 /// Until it has found a title, a program shows the beginning of the first question.
@@ -545,6 +571,39 @@ mod tests {
         room.names(&[(1, "First"), (2, "Two")]);
         assert_eq!(room.titled("First | site"), Some(1));
         assert_eq!(room.titled("Question 3 | site"), None);
+    }
+
+    #[test]
+    fn while_it_asks_its_title_names_no_other_one() {
+        let mut room = Room::new(Assistant::Codex, 1);
+        room.writes(1, SITE, "vscode", &[1_000]);
+        room.works(1, 1_010);
+        assert_eq!(room.titled("Question 1 | site"), Some(1));
+        for title in ["[ ! ] Action Required | site", "[ . ] Action Required"] {
+            assert_eq!(room.titled(title), Some(1), "{title}");
+        }
+        assert_eq!(room.titled("Question 1 | site"), Some(1));
+    }
+
+    #[test]
+    fn a_long_name_is_known_though_the_title_has_only_its_beginning() {
+        let long = "The gate behind the old garden shed and everything else that is broken";
+        let shown = format!("{}... | site", &long[..45]);
+        let mut room = Room::new(Assistant::Codex, 1);
+        room.writes(1, SITE, "vscode", &[1_000]);
+        room.writes(2, SITE, "vscode", &[2_000]);
+        room.names(&[(1, long), (2, "  Another\u{200f}   one ")]);
+        room.works(1, 1_010);
+        assert_eq!(room.titled(&shown), Some(1));
+        // It is found by it, too.
+        assert_eq!(room.titled("Another one | site"), Some(2));
+        assert_eq!(room.titled(&shown), Some(1));
+        // Two begin like this.
+        room.names(&[(1, long), (2, &format!("{long} here"))]);
+        let mut other = Room::new(Assistant::Codex, 1);
+        std::mem::swap(&mut other.home, &mut room.home);
+        other.runs[0].home = other.home.path().into();
+        assert_eq!(other.titled(&shown), None);
     }
 
     #[test]

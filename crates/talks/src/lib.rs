@@ -19,7 +19,7 @@ pub use claude::{Deed, Done, LastWords, Latest, Message, Reply, Saved, Step};
 
 pub use claude_code::who_wrote;
 pub use limits::{Limit, Window, ask_antigravity, limits_of_codex};
-pub use reader::{Part, Reader, began, read_from, there};
+pub use reader::{Part, Reader, began, goes_on_from, read_from, there};
 pub use told::{done_since, first_asked, last_words, messages, replies, turns};
 
 /// Which conversation: whose, where that program keeps its things, and its name.
@@ -182,15 +182,33 @@ pub fn in_front(assistant: Assistant, held: &[PathBuf]) -> Option<(PathBuf, Stri
     }
 }
 
+/// Who reads a line at a prompt.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shell {
+    /// Bash, and shells like it.
+    Bash,
+    /// PowerShell, also the old one of Windows.
+    PowerShell,
+}
+
 /// What to type at a prompt to go on with a conversation. `home` is the person's
 /// own folder, `folder` the one the conversation belongs to, and `here` the one the
 /// shell is in. `None` when that can't be typed safely.
 #[must_use]
-pub fn go_on_line(name: &Name, home: &Path, folder: &Path, here: &Path) -> Option<String> {
+pub fn go_on_line(
+    name: &Name,
+    home: &Path,
+    folder: &Path,
+    here: &Path,
+    shell: Shell,
+) -> Option<String> {
     if !claude::is_safe(&name.id) {
         return None;
     }
     let is_usual = usual_home(name.assistant, home).as_ref() == Some(&name.home);
+    if shell == Shell::PowerShell {
+        return for_powershell(name, is_usual, folder, here);
+    }
     let start = match name.assistant {
         Assistant::Claude => {
             return claude::resume_line(&name.home, home, folder, here, &name.id);
@@ -208,6 +226,50 @@ pub fn go_on_line(name: &Name, home: &Path, folder: &Path, here: &Path) -> Optio
         format!("cd {} && ", claude::quoted(folder)?)
     };
     Some(format!("{go}{start} {}", name.id))
+}
+
+/// The same line for PowerShell, which sets a variable only for the whole session.
+fn for_powershell(name: &Name, is_usual: bool, folder: &Path, here: &Path) -> Option<String> {
+    let (variable, start) = match name.assistant {
+        Assistant::Claude => (Some("CLAUDE_CONFIG_DIR"), "claude --resume"),
+        Assistant::Codex => (Some("CODEX_HOME"), "codex resume"),
+        Assistant::Antigravity if is_usual => (None, "agy --conversation"),
+        _ => return None,
+    };
+    let mut line = String::new();
+    if folder != here {
+        // If that fails, the rest is not run.
+        let folder = in_powershell(folder)?;
+        line = format!("Set-Location -LiteralPath {folder} -ErrorAction Stop; ");
+    }
+    if let Some(variable) = variable {
+        // The shell may have another one set.
+        line += &if is_usual {
+            format!("Remove-Item Env:{variable} -ErrorAction Ignore; ")
+        } else {
+            format!("$env:{variable} = {}; ", in_powershell(&name.home)?)
+        };
+    }
+    Some(format!("{line}{start} {}", name.id))
+}
+
+/// A path as PowerShell reads it back unchanged. It takes the round quotes for
+/// straight ones. `None` when that can't be typed safely.
+fn in_powershell(path: &Path) -> Option<String> {
+    let path = path.to_str()?;
+    // A line break would run the line too early.
+    if path.contains(char::is_control) {
+        return None;
+    }
+    let mut whole = String::from("'");
+    for letter in path.chars() {
+        if matches!(letter, '\'' | '\u{2018}'..='\u{201b}') {
+            whole.push(letter);
+        }
+        whole.push(letter);
+    }
+    whole.push('\'');
+    Some(whole)
 }
 
 /// Something that was said.
@@ -382,7 +444,37 @@ mod tests {
             Path::new("/home/me"),
             Path::new(folder),
             Path::new("/a"),
+            Shell::Bash,
         )
+    }
+
+    #[test]
+    fn powershell_gets_a_line_that_it_understands() {
+        let line = |assistant, own: &str, folder: &str| {
+            let name = Name::new(assistant, own.into(), ID).expect("a name");
+            let (home, folder) = (Path::new("/home/me"), Path::new(folder));
+            go_on_line(&name, home, folder, Path::new("/a"), Shell::PowerShell)
+        };
+        use Assistant::{Antigravity, Claude, Codex};
+        assert_eq!(
+            line(Codex, "/home/me/.codex", "/a"),
+            Some(format!(
+                "Remove-Item Env:CODEX_HOME -ErrorAction Ignore; codex resume {ID}"
+            ))
+        );
+        assert_eq!(
+            line(Claude, "/home/me/it's", "/b’c $x"),
+            Some(format!(
+                "Set-Location -LiteralPath '/b’’c $x' -ErrorAction Stop; \
+                 $env:CLAUDE_CONFIG_DIR = '/home/me/it''s'; claude --resume {ID}"
+            ))
+        );
+        assert_eq!(
+            line(Antigravity, "/home/me/.gemini/antigravity-cli", "/a"),
+            Some(format!("agy --conversation {ID}"))
+        );
+        assert_eq!(line(Antigravity, "/other", "/a"), None);
+        assert_eq!(line(Codex, "/home/me/.codex", "/b\nrm x"), None);
     }
 
     #[test]
@@ -417,7 +509,7 @@ mod tests {
         };
         let here = Path::new("/a");
         assert_eq!(
-            go_on_line(&unsafe_name, Path::new("/home/me"), here, here),
+            go_on_line(&unsafe_name, Path::new("/home/me"), here, here, Shell::Bash),
             None
         );
     }

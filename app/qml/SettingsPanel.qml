@@ -1387,7 +1387,7 @@ Item {
                         key: "callsSwitch"
                         picture: "calls"
                         text: qsTr("Show which AIs are called")
-                        note: qsTr("When Claude asks Codex or Antigravity something, their marks stand at its conversation. A press shows what they said.")
+                        note: qsTr("When Claude asks Codex something, for example, its mark stands at that conversation. A press shows what was said.")
                         on: panel.workspace.followsCalls
                         onTurned: panel.change("calls", !on)
                     }

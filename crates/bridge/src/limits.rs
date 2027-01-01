@@ -204,10 +204,17 @@ fn work(shared: &Shared, askers: &Askers) {
     }
 }
 
+impl Share {
+    /// It has not begun anew by then.
+    fn is_of(&self, now: i64) -> bool {
+        self.renews == 0 || self.renews > now
+    }
+}
+
 /// Whatever has begun anew since is not known any more.
 fn forget(known: &mut Shares, now: i64) {
     known.retain(|_, shares| {
-        shares.retain(|share| share.renews == 0 || share.renews > now);
+        shares.retain(|share| share.is_of(now));
         !shares.is_empty()
     });
 }
@@ -218,8 +225,15 @@ fn now() -> i64 {
 }
 
 impl Askers {
-    /// Nothing when there is no answer.
-    fn look(&self, (assistant, home): &Account, goes_on: impl Fn() -> bool) -> Vec<Share> {
+    /// What counts now. Nothing when there is no answer.
+    fn look(&self, account: &Account, goes_on: impl Fn() -> bool) -> Vec<Share> {
+        let mut found = self.ask(account, goes_on);
+        let now = now();
+        found.retain(|share| share.is_of(now));
+        found
+    }
+
+    fn ask(&self, (assistant, home): &Account, goes_on: impl Fn() -> bool) -> Vec<Share> {
         match assistant {
             Assistant::Claude => {
                 let asker = self.claude.as_ref();
@@ -245,6 +259,27 @@ impl Askers {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_codex_said_before_it_began_anew_is_no_answer() {
+        let home = tempfile::tempdir().expect("a folder");
+        let folder = home.path().join("sessions/2027/01/01");
+        std::fs::create_dir_all(&folder).expect("made");
+        let line = format!(
+            r#"{{"timestamp":"2027-01-01T10:00:00Z","type":"event_msg","payload":{{"type":"token_count","rate_limits":{{"limit_id":"codex","primary":{{"used_percent":95.0,"window_minutes":300,"resets_at":{}}},"secondary":{{"used_percent":40.0,"window_minutes":10080,"resets_at":{}}}}}}}}}"#,
+            now() - 60,
+            now() + 86_400
+        );
+        let name = "rollout-2027-01-01T10-00-00-0199c001-0000-7000-8000-000000000001.jsonl";
+        std::fs::write(folder.join(name), line + "\n").expect("written");
+        let askers = Askers {
+            claude: None,
+            antigravity: None,
+        };
+        let found = askers.look(&(Assistant::Codex, home.path().into()), || true);
+        let found: Vec<_> = found.iter().map(|one| (&*one.name, one.used)).collect();
+        assert_eq!(found, [("week", 40)]);
+    }
 
     #[test]
     fn what_has_begun_anew_is_not_known_any_more() {

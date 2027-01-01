@@ -254,6 +254,28 @@ fn when_a_program_began_to_work_is_known() {
 }
 
 #[test]
+fn an_answer_to_its_question_is_no_new_beginning() {
+    let says =
+        |state: &str| format!("printf '\\033]7501;state={state}:app=codex\\033\\\\'; read -r x; ");
+    let script = ["working", "blocked", "working", "done", "working"].map(says);
+    let session = start(&["/bin/sh", "-c", &script.concat()]);
+    let now = |state| {
+        wait_for(&session, |screen| {
+            (screen.status.as_ref()).is_some_and(|status| status.state == state)
+        });
+        session.worked().expect("a time")
+    };
+    let first = now(State::Working);
+    for state in [State::Blocked, State::Working, State::Done] {
+        std::thread::sleep(Duration::from_millis(20));
+        session.send(Command::Input("\n".into()));
+        assert_eq!(now(state), first, "{state:?}");
+    }
+    session.send(Command::Input("\n".into()));
+    assert!(now(State::Working) > first);
+}
+
+#[test]
 fn a_status_arrives_though_no_screen_is_taken() {
     let session = start(&[
         "/bin/sh",

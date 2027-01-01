@@ -2341,6 +2341,10 @@ For programs in a session, if the settings allow it:
         <translation>جلسات في نوافذ مستقلة</translation>
     </message>
     <message>
+        <source>When Claude asks Codex something, for example, its mark stands at that conversation. A press shows what was said.</source>
+        <translation>حين يسأل Claude برنامج Codex مثلًا، تظهر علامته بجانب المحادثة. الضغط عليها يعرض ما دار بينهما.</translation>
+    </message>
+    <message>
         <source>Explain what is going on</source>
         <translation>شرح ما يحدث</translation>
     </message>
@@ -2666,11 +2670,7 @@ For programs in a session, if the settings allow it:
     </message>
     <message>
         <source>Show which AIs are called</source>
-        <translation>إظهار برامج الذكاء التي يستدعيها Claude</translation>
-    </message>
-    <message>
-        <source>When Claude asks Codex or Antigravity something, their marks stand at its conversation. A press shows what they said.</source>
-        <translation>حين يسأل Claude برنامج Codex أو Antigravity، تظهر علامته بجانب المحادثة. الضغط عليها يعرض ما دار بينهما.</translation>
+        <translation>إظهار برامج الذكاء المستدعاة</translation>
     </message>
     <message>
         <source>Copy whole paragraphs from Claude</source>

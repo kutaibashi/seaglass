@@ -29,6 +29,7 @@ What is new in each version, for people who use Seaglass.
 **Repaired**
 
 - "Earlier" in the sidebar could stay empty for up to a minute after the start.
+- On Windows, going on with a conversation put a line at the prompt that PowerShell doesn't understand.
 
 ## 0.4.0, 1 January 2027
 

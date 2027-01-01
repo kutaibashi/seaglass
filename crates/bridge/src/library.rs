@@ -14,7 +14,7 @@ use assistants::Assistant;
 use calls::typed_in;
 use claude::{Saved, accounts};
 use find::{Kind, News, Ran, RanFound, Rank, Said, Source, Store, TalkFound, Wanted, fold};
-use talks::{By, Name, Part, Piece, read_from, saved, titles, typed, usual_home};
+use talks::{By, Name, Part, Piece, goes_on_from, read_from, saved, titles, typed, usual_home};
 
 use crate::ffi::{Fit, Span};
 use crate::files::{completed, listed};
@@ -400,7 +400,11 @@ impl Reader {
             return false;
         };
         let source = source_of(name);
-        let begin = self.store.place(&source).map_or(0, |(read, _)| read);
+        let mut begin = self.store.place(&source).map_or(0, |(read, _)| read);
+        if name.assistant == Assistant::Codex && !goes_on_from(&saved.file, begin) {
+            self.store.forget(&source);
+            begin = 0;
+        }
         let part = read_from(name, &saved.file, begin, STEP).unwrap_or_default();
         if part.read <= begin {
             // Its last line is being written, or it can't be read.
@@ -1075,6 +1079,12 @@ mod tests {
         let packed = ruzstd::encoding::compress_to_vec(&*text, level);
         std::fs::write(plain.with_extension("jsonl.zst"), &packed).expect("written");
         std::fs::remove_file(&plain).expect("removed");
+        let mut room = room.again();
+        room.newest(&[ONE]);
+        assert_eq!(room.talks("gate"), [ONE]);
+        // Codex unpacks it to go on, and it is longer then.
+        std::fs::write(&plain, &text).expect("written");
+        std::fs::remove_file(plain.with_extension("jsonl.zst")).expect("removed");
         let mut room = room.again();
         room.newest(&[ONE]);
         assert_eq!(room.talks("gate"), [ONE]);

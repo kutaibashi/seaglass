@@ -260,6 +260,8 @@ mod tests {
     use assistants::Assistant;
     use tempfile::TempDir;
 
+    use crate::goes_on_from;
+
     use super::*;
     use crate::{Name, Reader};
 
@@ -499,6 +501,13 @@ mod tests {
         assert_eq!(reader.talk().answer(), "Done");
         assert_eq!(room.name().file(), Some(packed.clone()));
         assert_eq!(held_in(&packed), Some((room.home.path().into(), ID.into())));
+        // What was read of the packed one is no place in the other.
+        let size = std::fs::metadata(&packed).expect("there").len();
+        assert!(goes_on_from(&packed, size));
+        std::fs::write(&room.file, &text).expect("written");
+        let first = u64::try_from(asked(1, "Go").len()).expect("a place");
+        assert!(goes_on_from(&room.file, 0) && goes_on_from(&room.file, first));
+        assert!(!goes_on_from(&room.file, first - 1));
         std::fs::write(&packed, "no such thing").expect("written");
         assert!(reader.look().is_err());
     }

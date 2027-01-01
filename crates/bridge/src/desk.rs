@@ -21,7 +21,7 @@ use projects::{
 use settings::{
     Act, ArabicFont, Beginning, Extra, Glass, Held, Keys, Language, Settings, Speech, Theme,
 };
-use talks::{Name, go_on_line, is_read};
+use talks::{Name, Shell, go_on_line, is_read};
 use term::{
     Command, Ending, FoundSession, Keep, Lasting, Program, SessionError, SessionOptions,
     end_lasting, find_lasting, is_below,
@@ -217,6 +217,8 @@ struct Live {
     /// Codex or Antigravity in front, and the conversation in it, if that is known.
     runs: Option<Runs>,
     found: Option<Name>,
+    /// The same of one that is not in front any more, but may come back.
+    aside: Option<(Runs, Option<Name>)>,
     /// The last conversation that was held here.
     talk: Option<Conversation>,
     /// What it ran last.
@@ -302,6 +304,9 @@ struct Away {
     happened: Happened,
     begin: u64,
 }
+
+/// The title of Codex has up to 48 letters of a name, and the folder.
+const LONGEST_TITLE: usize = 400;
 
 /// Whoever was gone for less knows what they were doing.
 const AWAY: Duration = Duration::from_secs(60);
@@ -516,6 +521,7 @@ impl Desk {
             address: (String::new(), 0),
             runs: None,
             found: None,
+            aside: None,
             talk: None,
             offers,
             waits,
@@ -1102,6 +1108,12 @@ impl Desk {
         // is no longer what is held here.
         if conversation.is_some() || live.runs.is_some() {
             live.talk.clone_from(&conversation);
+        } else if let Some(front) = live.assistant.as_ref().filter(|_| running) {
+            // Nor is that of another program.
+            let is_others = |talk: &mut Conversation| {
+                name_of_saved(talk).is_some_and(|name| name.assistant != front.assistant)
+            };
+            live.talk.take_if(is_others);
         }
         let is_claude = claude.is_some();
         let again = live.asks_again(seen, self.reminder);
@@ -2188,6 +2200,14 @@ impl Desk {
         }
     }
 
+    /// Who reads what is typed at a prompt.
+    fn reader(&self) -> Shell {
+        match self.tongue {
+            Tongue::Bash => Shell::Bash,
+            Tongue::PowerShell => Shell::PowerShell,
+        }
+    }
+
     /// What would let a session go on.
     fn line_of(&self, id: SessionId) -> Option<String> {
         let place = self.layout.session(id)?;
@@ -2197,6 +2217,7 @@ impl Desk {
                 &self.home,
                 &known.folder,
                 &nearest(&place.folder, &self.home),
+                self.reader(),
             ),
             None => place.running.clone(),
         }
@@ -2385,7 +2406,13 @@ impl Desk {
             return id.0;
         }
         let here = nearest(folder, &self.home);
-        let line = go_on_line(&name, &self.home, folder, &here);
+        // Nobody knows where some began.
+        let folder = if folder.as_os_str().is_empty() {
+            &here
+        } else {
+            folder
+        };
+        let line = go_on_line(&name, &self.home, folder, &here, self.reader());
         let id = self.change(|layout| layout.open(&here, None, None));
         self.plans.extend(line.map(|line| (id, Typing::Run(line))));
         id.0
@@ -2399,7 +2426,8 @@ impl Desk {
         } else {
             nearest(Path::new(instead), &self.home)
         };
-        let line = name_of(name).and_then(|name| go_on_line(&name, &self.home, &here, &here));
+        let line = name_of(name)
+            .and_then(|name| go_on_line(&name, &self.home, &here, &here, self.reader()));
         let Some(line) = line else {
             return 0;
         };
@@ -2877,11 +2905,27 @@ impl Live {
             front
         });
         let other = front.filter(|(one, _)| *one != Assistant::Claude && is_read(*one));
-        let runs = other.and_then(|(assistant, process)| self.runs_in(assistant, process, home));
-        if runs.is_none() {
-            self.found = None;
+        let process = other.map(|(_, process)| process);
+        if self.runs.as_ref().map(|known| known.process) != process {
+            // One that was put aside with Ctrl+Z comes back as it was, and not with
+            // what it was started with.
+            let aside = self
+                .aside
+                .take_if(|(known, _)| Some(known.process) == process);
+            let left = self.runs.take().map(|runs| {
+                let before = self.found.as_ref().map(|name| name.id.clone());
+                let runs = Runs {
+                    told: None,
+                    before,
+                    worked: None,
+                    ..runs
+                };
+                (runs, self.found.take())
+            });
+            self.aside = left.or(self.aside.take());
+            (self.runs, self.found) = aside.map_or((None, None), |(runs, name)| (Some(runs), name));
         }
-        self.runs = runs;
+        self.runs = other.and_then(|(assistant, process)| self.runs_in(assistant, process, home));
         let process = front
             .filter(|(assistant, _)| *assistant == Assistant::Claude)
             .map(|(_, process)| process);
@@ -2923,7 +2967,7 @@ impl Live {
         let began = processes::started(process).unwrap_or(i64::MAX);
         runs.worked = self.session.worked().filter(|at| seconds_of(*at) >= began);
         runs.title = if assistant == Assistant::Codex {
-            topic(&self.session.title())
+            plain(&self.session.title(), LONGEST_TITLE)
         } else {
             let report = self.session.status();
             report.map_or_else(String::new, |report| plain(&report.title, 100))
@@ -2934,14 +2978,16 @@ impl Live {
     /// The window comes back to a session, and knows from the last time what was held
     /// there.
     fn goes_on_with(&mut self, saved: Option<Name>) {
-        let Some((runs, saved)) = self.runs.as_mut().zip(saved) else {
+        let Some(runs) = self.runs.as_mut() else {
             return;
         };
-        let is_its = (runs.assistant, &runs.home) == (saved.assistant, &saved.home);
-        if self.found.is_none() && is_its && saved.file().is_some() {
-            runs.before = Some(saved.id.clone());
-            self.found = Some(saved);
-        }
+        let is_its = |saved: &Name| {
+            (runs.assistant, &runs.home) == (saved.assistant, &saved.home) && saved.file().is_some()
+        };
+        // Another one may have begun in it since it was started.
+        self.found = saved.filter(is_its);
+        runs.told = None;
+        runs.before = self.found.as_ref().map(|name| name.id.clone());
     }
 
     /// The conversation that is held here now, as it is saved.
@@ -4745,16 +4791,21 @@ mod tests {
         /// A session with one of them.
         fn with_chat(command: &str) -> (Self, u32) {
             let mut room = Self::new();
-            for name in ["codex", "agy"] {
-                let path = room.home().join("bin").join(name);
-                std::fs::write(&path, CHAT).expect("written");
-                std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
-                    .expect("allowed");
-            }
+            room.has_chats();
             let id = room.open("موقعي");
             room.type_in(id, &format!("{command}\n"));
             room.until("it is there", |room| room.data(id).talks);
             (room, id)
+        }
+
+        /// Both can be started there.
+        fn has_chats(&self) {
+            for name in ["codex", "agy"] {
+                let path = self.home().join("bin").join(name);
+                std::fs::write(&path, CHAT).expect("written");
+                std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
+                    .expect("allowed");
+            }
         }
 
         /// The conversation that is held in a session.
@@ -4893,6 +4944,110 @@ mod tests {
             room.data(id).talks && room.data(id).words == "It is mended."
         });
         assert_eq!(room.held(id), held("codex", 1));
+    }
+
+    #[test]
+    fn a_window_that_comes_back_does_not_take_the_one_codex_was_started_with() {
+        let mut room = Room::lasting();
+        room.has_chats();
+        let id = room.open("موقعي");
+        room.type_in(id, "codex\n");
+        room.type_in(id, "ask Mend the gate\n");
+        room.until("its conversation", |room| room.held(id) == held("codex", 1));
+        room.type_in(id, "quit\n");
+        room.until("a prompt", |room| room.live(id).session.shell().at_prompt);
+        room.type_in(id, &format!("codex resume {}\n", CALLED[0]));
+        room.until("the same one", |room| {
+            room.data(id).talks && room.held(id) == held("codex", 1)
+        });
+        room.type_in(id, "ask Is it open?\n");
+        room.until("its title", |room| room.data(id).name == "Mend the gate");
+        room.type_in(id, "answer It is.\n");
+        room.until("its words", |room| room.data(id).words == "It is.");
+        room.type_in(id, "new\n");
+        room.until("none", |room| room.held(id).is_none());
+        let mut room = room.again();
+        room.until("it is there", |room| room.data(id).talks);
+        // Long enough for the thread that looks.
+        for _ in 0..30 {
+            room.desk.tick(true);
+            assert_eq!(room.held(id), None);
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        room.type_in(id, "ask And the fence\n");
+        room.until("the other one", |room| room.held(id) == held("codex", 2));
+    }
+
+    #[test]
+    fn what_was_put_aside_is_still_known_when_it_is_in_front_again() {
+        let (mut room, id) = Room::with_chat("codex");
+        room.type_in(id, "ask Mend the gate\n");
+        room.until("its conversation", |room| room.held(id) == held("codex", 1));
+        room.type_in(id, "quit\n");
+        room.until("a prompt", |room| room.live(id).session.shell().at_prompt);
+        room.type_in(id, &format!("codex resume {}\n", CALLED[0]));
+        room.until("the same one", |room| {
+            room.data(id).talks && room.held(id) == held("codex", 1)
+        });
+        // Another one begins in it. Then it is put aside with Ctrl+Z.
+        room.type_in(id, "new\n");
+        room.until("none", |room| room.held(id).is_none());
+        // Nobody asks twice within a moment.
+        std::thread::sleep(Duration::from_millis(500));
+        room.type_in(id, "ask And the fence\n");
+        room.until("the other one", |room| room.held(id) == held("codex", 2));
+        for _ in 0..2 {
+            room.type_in(id, "\u{1a}");
+            room.until("a prompt", |room| {
+                room.live(id).session.shell().at_prompt && !room.data(id).talks
+            });
+            room.type_in(id, "fg\n");
+            room.until("it is in front", |room| room.data(id).talks);
+            assert_eq!(room.held(id), held("codex", 2));
+            for _ in 0..20 {
+                room.desk.tick(true);
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            assert_eq!(room.held(id), held("codex", 2));
+        }
+    }
+
+    #[test]
+    fn codex_keeps_its_conversation_while_it_asks() {
+        let (mut room, id) = Room::with_chat("codex");
+        room.type_in(id, "ask Mend the gate\n");
+        room.until("its conversation", |room| room.held(id) == held("codex", 1));
+        room.type_in(id, "permission\n");
+        room.until("it asks", |room| room.data(id).state == StateKind::NeedsYou);
+        let stays = |room: &mut Room, what: &str| {
+            for _ in 0..30 {
+                room.desk.tick(true);
+                assert_eq!(room.held(id), held("codex", 1), "{what}");
+                assert_eq!(room.data(id).name, "Mend the gate", "{what}");
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        };
+        stays(&mut room, "while it asks");
+        room.type_in(id, "allowed\n");
+        room.until("it works", |room| room.data(id).state == StateKind::Working);
+        stays(&mut room, "after the answer");
+    }
+
+    #[test]
+    fn another_ai_in_the_session_does_not_answer_with_the_words_of_codex() {
+        let (mut room, id) = Room::with_chat("codex");
+        room.type_in(id, "ask Mend the gate\n");
+        room.until("its conversation", |room| room.held(id) == held("codex", 1));
+        room.type_in(id, "quit\n");
+        room.until("a prompt", |room| room.live(id).session.shell().at_prompt);
+        // It can still be read.
+        assert_eq!(room.held(id), held("codex", 1));
+        room.type_in(id, "agy\n");
+        room.until("the other one", |room| {
+            let data = room.data(id);
+            data.talks && data.name == "Antigravity"
+        });
+        assert_eq!(room.held(id), None);
     }
 
     #[test]

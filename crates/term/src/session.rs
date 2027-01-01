@@ -1818,11 +1818,11 @@ impl<'a> Engine<'a> {
         let (time, now) = self.now();
         let on_screen = self.past.is_none_or(|past| !past.marks);
         let mut frames = self.frames.borrow_mut();
-        let worked = frames.records.works();
+        let was_at_it = frames.records.is_at_it();
         frames.records.apply(signal);
         if matches!(signal, Signal::Reset | Signal::CommandStarted(_)) {
             self.shared.news().worked = None;
-        } else if !worked && frames.records.works() && self.past.is_none() {
+        } else if !was_at_it && frames.records.works() && self.past.is_none() {
             self.shared.news().worked = Some(time);
         }
         match signal {

@@ -57,8 +57,17 @@ impl Records {
 
     /// Whether the program says that it works now.
     pub(crate) fn works(&self) -> bool {
+        self.stands(State::Working)
+    }
+
+    /// Whether it is in the middle of something: it works, or asks about that.
+    pub(crate) fn is_at_it(&self) -> bool {
+        self.works() || self.stands(State::Blocked)
+    }
+
+    fn stands(&self, state: State) -> bool {
         let mut root = self.reports.iter().filter(|report| report.id.is_empty());
-        root.any(|report| report.state == State::Working)
+        root.any(|report| report.state == state)
     }
 
     /// Every report as it came, for another one of these.

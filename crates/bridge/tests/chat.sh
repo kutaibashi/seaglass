@@ -3,6 +3,7 @@
 #   codex [resume CONVERSATION]    agy [--conversation CONVERSATION]
 # Each line it reads is one of these:
 #   ask WORDS   answer WORDS   title WORDS   used TOKENS PERCENT PERCENT   new   quit
+#   permission   allowed
 # The percents are those of the five hours and of the week. Antigravity tells them when
 # it is asked: agy usage --json
 # It counts its conversations, so the first is ...0001.
@@ -53,12 +54,14 @@ begin() {
     [[ $who = codex ]] && line "{\"timestamp\":\"$(now)\",\"type\":\"session_meta\",\"payload\":{\"cwd\":\"$PWD\",\"source\":\"vscode\",\"originator\":\"codex-tui\"}}"
 }
 state=idle
+about=
 if [[ -n $2 ]]; then
     talk=$2
     name_file
+    about=$(grep -o -m1 '"UserMessage".*"text":"[^"]*"' "$file" | sed 's/.*"text":"//; s/"$//')
 fi
 report idle
-topic ""
+topic "$about"
 while read -r word words; do
     case $word in
     ask)
@@ -68,7 +71,7 @@ while read -r word words; do
         if [[ $who = codex ]]; then
             event '{"type":"task_started"}'
             item UserMessage "$words"
-            topic "$words"
+            topic "${about:=$words}"
         else
             line "{\"type\":\"USER_INPUT\",\"status\":\"DONE\",\"created_at\":\"$(date -u +%FT%TZ)\",\"content\":\"$words\"}"
         fi
@@ -83,9 +86,19 @@ while read -r word words; do
         state=done
         report done
         ;;
+    permission)
+        # It asks in the middle of a turn, and its title says only that.
+        report blocked
+        [[ $who = codex ]] && printf '\e]0;[ ! ] Action Required | %s\a' "$place"
+        ;;
+    allowed)
+        report working
+        [[ $who = codex ]] && topic "$about"
+        ;;
     title)
         [[ $who = codex ]] && printf '{"id":"%s","thread_name":"%s"}\n' "$talk" "$words" >> "$home/session_index.jsonl"
-        topic "$words"
+        about=$words
+        topic "$about"
         ;;
     used)
         read -r tokens five week <<< "$words"
@@ -94,6 +107,7 @@ while read -r word words; do
         ;;
     new)
         talk=
+        about=
         state=idle
         exec 9>&-
         report idle
