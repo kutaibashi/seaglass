@@ -50,10 +50,12 @@ tools/check-package.sh                      # the package, without installing it
 tools/hidden-screen.sh picture.png          # a picture from a hidden KDE screen
 build/app/figures BIG-TEXT-FILE             # speed; run it on the real screen
 tools/check-claude.sh FOLDER                # the real Claude Code, in a folder it already trusts
+tools/check-chats.sh FOLDER                 # the real Codex and Antigravity, in a folder both already trust
 tools/long-test.sh FOLDER                   # eight hours with six sessions, on a hidden screen
 ```
 
 `tools/check-claude.sh` asks five short questions on the cheapest model and never approves anything.
+`tools/check-chats.sh` asks each of the two one short question. These conversations stay among yours.
 
 ## What a change needs
 
