@@ -904,6 +904,14 @@ The reply as a page, the last reply copied, and the list of what one asked
 After a restart one press goes on with it
     core bridge desk::codex_and_antigravity_are_offered_again
     core projects layout::a_conversation_from_before_is_one_with_claude
+The search finds them and "Earlier" lists them, each with the mark of its program
+    core bridge library::chats_with_the_others_are_found_and_their_runs_behind_them
+    core bridge library::what_was_typed_in_antigravity_is_a_chat
+    core bridge library::what_is_packed_later_stands_there_once
+    core find store::a_file_from_before_has_only_claude
+What another AI or a command asked stands behind the chats, says so, and opens as a page
+    core find store::calls_come_behind_all_chats
+    window palette aCallStandsBehindTheChatsAndIsRead
 Below the projects stands how much of the limits of each program is used, and how old that is
     core talks limits
     core bridge limits

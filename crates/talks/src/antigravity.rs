@@ -1,12 +1,13 @@
 //! Conversations of Antigravity.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use claude::{Deed, seconds};
 use serde_json::Value;
 
 use crate::reader::Open;
-use crate::{Did, Piece, Talk, file_name};
+use crate::{Did, Piece, Talk, Typed, file_name};
 
 /// Around what it was asked. Behind it stand facts for the program.
 const QUESTION: (&str, &str) = ("<USER_REQUEST>", "</USER_REQUEST>");
@@ -41,17 +42,63 @@ pub(crate) fn all(home: &Path) -> Vec<(String, PathBuf)> {
 
 /// It lists what a person typed, with the time in milliseconds. The first message
 /// has no conversation yet.
-pub(crate) fn typed_first(home: &Path) -> Vec<i64> {
+pub(crate) fn typed(home: &Path) -> Vec<Typed> {
     let lines = std::fs::read(home.join("history.jsonl")).unwrap_or_default();
     let lines = lines.split(|byte| *byte == b'\n');
     lines
         .filter_map(|line| {
             let line: Value = serde_json::from_slice(line).ok()?;
-            let is_first = line["conversationId"].is_null();
-            line["timestamp"].as_i64().filter(|_| is_first)
+            let folder = line["workspace"].as_str().map(PathBuf::from);
+            Some(Typed {
+                at: line["timestamp"].as_i64()? / 1000,
+                conversation: line["conversationId"].as_str().map(str::to_owned),
+                folder: folder.filter(|folder| folder.is_absolute()),
+            })
         })
-        .map(|at| at / 1000)
         .collect()
+}
+
+/// Each has a small file with its title: `title:"…"`.
+pub(crate) fn titles(home: &Path) -> HashMap<String, String> {
+    let files = std::fs::read_dir(home.join("annotations"));
+    let files = files.into_iter().flatten().flatten();
+    files
+        .filter_map(|file| {
+            let id = file
+                .file_name()
+                .to_str()?
+                .strip_suffix(".pbtxt")?
+                .to_owned();
+            let text = std::fs::read_to_string(file.path()).ok()?;
+            let title = text.lines().find_map(|line| {
+                let words = line.trim().strip_prefix("title:")?.trim();
+                words.strip_prefix('"')?.strip_suffix('"')
+            })?;
+            let title = unquoted(title)?.trim().to_owned();
+            (!title.is_empty()).then_some((id, title))
+        })
+        .collect()
+}
+
+/// The bytes that are no plain letters may stand there as `\330`.
+fn unquoted(text: &str) -> Option<String> {
+    let mut bytes = Vec::with_capacity(text.len());
+    let mut rest = text.bytes();
+    while let Some(byte) = rest.next() {
+        if byte != b'\\' {
+            bytes.push(byte);
+            continue;
+        }
+        bytes.push(match rest.next()? {
+            b'n' | b't' | b'r' => b' ',
+            first @ b'0'..=b'3' => {
+                let digit = |byte: u8| matches!(byte, b'0'..=b'7').then(|| byte - b'0');
+                (first - b'0') * 64 + digit(rest.next()?)? * 8 + digit(rest.next()?)?
+            }
+            other => other,
+        });
+    }
+    String::from_utf8(bytes).ok()
 }
 
 /// The same for what is in front now.
@@ -306,7 +353,8 @@ mod tests {
     #[test]
     fn what_a_person_typed_first_is_told_by_its_time() {
         let home = tempfile::tempdir().expect("a folder");
-        assert!(super::typed_first(home.path()).is_empty());
+        let first = || crate::typed_first(Assistant::Antigravity, home.path());
+        assert!(first().is_empty());
         let lines = [
             r#"{"display":"Hello","timestamp":1798797600123,"workspace":"/a"}"#,
             r#"{"display":"And?","timestamp":1798797700123,"conversationId":"x"}"#,
@@ -314,7 +362,33 @@ mod tests {
         ];
         let file = home.path().join("history.jsonl");
         std::fs::write(file, lines.join("\n")).expect("written");
-        assert_eq!(super::typed_first(home.path()), [1_798_797_600]);
+        assert_eq!(first(), [1_798_797_600]);
+        let typed = typed(home.path());
+        assert_eq!(typed[0].folder.as_deref(), Some(Path::new("/a")));
+        assert_eq!(typed[1].conversation.as_deref(), Some("x"));
+        assert_eq!(typed.len(), 2);
+    }
+
+    #[test]
+    fn its_titles_are_read_however_they_are_written() {
+        let home = tempfile::tempdir().expect("a folder");
+        assert!(titles(home.path()).is_empty());
+        let folder = home.path().join("annotations");
+        std::fs::create_dir(&folder).expect("a folder");
+        for (name, text) in [
+            ("a", r#"title:"The \"garden\" gate""#),
+            ("b", "pinned: true\ntitle: \"بوابة\"\n"),
+            ("c", r#"title:"\330\250\331\210""#),
+            ("d", r#"title:"broken \3"#),
+            ("e", "title:\"\""),
+        ] {
+            std::fs::write(folder.join(format!("{name}.pbtxt")), text).expect("written");
+        }
+        let titles = titles(home.path());
+        let title = |name: &str| titles.get(name).map(String::as_str);
+        assert_eq!(title("a"), Some(r#"The "garden" gate"#));
+        assert_eq!((title("b"), title("c")), (Some("بوابة"), Some("بو")));
+        assert_eq!(titles.len(), 3);
     }
 
     #[test]

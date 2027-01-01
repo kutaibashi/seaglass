@@ -220,11 +220,11 @@ fn work(shared: &Shared, asker: Option<Asker>, file: PathBuf) {
     }
 }
 
-/// What conversations are called, as far as their programs list that.
+/// What conversations are called, where their programs don't say it while they run.
 fn titles_of<'a>(talks: impl Iterator<Item = &'a Name>) -> HashMap<Name, String> {
     let mut lists: HashMap<(Assistant, &Path), HashMap<String, String>> = HashMap::new();
     let mut found = HashMap::new();
-    for talk in talks {
+    for talk in talks.filter(|talk| talk.assistant == Assistant::Codex) {
         let list = lists.entry((talk.assistant, &talk.home));
         let list = list.or_insert_with(|| titles(talk.assistant, &talk.home));
         if let Some(title) = list.get(&talk.id) {

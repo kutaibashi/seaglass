@@ -85,6 +85,24 @@ public:
                      m_home.read("data/seaglass/calls") + line({{"turns", QJsonArray{called, QJsonArray{QJsonArray{m_now - 100, true}}}}}));
     }
 
+    /// Conversations of the person's own with both, and a command that asked Codex.
+    void chats() const
+    {
+        const QString harbor = m_home.path("Harbor");
+        begun(31, false, harbor, m_now - 5400, told("رتّب أعمدة جدول المد والجزر", "Put the columns of the tide table in order"),
+              told("رتّبت الأعمدة: الوقت، ثم الارتفاع، ثم المحطة.", "The columns are in order: time, height, station."));
+        begun(32, true, harbor, m_now - 4800, told("راجع جدول المد والجزر", "Check the tide table"),
+              told("الجدول سليم.", "The table is right."));
+        const QString question = told("اقترح عنوانًا لصفحة المد والجزر", "Find a title for the page about tides");
+        m_home.write("home/.gemini/antigravity-cli/history.jsonl",
+                     line({{"display", question}, {"timestamp", (m_now - 3000) * 1000}, {"workspace", harbor}, {"conversationId", idOf(33)}}));
+        m_home.write((QByteArray("home/.gemini/antigravity-cli/brain/") + idOf(33).toUtf8() + "/.system_generated/logs/transcript_full.jsonl").constData(),
+                     line({{"step_index", 1}, {"type", "USER_INPUT"}, {"status", "DONE"}, {"created_at", at(m_now - 3000)},
+                           {"content", QStringLiteral("<USER_REQUEST>\n%1\n</USER_REQUEST>").arg(question)}})
+                         + line({{"step_index", 2}, {"type", "PLANNER_RESPONSE"}, {"status", "DONE"}, {"created_at", at(m_now - 2980)},
+                                 {"content", told("«المد والجزر هذا الأسبوع» واضح وقصير.", "“Tides this week” is short and clear.")}}));
+    }
+
 private:
     static constexpr const char *Main = "00000000-0000-4000-8000-0000000000a1";
 
@@ -130,6 +148,14 @@ private:
         if (!runs)
             event(began + lasted, {{"type", "task_complete"}, {"last_agent_message", answer}});
         return lines;
+    }
+
+    /// A conversation with Codex that no AI asked for.
+    void begun(int number, bool byCommand, const QString &folder, qint64 began, const QString &question, const QString &answer) const
+    {
+        const QJsonObject from{{"cwd", folder}, {"source", byCommand ? "exec" : "vscode"}, {"originator", byCommand ? "codex_exec" : "codex-tui"}};
+        m_home.write((QByteArray("home/.codex/sessions/2027/01/01/rollout-2027-01-01T10-00-00-") + idOf(number).toUtf8() + ".jsonl").constData(),
+                     line({{"timestamp", at(began)}, {"type", "session_meta"}, {"payload", from}}) + talk(began, 40, question, {}, answer, false));
     }
 
     void codex(int number, const char *by, qint64 began, qint64 lasted, const QString &question,

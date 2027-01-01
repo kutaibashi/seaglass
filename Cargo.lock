@@ -127,6 +127,7 @@ dependencies = [
  "processes",
  "projects",
  "pulldown-cmark",
+ "ruzstd",
  "settings",
  "talks",
  "tempfile",

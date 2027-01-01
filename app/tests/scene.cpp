@@ -224,6 +224,8 @@ int main(int argc, char *argv[])
         home.write("data/seaglass/updates.json", "{\"seen\":\"0.2.2\"}");
     if (wishes.contains(QStringLiteral("calls")) || wishes.contains(QStringLiteral("call")))
         SceneCalls(home, wishes.contains(QStringLiteral("english"))).save();
+    if (wishes.contains(QStringLiteral("others")))
+        SceneCalls(home, wishes.contains(QStringLiteral("english"))).chats();
     if (wishes.contains(QStringLiteral("own")))
         SceneCalls(home, wishes.contains(QStringLiteral("english"))).goOn();
     const Desk desk;

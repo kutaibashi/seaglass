@@ -8,7 +8,7 @@ use memchr::memmem;
 use serde_json::Value;
 
 use crate::reader::Open;
-use crate::{By, Did, Piece, Talk, file_name};
+use crate::{By, Did, Piece, Talk, Typed, file_name};
 
 /// The length of its names.
 const NAME: usize = 36;
@@ -81,6 +81,22 @@ pub(crate) fn titles(home: &Path) -> HashMap<String, String> {
             Some((word("id")?, word("thread_name")?))
         })
         .filter(|(_, title)| !title.is_empty())
+        .collect()
+}
+
+/// It lists what a person typed. What a command was given isn't in there.
+pub(crate) fn typed(home: &Path) -> Vec<Typed> {
+    let lines = std::fs::read(home.join("history.jsonl")).unwrap_or_default();
+    let lines = lines.split(|byte| *byte == b'\n');
+    lines
+        .filter_map(|line| {
+            let line: Value = serde_json::from_slice(line).ok()?;
+            Some(Typed {
+                at: line["ts"].as_i64()?,
+                conversation: Some(line["session_id"].as_str()?.to_owned()),
+                folder: None,
+            })
+        })
         .collect()
 }
 

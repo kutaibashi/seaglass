@@ -1239,6 +1239,10 @@ For programs in a session, if the settings allow it:
         <translation>الملفات</translation>
     </message>
     <message>
+        <source>call</source>
+        <translation>استدعاء</translation>
+    </message>
+    <message>
         <source>Needs you</source>
         <translation>بانتظارك</translation>
     </message>
@@ -1365,6 +1369,14 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Delete it</source>
         <translation>حذفه</translation>
+    </message>
+    <message>
+        <source>Program</source>
+        <translation>البرنامج</translation>
+    </message>
+    <message>
+        <source>Read it</source>
+        <translation>قراءتها</translation>
     </message>
     <message>
         <source>Go on with it</source>

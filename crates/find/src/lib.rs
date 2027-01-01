@@ -6,4 +6,4 @@ mod store;
 
 pub use fold::{Folded, Phrase, Rank, Wanted, fold};
 pub use sought::Sought;
-pub use store::{Excerpt, News, Ran, RanFound, Said, Source, Store, TalkFound};
+pub use store::{Excerpt, Kind, News, Ran, RanFound, Said, Source, Store, TalkFound};

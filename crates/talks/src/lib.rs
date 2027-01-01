@@ -118,24 +118,48 @@ pub fn saved(assistant: Assistant, home: &Path) -> Vec<(Name, Saved)> {
     .collect()
 }
 
-/// What a program calls its conversations, where it keeps a list of that. The
-/// others tell it while they run, or in the conversation itself.
+/// What a program calls its conversations. Claude Code tells it in the conversation
+/// itself.
 #[must_use]
 pub fn titles(assistant: Assistant, home: &Path) -> HashMap<String, String> {
     match assistant {
         Assistant::Codex => codex::titles(home),
+        Assistant::Antigravity => antigravity::titles(home),
         _ => HashMap::new(),
     }
 }
 
-/// When a person began a conversation at a prompt, each time in seconds since
-/// 1970. Only Antigravity keeps a list of them.
+/// Something that a person typed at the prompt of a program.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Typed {
+    /// When, in seconds since 1970.
+    pub at: i64,
+    /// In which conversation. Antigravity doesn't tell it of the first message.
+    pub conversation: Option<String>,
+    /// Where the program ran, if it tells.
+    pub folder: Option<PathBuf>,
+}
+
+/// What a person typed at the prompts of a program. Claude Code isn't asked.
 #[must_use]
-pub fn typed_first(assistant: Assistant, home: &Path) -> Vec<i64> {
+pub fn typed(assistant: Assistant, home: &Path) -> Vec<Typed> {
     match assistant {
-        Assistant::Antigravity => antigravity::typed_first(home),
+        Assistant::Codex => codex::typed(home),
+        Assistant::Antigravity => antigravity::typed(home),
         _ => Vec::new(),
     }
+}
+
+/// When a person began a conversation at a prompt, each time in seconds since
+/// 1970. Only Antigravity tells which messages were the first.
+#[must_use]
+pub fn typed_first(assistant: Assistant, home: &Path) -> Vec<i64> {
+    if assistant != Assistant::Antigravity {
+        return Vec::new();
+    }
+    let typed = antigravity::typed(home).into_iter();
+    let first = typed.filter(|typed| typed.conversation.is_none());
+    first.map(|typed| typed.at).collect()
 }
 
 /// The conversation that a file belongs to which a program holds open.

@@ -568,4 +568,18 @@ mod tests {
         assert_eq!(titled.get(ID).map(String::as_str), Some("Count to one"));
         assert_eq!(titled.len(), 1);
     }
+
+    #[test]
+    fn codex_lists_what_was_typed() {
+        let room = Room::new();
+        let listed = || crate::typed(Assistant::Codex, room.home.path());
+        assert!(listed().is_empty());
+        let lines = format!(r#"{{"session_id":"{ID}","ts":1798797600,"text":"One?"}}"#);
+        let file = room.home.path().join("history.jsonl");
+        std::fs::write(file, lines + "\n{ broken\n").expect("written");
+        let listed = listed();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].at, 1_798_797_600);
+        assert_eq!(listed[0].conversation.as_deref(), Some(ID));
+    }
 }

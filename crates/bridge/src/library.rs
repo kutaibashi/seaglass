@@ -1,4 +1,4 @@
-//! Finds conversations and commands. A thread of its own reads what Claude Code
+//! Finds conversations and commands. A thread of its own reads what the AI programs
 //! saved, bit by bit, and answers searches in between.
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -6,12 +6,15 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use arabic::letters::is_mark;
 use arabic::side::{Hint, Side, side};
-use claude::{Saved, Speaker, accounts, conversations, read_from};
-use find::{News, Ran, RanFound, Rank, Said, Source, Store, TalkFound, Wanted, fold};
+use assistants::Assistant;
+use calls::typed_in;
+use claude::{Saved, accounts};
+use find::{Kind, News, Ran, RanFound, Rank, Said, Source, Store, TalkFound, Wanted, fold};
+use talks::{By, Name, Part, Piece, read_from, saved, titles, typed, usual_home};
 
 use crate::ffi::{Fit, Span};
 use crate::files::{completed, listed};
@@ -25,6 +28,31 @@ const SOON: Duration = Duration::from_secs(1);
 const AGAIN: Duration = Duration::from_secs(60);
 /// How often an open search is answered anew while it learns.
 const FRESHEN: Duration = Duration::from_millis(500);
+
+/// Antigravity may write whole texts beside the shortened ones so much later, in
+/// seconds.
+const WHOLE: u64 = 10 * 60;
+
+/// How the search names a conversation.
+pub(crate) fn source_of(name: &Name) -> Source {
+    Source {
+        assistant: match name.assistant {
+            Assistant::Claude => String::new(),
+            other => other.command().to_owned(),
+        },
+        account: name.home.clone(),
+        conversation: name.id.clone(),
+    }
+}
+
+/// The one that the search knows so.
+pub(crate) fn name_of_source(source: &Source) -> Option<Name> {
+    let assistant = match &*source.assistant {
+        "" => Assistant::Claude,
+        command => Assistant::of_command(command)?,
+    };
+    Name::new(assistant, source.account.clone(), &source.conversation)
+}
 
 /// The answer to a search.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -101,8 +129,8 @@ struct Wishes {
     ran: Vec<Ran>,
     learn: bool,
     clear: bool,
-    /// What is not among the newest.
-    without: Option<HashSet<Source>>,
+    /// The conversations that were called.
+    calls: Option<HashSet<Source>>,
     over: bool,
 }
 
@@ -128,6 +156,9 @@ fn work(shared: &Shared, file: &Path, home: &Path) {
         store: Store::open(file),
         home: home.to_owned(),
         queue: VecDeque::new(),
+        typed: HashMap::new(),
+        titles: HashMap::new(),
+        calls: HashSet::new(),
         looked: Instant::now(),
         files: None,
     };
@@ -138,7 +169,6 @@ fn work(shared: &Shared, file: &Path, home: &Path) {
     // Whether an answer would be another one now, and the newest conversations.
     let mut stale = false;
     let mut moved = true;
-    let mut without = HashSet::new();
     loop {
         // What was read before is told before it waits.
         let wishes = shared.next(moved || !reader.queue.is_empty(), AGAIN);
@@ -151,9 +181,10 @@ fn work(shared: &Shared, file: &Path, home: &Path) {
             stale = true;
             moved = true;
         }
-        if let Some(others) = wishes.without {
-            without = others;
+        if let Some(calls) = wishes.calls {
+            reader.calls = calls;
             moved = true;
+            stale = true;
         }
         for ran in wishes.ran {
             reader.store.ran(ran);
@@ -165,9 +196,9 @@ fn work(shared: &Shared, file: &Path, home: &Path) {
         }
         let since = reader.looked.elapsed();
         if since >= AGAIN || wishes.clear || (wishes.learn && since >= SOON) {
-            let forgot = reader.look();
-            stale |= forgot;
-            moved |= forgot;
+            let changed = reader.look();
+            stale |= changed;
+            moved |= changed;
         }
         if wishes.rest {
             open = None;
@@ -183,7 +214,7 @@ fn work(shared: &Shared, file: &Path, home: &Path) {
             moved = true;
         }
         if moved && reader.queue.is_empty() {
-            let newest = reader.store.latest_without(&without, NEWEST);
+            let newest = reader.store.latest(&reader.calls, NEWEST);
             *lock(&shared.newest) = newest;
             moved = false;
         }
@@ -205,7 +236,12 @@ fn work(shared: &Shared, file: &Path, home: &Path) {
 struct Reader {
     store: Store,
     home: PathBuf,
-    queue: VecDeque<(Source, Saved)>,
+    queue: VecDeque<(Name, Saved)>,
+    /// What the person typed in the programs that list it.
+    typed: HashMap<Assistant, Vec<talks::Typed>>,
+    titles: HashMap<Source, String>,
+    /// The conversations that were called.
+    calls: HashSet<Source>,
     /// When it last looked for new things.
     looked: Instant,
     files: Option<Files>,
@@ -248,67 +284,152 @@ impl Reader {
     }
 
     /// Looks for conversations that are new, longer or gone. Returns whether
-    /// one was forgotten.
+    /// one was forgotten or has another title.
     fn look(&mut self) -> bool {
         self.looked = Instant::now();
-        let mut there: HashMap<Source, Saved> = HashMap::new();
+        let mut there: HashMap<Source, (Name, Saved)> = HashMap::new();
+        let mut take = |name: Name, saved: Saved| {
+            let source = source_of(&name);
+            // A project that was moved may have left a shorter copy behind.
+            let known = there.get(&source).map_or(0, |(_, known)| known.size);
+            if saved.size >= known {
+                there.insert(source, (name, saved));
+            }
+        };
         for account in accounts(&self.home) {
-            for saved in conversations(&account) {
-                let source = Source {
-                    account: account.clone(),
-                    conversation: saved.id.clone(),
-                };
-                // A project that was moved may have left a shorter copy behind.
-                let known = there.get(&source).map_or(0, |known| known.size);
-                if saved.size >= known {
-                    there.insert(source, saved);
+            for (name, saved) in saved(Assistant::Claude, &account) {
+                take(name, saved);
+            }
+        }
+        self.titles.clear();
+        for assistant in [Assistant::Codex, Assistant::Antigravity] {
+            let Some(home) = usual_home(assistant, &self.home) else {
+                continue;
+            };
+            self.typed.insert(assistant, typed(assistant, &home));
+            for (id, title) in titles(assistant, &home) {
+                if let Some(name) = Name::new(assistant, home.clone(), &id) {
+                    self.titles.insert(source_of(&name), title);
+                }
+            }
+            for (name, saved) in saved(assistant, &home) {
+                if !will_be_whole(&saved) {
+                    take(name, saved);
                 }
             }
         }
         let is_gone = |source: &&Source| {
             let read = self.store.place(source).map_or(0, |(read, _)| read);
-            there.get(source).is_none_or(|saved| saved.size < read)
+            (there.get(source)).is_none_or(|(_, saved)| saved.size < read)
         };
         let gone: Vec<_> = self.store.sources().filter(is_gone).cloned().collect();
         for source in &gone {
             self.store.forget(source);
         }
         let mut queue: Vec<_> = (there.into_iter())
-            .filter(|(source, saved)| {
+            .filter(|(source, (_, saved))| {
                 let place = self.store.place(source);
                 place.is_none_or(|(read, _)| read < saved.size)
             })
+            .map(|(_, it)| it)
             .collect();
         queue.sort_unstable_by_key(|(_, saved)| std::cmp::Reverse(saved.changed));
         self.queue = queue.into();
-        !gone.is_empty()
+        self.take_titles() || !gone.is_empty()
+    }
+
+    /// A title may come after the last words. Returns whether there was one.
+    fn take_titles(&mut self) -> bool {
+        let is_other = |(source, title): &(&Source, &String)| {
+            let known = self.store.known_as(source);
+            known.is_some_and(|(_, known)| known != Some(title))
+        };
+        let others = self.titles.iter().filter(is_other);
+        let others: Vec<_> = { others }
+            .filter_map(|(source, title)| {
+                let (read, changed) = self.store.place(source)?;
+                Some(News {
+                    source: source.clone(),
+                    kind: None,
+                    folder: None,
+                    title: Some(title.clone()),
+                    read,
+                    changed,
+                    said: Vec::new(),
+                })
+            })
+            .collect();
+        let many = others.len();
+        for news in others {
+            self.store.add(news);
+        }
+        many > 0
+    }
+
+    /// What a conversation is, and where it belongs, by what a part of it tells. Only
+    /// its beginning tells who began it.
+    fn place_of(&self, name: &Name, part: &Part, first: bool) -> (Option<Kind>, Option<PathBuf>) {
+        if name.assistant == Assistant::Claude {
+            return (None, part.folder.clone());
+        }
+        if first && part.by == By::Itself {
+            return (Some(Kind::Helper), None);
+        }
+        let began = part.pieces.iter().find_map(|piece| match piece {
+            Piece::Asked(words) => Some(words.at),
+            _ => None,
+        });
+        let typed = self
+            .typed
+            .get(&name.assistant)
+            .map_or(&[][..], Vec::as_slice);
+        let typed = typed_in(typed, name, began.filter(|_| first));
+        let kind = match typed {
+            Some(_) => Some(Kind::Chat),
+            None if !first => None,
+            None if part.by == By::Person => Some(Kind::Chat),
+            None => Some(Kind::Run),
+        };
+        let folder = typed.and_then(|typed| typed.folder.clone());
+        (kind, part.folder.clone().or(folder))
     }
 
     /// Reads a piece of the next conversation. Returns whether it brought words.
     fn step(&mut self) -> bool {
-        let Some((source, saved)) = self.queue.front() else {
+        let Some((name, saved)) = self.queue.front() else {
             return false;
         };
-        let begin = self.store.place(source).map_or(0, |(read, _)| read);
-        let part = read_from(&saved.file, begin, STEP).unwrap_or_default();
+        let source = source_of(name);
+        let begin = self.store.place(&source).map_or(0, |(read, _)| read);
+        let part = read_from(name, &saved.file, begin, STEP).unwrap_or_default();
         if part.read <= begin {
             // Its last line is being written, or it can't be read.
             self.queue.pop_front();
             return false;
         }
+        let (kind, folder) = self.place_of(name, &part, begin == 0);
+        let known = self.store.known_as(&source);
+        let is_helper = kind.or(known.map(|(kind, _)| kind)) == Some(Kind::Helper);
+        let said = part.pieces.into_iter().filter_map(|piece| {
+            let (by_person, words) = match piece {
+                Piece::Asked(words) => (true, words),
+                Piece::Said(words) => (false, words),
+                Piece::Did(_) => return None,
+            };
+            (!is_helper).then_some(Said {
+                by_person,
+                at: words.at,
+                text: words.text,
+            })
+        });
         let news = News {
-            source: source.clone(),
-            folder: part.folder,
-            title: part.title,
+            kind,
+            folder,
+            title: part.title.or_else(|| self.titles.get(&source).cloned()),
             read: part.read,
             changed: saved.changed,
-            said: (part.pieces.into_iter())
-                .map(|piece| Said {
-                    by_person: piece.by == Speaker::Person,
-                    at: piece.at,
-                    text: piece.text,
-                })
-                .collect(),
+            said: said.collect(),
+            source,
         };
         let brought = !news.said.is_empty() || news.title.is_some();
         if part.read >= saved.size {
@@ -399,7 +520,7 @@ impl Reader {
         // Signs that nothing can be found by find nothing.
         if wanted.is_some() || text.trim().is_empty() {
             let wanted = wanted.as_ref();
-            (found.talks, found.talks_many) = self.store.talks_counted(wanted, *most);
+            (found.talks, found.talks_many) = self.store.talks(wanted, &self.calls, *most);
             (found.commands, found.commands_many) = self.store.commands_counted(wanted, *most);
         }
         if let (Some(wanted), Some(files)) = (&wanted, &self.files)
@@ -410,6 +531,15 @@ impl Reader {
         }
         found
     }
+}
+
+/// Of some conversations there are only shortened texts at first.
+fn will_be_whole(saved: &Saved) -> bool {
+    let is_short = saved.file.ends_with("transcript.jsonl");
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    let now = now.map_or(0, |now| now.as_secs());
+    let changed = u64::try_from(saved.changed).unwrap_or_default();
+    is_short && now.saturating_sub(changed) < WHOLE
 }
 
 impl Shared {
@@ -432,7 +562,7 @@ impl Wishes {
             || !self.ran.is_empty()
             || self.learn
             || self.clear
-            || self.without.is_some()
+            || self.calls.is_some()
             || self.over
     }
 }
@@ -510,9 +640,10 @@ impl Library {
         self.ask(|wishes| wishes.clear = true);
     }
 
-    /// Leaves these out of the newest. They can still be searched.
-    pub(crate) fn leave_out(&self, others: HashSet<Source>) {
-        self.ask(|wishes| wishes.without = Some(others));
+    /// Says which were called. They are not among the newest, and a search finds
+    /// them behind the chats.
+    pub(crate) fn know_calls(&self, calls: HashSet<Source>) {
+        self.ask(|wishes| wishes.calls = Some(calls));
     }
 
     /// The conversations that changed last, the newest first. Nothing until all
@@ -791,10 +922,11 @@ mod tests {
             }
         });
         let others = (0..NEWEST + 5).map(|number| Source {
+            assistant: String::new(),
             account: room.folder.path().join(".claude"),
             conversation: id(number),
         });
-        room.library.leave_out(others.collect());
+        room.library.know_calls(others.collect());
         let begin = Instant::now();
         let newest = loop {
             let newest = room.library.newest();
@@ -805,6 +937,147 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         };
         assert_eq!(newest[0].source.conversation, ONE);
+    }
+
+    /// A conversation with Codex that was begun from somewhere.
+    fn codex(home: &Path, name: &str, from: (&str, &str), text: &str) -> PathBuf {
+        let folder = home.join(".codex/sessions/2027/01/01");
+        std::fs::create_dir_all(&folder).expect("made");
+        let file = folder.join(format!("rollout-2027-01-01T10-00-00-{name}.jsonl"));
+        let line = |kind: &str, payload: &str| {
+            format!(
+                r#"{{"timestamp":"2027-01-01T10:00:00.000Z","type":"{kind}","payload":{payload}}}"#
+            ) + "\n"
+        };
+        let (source, originator) = from;
+        let begin =
+            format!(r#"{{"cwd":"/home/me/موقعي","source":{source},"originator":"{originator}"}}"#);
+        let said = line("session_meta", &begin) + &line("event_msg", &spoken(text));
+        std::fs::write(&file, said).expect("written");
+        file
+    }
+
+    fn spoken(text: &str) -> String {
+        format!(
+            r#"{{"type":"item_completed","item":{{"type":"UserMessage","content":[{{"type":"text","text":"{text}"}}]}}}}"#
+        )
+    }
+
+    fn agy(home: &Path, name: &str, text: &str) -> PathBuf {
+        let folder = home
+            .join(".gemini/antigravity-cli/brain")
+            .join(name)
+            .join(".system_generated/logs");
+        std::fs::create_dir_all(&folder).expect("made");
+        let file = folder.join("transcript_full.jsonl");
+        let line = format!(
+            r#"{{"type":"USER_INPUT","status":"DONE","created_at":"2027-01-01T10:00:00Z","content":"{text}"}}"#
+        );
+        std::fs::write(&file, line + "\n").expect("written");
+        file
+    }
+
+    impl Room {
+        /// The newest, once they are as wanted.
+        fn newest(&self, wanted: &[&str]) -> Vec<TalkFound> {
+            let begin = Instant::now();
+            loop {
+                let newest = self.library.newest();
+                let names = newest.iter().map(|talk| &*talk.source.conversation);
+                let names: Vec<_> = names.collect();
+                if names == wanted {
+                    return newest;
+                }
+                assert!(begin.elapsed() < LIMIT, "{names:?}");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
+    }
+
+    #[test]
+    fn chats_with_the_others_are_found_and_their_runs_behind_them() {
+        const RUN: &str = "3f2b8c1e-0000-4000-8000-000000000003";
+        const HELPER: &str = "3f2b8c1e-0000-4000-8000-000000000004";
+        let mut room = Room::new(|home| {
+            codex(home, ONE, (r#""vscode""#, "codex-tui"), "Mend the gate");
+            codex(home, RUN, (r#""exec""#, "codex_exec"), "the gate");
+            let helper = (r#"{"subagent":{}}"#, "codex-tui");
+            codex(home, HELPER, helper, "the gate");
+        });
+        let found = room.until("the gate", |found| {
+            !found.learning && found.talks.len() == 2
+        });
+        let found: Vec<_> = { found.talks.iter() }
+            .map(|talk| (&*talk.source.conversation, talk.is_call))
+            .collect();
+        assert_eq!(found, [(ONE, false), (RUN, true)]);
+        let chat = &room.newest(&[ONE])[0];
+        assert_eq!(chat.source.assistant, "codex");
+        assert_eq!(chat.folder, Path::new("/home/me/موقعي"));
+        assert_eq!(chat.title.text, "Mend the gate");
+        // The title comes later than the words.
+        let home = room.folder.path().to_owned();
+        let index = format!(r#"{{"id":"{ONE}","thread_name":"The garden gate"}}"#);
+        std::fs::write(home.join(".codex/session_index.jsonl"), index).expect("written");
+        room.until("garden", |found| found.talks.len() == 1);
+        assert_eq!(room.newest(&[ONE])[0].title.text, "The garden gate");
+        // The person goes on with the run.
+        let typed = format!(r#"{{"session_id":"{RUN}","ts":5,"text":"x"}}"#);
+        std::fs::write(home.join(".codex/history.jsonl"), typed).expect("written");
+        let file = home.join(format!(
+            ".codex/sessions/2027/01/01/rollout-2027-01-01T10-00-00-{RUN}.jsonl"
+        ));
+        let mut known = std::fs::read_to_string(&file).expect("read");
+        known += &format!(
+            "{{\"timestamp\":\"2027-01-01T11:00:00Z\",\"type\":\"event_msg\",\"payload\":{}}}\n",
+            spoken("And the fence?")
+        );
+        std::fs::write(&file, known).expect("written");
+        let found = room.until("the fence", |found| found.talks.len() == 1);
+        assert!(!found.talks[0].is_call);
+    }
+
+    #[test]
+    fn what_was_typed_in_antigravity_is_a_chat() {
+        let mut room = Room::new(|home| {
+            agy(home, ONE, "Mend the gate");
+            agy(home, TWO, "the gate");
+            let typed = [
+                // One that a command was asked doesn't stand there.
+                r#"{"display":"x","timestamp":5000,"workspace":"/other"}"#.to_owned(),
+                format!(
+                    r#"{{"display":"x","timestamp":6000,"workspace":"/garden","conversationId":"{ONE}"}}"#
+                ),
+            ];
+            let history = home.join(".gemini/antigravity-cli/history.jsonl");
+            std::fs::write(history, typed.join("\n")).expect("written");
+        });
+        let found = room.until("the gate", |found| {
+            !found.learning && found.talks.len() == 2
+        });
+        assert!(!found.talks[0].is_call && found.talks[1].is_call);
+        assert_eq!(found.talks[0].folder, Path::new("/garden"));
+        assert_eq!(found.talks[1].folder, Path::new(""));
+        assert_eq!(room.newest(&[ONE])[0].source.assistant, "agy");
+    }
+
+    #[test]
+    fn what_is_packed_later_stands_there_once() {
+        let mut room = Room::new(|home| {
+            codex(home, ONE, (r#""vscode""#, "codex-tui"), "Mend the gate");
+        });
+        assert_eq!(room.talks("gate"), [ONE]);
+        let plain = (room.folder.path()).join(format!(
+            ".codex/sessions/2027/01/01/rollout-2027-01-01T10-00-00-{ONE}.jsonl"
+        ));
+        let text = std::fs::read(&plain).expect("read");
+        let level = ruzstd::encoding::CompressionLevel::Fastest;
+        let packed = ruzstd::encoding::compress_to_vec(&*text, level);
+        std::fs::write(plain.with_extension("jsonl.zst"), &packed).expect("written");
+        std::fs::remove_file(&plain).expect("removed");
+        let mut room = room.again();
+        room.newest(&[ONE]);
+        assert_eq!(room.talks("gate"), [ONE]);
     }
 
     #[test]

@@ -44,7 +44,7 @@ use crate::ffi::{
 use crate::fixes::{Fix, FixKind, fix_for};
 use crate::guide::{Outcome, guide, lessons_of};
 use crate::learned::Learned;
-use crate::library::{Library, Sought, Typed, spans};
+use crate::library::{Library, Sought, Typed, name_of_source, source_of, spans};
 use crate::limits::{Askers, Meters, Shares};
 use crate::message::{InputBox, Message, Next, Why};
 use crate::moving::{Places, sockets};
@@ -2320,6 +2320,7 @@ impl Desk {
         let named = named.filter_map(|talk| Some((name_of_source(&talk.source)?, talk)));
         let talks = named.map(|(name, talk)| TalkData {
             session: self.where_it_runs(&name).map_or(0, |id| id.0),
+            is_call: talk.is_call,
             name: data_of(&name),
             folder: text(&talk.folder),
             title: spans(&talk.title.text, &talk.title.marks),
@@ -2703,16 +2704,7 @@ impl Desk {
             && calls.called != self.calls.called
         {
             // They would push closed chats out of the newest.
-            let called = calls.called.iter();
-            let called = called.filter(|name| name.assistant == Assistant::Claude);
-            library.leave_out(
-                called
-                    .map(|name| find::Source {
-                        account: name.home.clone(),
-                        conversation: name.id.clone(),
-                    })
-                    .collect(),
-            );
+            library.know_calls(calls.called.iter().map(source_of).collect());
         }
         self.calls = calls;
         changed
@@ -3248,15 +3240,6 @@ fn name_of_saved(talk: &Conversation) -> Option<Name> {
         command => Assistant::of_command(command)?,
     };
     Name::new(assistant, talk.account.clone(), &talk.id)
-}
-
-/// One that the search knows.
-fn name_of_source(source: &find::Source) -> Option<Name> {
-    Name::new(
-        Assistant::Claude,
-        source.account.clone(),
-        &source.conversation,
-    )
 }
 
 /// Writes a file whole or not at all. A link stays a link, and who may read it

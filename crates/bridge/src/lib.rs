@@ -959,6 +959,8 @@ mod ffi {
         at: i64,
         /// The session where it runs now, or 0.
         session: u32,
+        /// Another AI or a command asked there, not the person.
+        is_call: bool,
     }
 
     /// A command that fits a search. See `find::RanFound`.

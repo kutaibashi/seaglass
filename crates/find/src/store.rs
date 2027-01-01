@@ -25,16 +25,31 @@ const MOST_WASTE: usize = 1024 * 1024;
 /// One conversation of one account.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Source {
+    /// The command of its program, or empty for Claude Code.
+    pub assistant: String,
     /// The folder of the account.
     pub account: PathBuf,
     /// The name of the conversation.
     pub conversation: String,
 }
 
+/// What a conversation is to the person.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    /// The person talks there.
+    #[default]
+    Chat,
+    /// A command was given the question.
+    Run,
+    /// A helper that its program began. Nobody looks for it.
+    Helper,
+}
+
 /// One thing that was said.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Said {
-    /// By the person, not by Claude.
+    /// By the person, not by the AI.
     pub by_person: bool,
     /// When, in seconds since 1970.
     pub at: i64,
@@ -47,6 +62,8 @@ pub struct Said {
 pub struct News {
     /// Which one.
     pub source: Source,
+    /// What it is, if this part told.
+    pub kind: Option<Kind>,
     /// The folder it belongs to, if this part told.
     pub folder: Option<PathBuf>,
     /// What it is about, if this part told.
@@ -88,7 +105,9 @@ pub struct Excerpt {
 pub struct TalkFound {
     /// Which one.
     pub source: Source,
-    /// The folder it belongs to.
+    /// Another AI or a command asked there, not the person.
+    pub is_call: bool,
+    /// The folder it belongs to. Empty for a call where that is not known.
     pub folder: PathBuf,
     /// What it is about. Without a title, the first thing the person said.
     pub title: Excerpt,
@@ -134,6 +153,7 @@ type When = (i64, u64);
 
 #[derive(Debug, Default)]
 struct Talk {
+    kind: Kind,
     folder: PathBuf,
     title: Option<(String, String)>,
     read: u64,
@@ -152,8 +172,12 @@ struct Command {
 #[serde(rename_all = "snake_case")]
 enum Record<'a> {
     Talk {
+        #[serde(default, skip_serializing_if = "is_claude")]
+        assistant: Cow<'a, str>,
         account: Cow<'a, Path>,
         conversation: Cow<'a, str>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        kind: Option<Kind>,
         folder: Option<Cow<'a, Path>>,
         title: Option<Cow<'a, str>>,
         read: u64,
@@ -161,6 +185,8 @@ enum Record<'a> {
         said: Vec<(bool, i64, Cow<'a, str>)>,
     },
     Gone {
+        #[serde(default, skip_serializing_if = "is_claude")]
+        assistant: Cow<'a, str>,
         account: Cow<'a, Path>,
         conversation: Cow<'a, str>,
     },
@@ -174,6 +200,11 @@ enum Record<'a> {
     History {
         lines: Vec<Cow<'a, str>>,
     },
+}
+
+/// As it was written before there were others.
+fn is_claude(assistant: &str) -> bool {
+    assistant.is_empty()
 }
 
 impl Store {
@@ -212,6 +243,14 @@ impl Store {
         Some((talk.read, talk.changed))
     }
 
+    /// What a conversation is, and what it is called.
+    #[must_use]
+    pub fn known_as(&self, source: &Source) -> Option<(Kind, Option<&str>)> {
+        let talk = self.talks.get(source)?;
+        let title = talk.title.as_ref().map(|(title, _)| &**title);
+        Some((talk.kind, title))
+    }
+
     /// All conversations it knows.
     pub fn sources(&self) -> impl Iterator<Item = &Source> {
         self.talks.keys()
@@ -221,8 +260,10 @@ impl Store {
     pub fn add(&mut self, news: News) {
         let said = news.said.iter();
         let size = self.write(&Record::Talk {
+            assistant: Cow::Borrowed(&news.source.assistant),
             account: Cow::Borrowed(&news.source.account),
             conversation: Cow::Borrowed(&news.source.conversation),
+            kind: news.kind,
             folder: news.folder.as_deref().map(Cow::Borrowed),
             title: news.title.as_deref().map(Cow::Borrowed),
             read: news.read,
@@ -238,6 +279,7 @@ impl Store {
     /// Forgets a conversation.
     pub fn forget(&mut self, source: &Source) {
         self.write(&Record::Gone {
+            assistant: Cow::Borrowed(&source.assistant),
             account: Cow::Borrowed(&source.account),
             conversation: Cow::Borrowed(&source.conversation),
         });
@@ -288,51 +330,45 @@ impl Store {
         }
     }
 
-    /// The conversations that fit, the best first. Without a wish, the latest.
+    /// The latest chats of the person. `calls` are no chats, whatever else is known
+    /// of them.
     #[must_use]
-    pub fn talks(&self, wanted: Option<&Wanted>, most: usize) -> Vec<TalkFound> {
-        self.talks_counted(wanted, most).0
+    pub fn latest(&self, calls: &HashSet<Source>, most: usize) -> Vec<TalkFound> {
+        let (mut found, _) = self.talks(None, calls, most);
+        found.retain(|found| !found.is_call);
+        found
     }
 
-    /// The latest without some of them.
+    /// The conversations that fit, and how many there are in all. Chats come before
+    /// calls, and the best first. Without a wish, the latest.
     #[must_use]
-    pub fn latest_without(&self, without: &HashSet<Source>, most: usize) -> Vec<TalkFound> {
-        self.found(None, without, most).0
-    }
-
-    /// The same, and how many there are in all.
-    #[must_use]
-    pub fn talks_counted(&self, wanted: Option<&Wanted>, most: usize) -> (Vec<TalkFound>, usize) {
-        self.found(wanted, &HashSet::new(), most)
-    }
-
-    fn found(
+    pub fn talks(
         &self,
         wanted: Option<&Wanted>,
-        without: &HashSet<Source>,
+        calls: &HashSet<Source>,
         most: usize,
     ) -> (Vec<TalkFound>, usize) {
         let mut found: Vec<_> = self
             .talks
             .iter()
-            .filter(|(_, talk)| !talk.folder.as_os_str().is_empty())
-            .filter(|(source, _)| !without.contains(source))
+            .filter(|(source, talk)| talk.is_shown(source))
             .filter_map(|(source, talk)| {
                 let (rank, titled, said) = talk.fits(wanted)?;
-                Some((rank, !titled, Reverse(talk.changed), source, talk, said))
+                let is_call = talk.kind == Kind::Run || calls.contains(source);
+                let order = (is_call, rank, !titled, Reverse(talk.changed));
+                Some((order, source, talk, said))
             })
             .collect();
-        found.sort_unstable_by(|a, b| {
-            let name = |source: &Source| source.conversation.clone();
-            (a.0, a.1, a.2)
-                .cmp(&(b.0, b.1, b.2))
-                .then_with(|| name(a.3).cmp(&name(b.3)))
+        found.sort_unstable_by(|(one, source, ..), (other, its, ..)| {
+            let name = || source.conversation.cmp(&its.conversation);
+            one.cmp(other).then_with(name)
         });
         let many = found.len();
         found.truncate(most);
         let found = (found.into_iter())
-            .map(|(rank, _, at, source, talk, said)| TalkFound {
+            .map(|((is_call, rank, _, at), source, talk, said)| TalkFound {
                 source: source.clone(),
+                is_call,
                 folder: talk.folder.clone(),
                 title: Excerpt::of(talk.name(), wanted),
                 line: said.map_or_else(Excerpt::default, |said| Excerpt::of(&said.text, wanted)),
@@ -406,8 +442,10 @@ impl Store {
     fn apply(&mut self, record: Record<'_>, size: usize) {
         match record {
             Record::Talk {
+                assistant,
                 account,
                 conversation,
+                kind,
                 folder,
                 title,
                 read,
@@ -415,7 +453,9 @@ impl Store {
                 said,
             } => {
                 let news = News {
+                    kind,
                     source: Source {
+                        assistant: assistant.into_owned(),
                         account: account.into_owned(),
                         conversation: conversation.into_owned(),
                     },
@@ -435,9 +475,11 @@ impl Store {
                 self.learn(news, size);
             }
             Record::Gone {
+                assistant,
                 account,
                 conversation,
             } => self.unlearn(&Source {
+                assistant: assistant.into_owned(),
                 account: account.into_owned(),
                 conversation: conversation.into_owned(),
             }),
@@ -468,6 +510,7 @@ impl Store {
             self.waste += size.saturating_sub(words.sum());
         }
         let talk = self.talks.entry(news.source).or_default();
+        talk.kind = news.kind.unwrap_or(talk.kind);
         if let Some(folder) = news.folder.filter(|_| talk.folder.as_os_str().is_empty()) {
             talk.folder = folder;
         }
@@ -613,8 +656,10 @@ impl Store {
         for (source, talk) in &self.talks {
             let title = talk.title.as_ref();
             write(&Record::Talk {
+                assistant: Cow::Borrowed(&source.assistant),
                 account: Cow::Borrowed(&source.account),
                 conversation: Cow::Borrowed(&source.conversation),
+                kind: Some(talk.kind).filter(|kind| *kind != Kind::Chat),
                 folder: Some(Cow::Borrowed(&talk.folder)),
                 title: title.map(|(title, _)| Cow::Borrowed(&**title)),
                 read: talk.read,
@@ -653,6 +698,13 @@ impl<'a> Record<'a> {
 }
 
 impl Talk {
+    /// Nobody looks for what an AI said to itself.
+    fn is_shown(&self, source: &Source) -> bool {
+        let asked = || self.said.iter().any(|(said, _)| said.by_person);
+        let has_place = || self.kind == Kind::Run || !self.folder.as_os_str().is_empty();
+        self.kind != Kind::Helper && has_place() && (is_claude(&source.assistant) || asked())
+    }
+
     /// How well it fits, whether by its title, and the best thing said in it.
     fn fits(&self, wanted: Option<&Wanted>) -> Option<(Rank, bool, Option<&Said>)> {
         let Some(wanted) = wanted else {
@@ -751,6 +803,7 @@ mod tests {
 
     fn source(name: &str) -> Source {
         Source {
+            assistant: String::new(),
             account: "/home/me/.claude".into(),
             conversation: name.into(),
         }
@@ -767,6 +820,7 @@ mod tests {
     fn news(name: &str, at: i64, said: Vec<Said>) -> News {
         News {
             source: source(name),
+            kind: None,
             folder: Some("/home/me/موقعي".into()),
             title: None,
             read: 100,
@@ -786,7 +840,9 @@ mod tests {
     }
 
     fn talks(store: &Store, typed: &str) -> Vec<TalkFound> {
-        store.talks(Wanted::new(typed).as_ref(), 10)
+        store
+            .talks(Wanted::new(typed).as_ref(), &HashSet::new(), 10)
+            .0
     }
 
     fn names(store: &Store, typed: &str) -> Vec<String> {
@@ -916,9 +972,68 @@ mod tests {
         );
         assert_eq!((&*found[0].line.text, found[0].title.marks.len()), ("", 1));
         assert_eq!(names(&store, ""), ["folded", "new", "old", "titled"]);
-        assert_eq!(store.talks(None, 2).len(), 2);
-        assert!(store.talks_counted(None, 2).1 > 2);
+        let (found, many) = store.talks(None, &HashSet::new(), 2);
+        assert!(found.len() == 2 && many > 2);
         assert_eq!(names(&store, "مفقود"), [""; 0]);
+    }
+
+    #[test]
+    fn calls_come_behind_all_chats() {
+        let (_folder, file) = empty();
+        let mut store = Store::open(&file);
+        let of = |name: &str, kind, at, by_person| {
+            let mut news = news(name, at, vec![said(by_person, at, "the gate")]);
+            news.source.assistant = "codex".into();
+            news.kind = kind;
+            news
+        };
+        store.add(news("claude", 1, vec![said(true, 1, "about the gates")]));
+        store.add(news("called", 8, vec![said(true, 8, "the gate")]));
+        store.add(of("chat", Some(Kind::Chat), 2, true));
+        let mut run = of("run", Some(Kind::Run), 9, true);
+        // Antigravity doesn't tell where a run was.
+        run.folder = None;
+        store.add(run);
+        store.add(of("helper", Some(Kind::Helper), 7, true));
+        store.add(of("nobody asked", None, 7, false));
+        let calls = HashSet::from([source("called")]);
+        drop(store);
+        for _ in 0..2 {
+            let mut store = Store::open(&file);
+            let names = |found: Vec<TalkFound>| -> Vec<(String, bool)> {
+                let found = found.into_iter();
+                found
+                    .map(|one| (one.source.conversation, one.is_call))
+                    .collect()
+            };
+            let chats = [("chat".to_owned(), false), ("claude".to_owned(), false)];
+            assert_eq!(names(store.latest(&calls, 10)), chats);
+            let wanted = Wanted::new("the gate");
+            let (found, many) = store.talks(wanted.as_ref(), &calls, 3);
+            let mut all = chats.to_vec();
+            all.push(("run".to_owned(), true));
+            assert_eq!((names(found), many), (all, 4));
+            // All of that is still so after the file is written anew.
+            assert!(store.rewrite());
+        }
+        // The person went on with it.
+        let mut store = Store::open(&file);
+        let mut more = of("run", Some(Kind::Chat), 10, true);
+        more.folder = Some("/home/me".into());
+        store.add(more);
+        assert_eq!(store.latest(&calls, 1)[0].source.conversation, "run");
+    }
+
+    #[test]
+    fn a_file_from_before_has_only_claude() {
+        let (folder, file) = empty();
+        std::fs::create_dir(folder.path().join("data")).expect("a folder");
+        let line = r#"{"talk":{"account":"/home/me/.claude","conversation":"a","folder":"/x","title":null,"read":9,"changed":5,"said":[[true,5,"the gate"]]}}"#;
+        std::fs::write(&file, format!("{line}\n")).expect("written");
+        let store = Store::open(&file);
+        assert_eq!(names(&store, "gate"), ["a"]);
+        assert_eq!(store.place(&source("a")), Some((9, 5)));
+        assert_eq!(store.known_as(&source("a")), Some((Kind::Chat, None)));
     }
 
     #[test]

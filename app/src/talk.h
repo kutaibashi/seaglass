@@ -16,6 +16,8 @@ struct Talk
     QML_VALUE_TYPE(talk)
     /// The command of its program, which its mark goes by.
     Q_PROPERTY(QString assistant MEMBER assistant)
+    /// How it is called in a sentence.
+    Q_PROPERTY(QString speaker READ speaker)
     /// The folder where that keeps its things: with Claude Code, the one of the account.
     Q_PROPERTY(QString home MEMBER home)
     /// Empty when there is none.

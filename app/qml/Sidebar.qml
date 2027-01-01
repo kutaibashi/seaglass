@@ -622,6 +622,8 @@ Rectangle {
         id: past
 
         property string since
+        /// With which AI, where that is not only Claude.
+        property string speaker
         property color ink: Look.sideDim
         /// Whom a conversation called.
         property var calls: []
@@ -632,7 +634,7 @@ Rectangle {
         width: list.width
         height: 30
         focusPolicy: Qt.NoFocus
-        Accessible.name: [text, since, ...calls.map(count => count.words)].filter(part => part !== "").join(", ")
+        Accessible.name: [text, speaker, since, ...calls.map(count => count.words)].filter(part => part !== "").join(", ")
         background: Ground {
             id: under
 
@@ -693,6 +695,8 @@ Rectangle {
         id: earlier
 
         readonly property bool folded: side.workspace.earlierFolded
+        /// Where there are only those with Claude, nobody has to say so.
+        readonly property bool mixed: side.workspace.earlier.some(one => one.talk.assistant !== "claude")
 
         objectName: "earlier"
         width: ListView.view?.width ?? 0
@@ -735,6 +739,7 @@ Rectangle {
                 objectName: "earlierTalk"
                 text: modelData.title
                 since: modelData.since
+                speaker: earlier.mixed ? modelData.talk.speaker : ""
                 calls: modelData.calls
                 font.pixelSize: 15
                 onCallsPressed: side.earlierCallsWanted(modelData.talk)
@@ -744,8 +749,19 @@ Rectangle {
                     side.stage.takeFocus();
                 }
 
-                Rectangle {
+                AssistantIcon {
+                    objectName: "earlierMark"
                     anchors.centerIn: parent
+                    width: 14
+                    height: 14
+                    visible: earlier.mixed
+                    assistant: talk.modelData.talk.assistant
+                    rests: true
+                }
+                Rectangle {
+                    // Beside the mark there is room for it in the margin.
+                    x: (parent.width - width) / 2 - (earlier.mixed ? 14 : 0) * (Application.layoutDirection === Qt.RightToLeft ? -1 : 1)
+                    anchors.verticalCenter: parent.verticalCenter
                     width: 6
                     height: 6
                     radius: 3

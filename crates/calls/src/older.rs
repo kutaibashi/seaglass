@@ -17,7 +17,7 @@ use assistants::Assistant;
 use claude::{lines_in, seconds};
 use memchr::memmem;
 use serde_json::Value;
-use talks::{By, Name, Reader, all, typed_first, usual_home, who_wrote};
+use talks::{By, Name, Reader, Typed, all, typed_first, usual_home, who_wrote};
 
 use crate::{Call, State};
 
@@ -79,6 +79,16 @@ struct Span {
 pub fn is_typed(name: &Name, began: i64) -> bool {
     let typed = typed_first(name.assistant, &name.home);
     typed.iter().any(|at| is_about(*at, began))
+}
+
+/// What a person typed in a conversation, where that is listed. `began` is for one
+/// of which only the beginning is known.
+#[must_use]
+pub fn typed_in<'a>(typed: &'a [Typed], name: &Name, began: Option<i64>) -> Option<&'a Typed> {
+    typed.iter().find(|typed| match &typed.conversation {
+        Some(id) => *id == name.id,
+        None => began.is_some_and(|began| is_about(typed.at, began)),
+    })
 }
 
 fn is_about(at: i64, other: i64) -> bool {

@@ -117,6 +117,21 @@ void go(const Desk &desk)
     desk.press(KeyEnter, {}, Qt::Key_Return, QStringLiteral("\r"));
 }
 
+/// A conversation with Codex: begun at its prompt, or by a command that asked it.
+void saveCodex(const Home &home, const QByteArray &id, bool byCommand, const QByteArray &folder, const QByteArray &question)
+{
+    const auto line = [](const QByteArray &kind, const QByteArray &payload) {
+        return "{\"timestamp\":\"2026-12-20T10:00:00.000Z\",\"type\":\"" + kind + "\",\"payload\":" + payload + "}\n";
+    };
+    const auto said = [&](const QByteArray &who, const QByteArray &text) {
+        return line("event_msg", "{\"type\":\"item_completed\",\"item\":{\"type\":\"" + who + "\",\"content\":[{\"type\":\"text\",\"text\":\"" + text + "\"}]}}");
+    };
+    const QByteArray from = byCommand ? "\"exec\",\"originator\":\"codex_exec\"" : "\"vscode\",\"originator\":\"codex-tui\"";
+    home.write(("home/.codex/sessions/2026/12/20/rollout-2026-12-20T10-00-00-" + id + ".jsonl").constData(),
+               line("session_meta", "{\"cwd\":\"" + folder + "\",\"source\":" + from + "}") + said("UserMessage", question)
+                   + said("AgentMessage", "It is **mended**.") + line("event_msg", "{\"type\":\"task_complete\",\"last_agent_message\":\"x\"}"));
+}
+
 bool hasKeyboard(const Desk &desk)
 {
     const TerminalView *view = desk.viewOf(desk.workspace->focused());
@@ -292,6 +307,50 @@ private Q_SLOTS:
         QTRY_COMPARE(desk.workspace->focused(), second);
         QCOMPARE(desk.workspace->panes()->rowCount(), 2);
         QTRY_VERIFY(hasKeyboard(desk));
+    }
+
+    void aCallStandsBehindTheChatsAndIsRead()
+    {
+        const Home home;
+        prepare(home);
+        const QByteArray folder = home.folder("home/garden").toUtf8();
+        saveCodex(home, "0199c001-0000-7000-8000-000000000001", false, folder, "Mend the gate");
+        saveCodex(home, "0199c001-0000-7000-8000-000000000002", true, folder, "Look at the gate");
+        const Desk desk;
+        QVERIFY(ready(desk));
+        // Only the chat is one of the person's, and says with whom.
+        QTRY_COMPARE_WITH_TIMEOUT(desk.all("earlierTalk").size(), 1, 8000);
+        QCOMPARE(desk.item("earlierTalk")->property("text").toString(), QStringLiteral("Mend the gate"));
+        QVERIFY(desk.item("earlierMark")->isVisible());
+        QCOMPARE(desk.item("earlierMark")->property("assistant").toString(), QStringLiteral("codex"));
+
+        look(desk, QStringLiteral("gate"));
+        QTRY_COMPARE(titles(desk), QStringList({QStringLiteral("Mend the gate"), QStringLiteral("Look at the gate")}));
+        QCOMPARE(textOf(found(desk)[0], "foundNote"), QString());
+        QCOMPARE(textOf(found(desk)[1], "foundNote"), QStringLiteral("call"));
+        QTRY_COMPARE(deeds(desk), QStringList({QStringLiteral("Go on with it"), QStringLiteral("Only read it")}));
+        desk.press(108, {}, Qt::Key_Down);
+        QTRY_COMPARE(deeds(desk), QStringList({QStringLiteral("Read it"), QStringLiteral("Go on with it")}));
+        QTRY_COMPARE(shows(desk, "previewSaid").remove(QChar(0x200e)), QStringLiteral("It is mended."));
+        const int before = desk.workspace->focused();
+        go(desk);
+        const auto isRead = [&] {
+            const QQuickItem *reading = desk.item("reading");
+            return reading && reading->isVisible();
+        };
+        QTRY_VERIFY(isRead());
+        QCOMPARE(desk.workspace->focused(), before);
+
+        // The chat goes on in a session of its own.
+        look(desk, QStringLiteral("mend"));
+        QTRY_COMPARE(chosen(desk), QStringLiteral("Mend the gate"));
+        go(desk);
+        QTRY_VERIFY(desk.workspace->focused() != before);
+        const auto screen = [&] {
+            const TerminalView *view = desk.viewOf(desk.workspace->focused());
+            return view ? textRows(view).join(QString()) : QString();
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(screen().contains(QStringLiteral("codex resume 0199c001-0000-7000-8000-000000000001")), 8000);
     }
 
     void withoutASessionThereIsWhatToBeginWith()

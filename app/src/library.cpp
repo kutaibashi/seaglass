@@ -500,10 +500,13 @@ void Library::choose(const Row &row, bool other)
         put(row.account);
         break;
     case Group::Talks:
-        if (other) {
+        // Nobody who finds a call wants to go on with it first.
+        if (other != row.isCall) {
             if (row.id > 0)
                 m_workspace->show(row.id);
             Q_EMIT readingAsked(row.id, row.talk());
+        } else if (row.isCall) {
+            m_workspace->goOn(row.talk().name(), row.folder, m_workspace->workFolder(m_workspace->focused()));
         } else {
             m_workspace->resume(row.talk());
         }
@@ -570,6 +573,9 @@ void Library::takeFound()
         row.when = timeOf(talk.at);
         row.id = static_cast<int>(talk.session);
         row.assistant = toQt(talk.name.assistant);
+        row.isCall = talk.is_call;
+        if (row.isCall)
+            row.note = tr("call");
         if (talk.session > 0)
             row.note = tr("open here");
         m_talks.push_back(row);
@@ -659,14 +665,14 @@ Library::Rows Library::first() const
         add(servers(), headingOf(Group::Servers), MostOfAKind);
         return rows;
     }
-    if (isWithClaude()) {
+    if (isInTalk()) {
         Rows here;
         for (const Workspace::Act act : {Workspace::Act::Read, Workspace::Act::Changes, Workspace::Act::Calls, Workspace::Act::Messages})
             here.push_back(actionRow(act, plain(actionOf(act)->translated())));
         add(here, tr("In this session"), here.size());
     }
     Rows earlier;
-    std::ranges::copy_if(m_talks, std::back_inserter(earlier), [](const Row &row) { return row.id == 0; });
+    std::ranges::copy_if(m_talks, std::back_inserter(earlier), [](const Row &row) { return row.id == 0 && !row.isCall; });
     add(earlier, tr("Earlier conversations"), MostOfAGroup + 1);
     // On the first day there is little to go back to.
     if (rows.size() < 5)
@@ -917,6 +923,11 @@ bool Library::isWithClaude() const
     return m_workspace->runsClaude(m_workspace->focused());
 }
 
+bool Library::isInTalk() const
+{
+    return m_workspace->talks(m_workspace->focused());
+}
+
 Library::Row Library::actionRow(Workspace::Act act, const QString &title) const
 {
     Row row;
@@ -939,7 +950,7 @@ Library::Rows Library::actions() const
             continue;
         if (act == Workspace::Act::MakeProject && (focused == panes.end() || !focused->offersProject))
             continue;
-        if (act == Workspace::Act::Messages && !isWithClaude())
+        if (act == Workspace::Act::Messages && !isInTalk())
             continue;
         const bool isBeside = act == Workspace::Act::Whole || (act >= Workspace::Act::GoLeft && act <= Workspace::Act::GoDown);
         if ((isBeside && m_workspace->together().size() < 2) || (act == Workspace::Act::Reopen && !m_workspace->canReopen()))
@@ -1089,10 +1100,18 @@ QVariantMap Library::preview() const
         all[QStringLiteral("talk")] = QVariant::fromValue(row->talk());
         all[QStringLiteral("line")] = row->line;
         all[QStringLiteral("colour")] = colourOf(row->folder);
-        fact(tr("Account"), Workspace::accountName(row->account));
+        if (row->assistant == QStringLiteral("claude"))
+            fact(tr("Account"), Workspace::accountName(row->account));
+        else
+            fact(tr("Program"), row->talk().speaker());
         fact(tr("Folder"), shortened(row->folder), true);
-        deed(Deed::Take, row->id > 0 ? tr("Go there") : tr("Go on with it"));
-        deed(Deed::Other, tr("Only read it"));
+        if (row->isCall) {
+            deed(Deed::Take, tr("Read it"));
+            deed(Deed::Other, tr("Go on with it"));
+        } else {
+            deed(Deed::Take, row->id > 0 ? tr("Go there") : tr("Go on with it"));
+            deed(Deed::Other, tr("Only read it"));
+        }
         break;
     case Group::Commands:
         fact(tr("Folder"), shortened(row->folder), true);

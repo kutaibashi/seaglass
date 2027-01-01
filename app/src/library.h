@@ -149,6 +149,8 @@ private:
         bool onServer = false;
         bool isCode = false;
         bool failed = false;
+        /// Of a conversation: another AI or a command asked there, not the person.
+        bool isCall = false;
         /// Of a session, a project or an act. Of a conversation, the session
         /// that holds it.
         int id = 0;
@@ -197,6 +199,8 @@ private:
     bool isOf(Group group) const { return now() && now()->group == group; }
     /// Whether the session with the keyboard holds Claude.
     bool isWithClaude() const;
+    /// An AI is there whose conversations can be read.
+    bool isInTalk() const;
     int colourOf(const QString &folder) const;
     QVariantMap settingOf(const QString &key) const;
     /// Tells that this was chosen.
