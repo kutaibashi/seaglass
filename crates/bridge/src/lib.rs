@@ -1686,6 +1686,8 @@ mod ffi {
         fn may_send(self: &Desk, id: u32) -> MaySend;
         /// Begins to type a message. Returns whether it may.
         fn send_message(self: &mut Desk, id: u32, text: &str) -> bool;
+        /// The path of a picture as the AI in a session takes it when it is pasted.
+        fn pasted_path(self: &Desk, id: u32, path: &str) -> String;
         /// Types on. Every 30 ms, until it says something else than `Typing`.
         fn go_on_sending(self: &mut Desk, id: u32) -> Sending;
         /// Leaves the rest untyped.

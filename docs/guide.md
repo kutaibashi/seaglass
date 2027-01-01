@@ -93,10 +93,10 @@ stays as it is typed.
 
 ## Writing, reading, finding
 
-**Long messages:** `Ctrl+Shift+E` opens a real text box under Claude Code. `Enter` is a new line, `Ctrl+Enter` sends. It
-sends only while Claude rests, never into a question, and looks whether the text arrived before it presses `Enter`. The
+**Long messages:** `Ctrl+Shift+E` opens a real text box under Claude Code, Codex or Antigravity. `Enter` is a new line, `Ctrl+Enter` sends. It
+sends only while the AI rests, never into a question, and looks whether the text arrived before it presses `Enter`. The
 draft stays when the box is closed, even over a restart. Pictures can be pasted or dropped into it and go with the message.
-`Ctrl+Shift+V` gives a copied picture straight to Claude Code. Pictures without a file of their own are kept for 14 days,
+`Ctrl+Shift+V` gives a copied picture straight to the AI. Pictures without a file of their own are kept for 14 days,
 readable only by you.
 
 **Pictures in the conversation:** Claude Code shows a picture you sent under your message, and a click makes it larger. While
@@ -174,7 +174,7 @@ also with patterns, and says which other sessions have it.
 | `Ctrl+Shift+P` | Search or run anything |
 | `Ctrl+Shift+K` | Go to a session or project |
 | `Ctrl+Shift+F` | Find in the session |
-| `Ctrl+Shift+E` | Write a long message to Claude |
+| `Ctrl+Shift+E` | Write a long message to Claude, Codex or Antigravity |
 | `Ctrl+Shift+Space` | Type by speaking, when it is turned on: held, or pressed once and once more |
 | `Ctrl+Shift+L` | Read the last reply as a page |
 | `Ctrl+Shift+G` | Show what changed in the files |
@@ -249,7 +249,7 @@ until the version after that. Once another version is installed, "Restart" opens
 | `fixes` | After a common mistake, a line below the prompt says what helps. `Tab` puts it there |
 | `sessions_from_inside` | Claude, or any program in a session, can open a session, show a page or tell you something |
 | `command_box` | Commands are written in a box with suggestions while Bash waits. `Esc` goes on in Bash |
-| `press_answers` | The answers below a question of Claude become rows. A press types the number, and nothing more. It stands with the settings for Claude |
+| `press_answers` | The answers below a question of Claude, Codex or Antigravity become rows. A press types the number, and nothing more. It stands with the settings for Claude |
 | `ai` | A helper explains the last command or finds one |
 
 The helper asks the Claude API with your own key, which costs money for each question, or a model on this computer. A Claude

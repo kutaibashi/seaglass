@@ -19,10 +19,10 @@ namespace {
 constexpr int StepMs = 30;
 constexpr int LookMs = 250;
 constexpr int KeepMs = 500;
-/// So many looks without the text, and Claude has not taken it up.
+/// So many looks without the text, and the AI has not taken it up.
 constexpr int LooksWithout = 4;
 
-static_assert(static_cast<int>(Writing::May::NotClaude) == static_cast<int>(core::MaySend::NotClaude));
+static_assert(static_cast<int>(Writing::May::Nobody) == static_cast<int>(core::MaySend::Nobody));
 
 /// The side of a paragraph. An empty one stays where it is.
 QTextBlockFormat formatFor(const QTextBlock &paragraph)
@@ -334,7 +334,7 @@ void Writing::follow()
         m_without = 0;
         break;
     case core::InTheBox::No:
-        // Only when Claude rested before and works right after, it was sent for
+        // Only when the AI rested before and works right after, it was sent for
         // sure. In doubt the draft stays.
         if (m_rested && m_may == May::Working) {
             m_result = Result::Nothing;

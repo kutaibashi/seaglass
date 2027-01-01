@@ -63,7 +63,7 @@ constexpr std::array Actions{
     Action{Workspace::Act::ReadFile, QT_TRANSLATE_NOOP("Library", "Read a Markdown file as a page"),
            QT_TRANSLATE_NOOP("Library", "You choose the file. It opens beside the session.")},
     Action{Workspace::Act::Changes, QT_TRANSLATE_NOOP("Library", "Show what changed in the files"),
-           QT_TRANSLATE_NOOP("Library", "Everything since the last commit. You can write notes on lines and give them to Claude.")},
+           QT_TRANSLATE_NOOP("Library", "Everything since the last commit. You can write notes on lines and give them to the AI.")},
     Action{Workspace::Act::Calls, QT_TRANSLATE_NOOP("Library", "Show the calls to other AIs"),
            QT_TRANSLATE_NOOP("Library", "Who was asked in this conversation, and what they said to each other.")},
     Action{Workspace::Act::Messages, QT_TRANSLATE_NOOP("Library", "Your messages in this conversation"),
@@ -464,7 +464,7 @@ void Library::choose(const Row &row, bool other)
         Q_EMIT settingAsked(key);
         return;
     }
-    const bool withClaude = isWithClaude();
+    const bool inTalk = isInTalk();
     const auto put = [&](const QString &line) {
         if (Workspace::blanks(line).isEmpty())
             m_workspace->putCommand(line);
@@ -522,7 +522,7 @@ void Library::choose(const Row &row, bool other)
         }
         const QString from = m_workspace->workFolder(m_workspace->focused());
         const QString path = from.isEmpty() ? file : QDir(from).relativeFilePath(file);
-        if (withClaude)
+        if (inTalk)
             Q_EMIT messageAsked((path.contains(u' ') ? QStringLiteral("@\"%1\" ") : QStringLiteral("@%1 ")).arg(path));
         else
             m_workspace->putCommand(asWord(QDir::toNativeSeparators(path)));
@@ -795,13 +795,13 @@ void Library::prefer(Rows &rows, Alike alike) const
 Library::Rows Library::saved() const
 {
     Rows rows;
-    const bool withClaude = isWithClaude();
+    const bool inTalk = isInTalk();
     for (const QVariant &known : m_workspace->savedTexts(m_workspace->focused())) {
         const QVariantMap about = known.toMap();
         const QString text = about.value(QStringLiteral("text")).toString();
         const bool isCommand = about.value(QStringLiteral("isCommand")).toBool();
-        // A message has nowhere to go without Claude.
-        if (!isCommand && !withClaude)
+        // A message has nowhere to go without an AI.
+        if (!isCommand && !inTalk)
             continue;
         const core::Fit fits = fit(m_wanted, text.simplified().left(300));
         if (!fits.fits)
@@ -916,11 +916,6 @@ QString Library::headingOf(Group group)
         break;
     }
     return {};
-}
-
-bool Library::isWithClaude() const
-{
-    return m_workspace->runsClaude(m_workspace->focused());
 }
 
 bool Library::isInTalk() const
@@ -1132,7 +1127,7 @@ QVariantMap Library::preview() const
         all[QStringLiteral("when")] = timeOf(QFileInfo(file).lastModified().toSecsSinceEpoch());
         all[QStringLiteral("text")] = beginningOf(file);
         deed(Deed::Take, tr("Open"));
-        deed(Deed::Other, isWithClaude() ? tr("Put it into the message") : tr("Put it at the prompt"));
+        deed(Deed::Other, isInTalk() ? tr("Put it into the message") : tr("Put it at the prompt"));
         break;
     }
     case Group::Servers:

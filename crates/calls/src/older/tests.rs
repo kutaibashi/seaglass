@@ -180,7 +180,7 @@ fn the_temporary_folder_of_a_chat_names_it() {
     room.codex(9, TEN + 60, &own(1), "Go on");
     assert_eq!(room.callers(), [id(1)]);
     // The short ones belong to whoever names them most.
-    let short = "/tmp/claude-1000/s/018037222005/scratchpad";
+    let short = "/tmp/claude-1000/s/012345678901/scratchpad";
     let room = Room::new();
     for _ in 0..20 {
         room.did(1, TEN, &json!({"command": format!("ls {short}")}));
@@ -327,7 +327,7 @@ fn a_question_of_any_length_tells_who_began_it() {
 #[test]
 fn chats_that_had_ended_are_read_once_at_most() {
     let room = Room::new();
-    let short = "/tmp/claude-1000/s/018037222005/scratchpad";
+    let short = "/tmp/claude-1000/s/012345678901/scratchpad";
     for chat in [1, 2] {
         room.did(chat, TEN, &json!({"command": format!("ls {short}")}));
     }

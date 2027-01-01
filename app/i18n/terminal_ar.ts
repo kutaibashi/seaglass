@@ -555,8 +555,12 @@ For programs in a session, if the settings allow it:
         <translation>فتح في المحرر</translation>
     </message>
     <message>
-        <source>Note for Claude</source>
-        <translation>ملاحظة إلى Claude</translation>
+        <source>Note for %1</source>
+        <translation>ملاحظة إلى %1</translation>
+    </message>
+    <message>
+        <source>Note for the AI</source>
+        <translation>ملاحظة إلى برنامج الذكاء</translation>
     </message>
     <message>
         <source>Notes: %1</source>
@@ -1099,10 +1103,6 @@ For programs in a session, if the settings allow it:
         <translation>عرض ما تغيّر في الملفات</translation>
     </message>
     <message>
-        <source>Everything since the last commit. You can write notes on lines and give them to Claude.</source>
-        <translation>كل ما تغيّر منذ آخر إيداع. يمكنك كتابة ملاحظات على السطور وإعطاؤها لـ Claude.</translation>
-    </message>
-    <message>
         <source>Show the calls to other AIs</source>
         <translation>عرض استدعاءات برامج الذكاء الأخرى</translation>
     </message>
@@ -1461,6 +1461,10 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Read the last reply as a page</source>
         <translation>قراءة آخر رد في صفحة</translation>
+    </message>
+    <message>
+        <source>Everything since the last commit. You can write notes on lines and give them to the AI.</source>
+        <translation>كل ما تغيّر منذ آخر إيداع. يمكنك كتابة ملاحظات على السطور وإعطاؤها لبرنامج الذكاء.</translation>
     </message>
     <message>
         <source>Who was asked in this conversation, and what they said to each other.</source>
@@ -2151,10 +2155,6 @@ For programs in a session, if the settings allow it:
         <translation>إغلاق الجلسة</translation>
     </message>
     <message>
-        <source>The writing box is for sessions with Claude Code.</source>
-        <translation>مربّع الكتابة مخصّص للجلسات التي يعمل فيها Claude Code.</translation>
-    </message>
-    <message>
         <source>Context</source>
         <translation>السياق</translation>
     </message>
@@ -2205,6 +2205,10 @@ For programs in a session, if the settings allow it:
     <message>
         <source>5 hours</source>
         <translation>5 ساعات</translation>
+    </message>
+    <message>
+        <source>The writing box is for sessions with Claude Code, Codex or Antigravity.</source>
+        <translation>مربّع الكتابة مخصّص للجلسات التي يعمل فيها Claude Code أو Codex أو Antigravity.</translation>
     </message>
     <message>
         <source>Week</source>
@@ -2673,6 +2677,14 @@ For programs in a session, if the settings allow it:
         <translation>إظهار برامج الذكاء المستدعاة</translation>
     </message>
     <message>
+        <source>Answer questions with the mouse</source>
+        <translation>الإجابة عن الأسئلة بالفأرة</translation>
+    </message>
+    <message>
+        <source>Press an answer of Claude, Codex or Antigravity instead of typing its number</source>
+        <translation>اضغط على إحدى إجابات Claude أو Codex أو Antigravity بدل كتابة رقمها</translation>
+    </message>
+    <message>
         <source>Copy whole paragraphs from Claude</source>
         <translation>نسخ فقرات كاملة من Claude</translation>
     </message>
@@ -2975,14 +2987,6 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Below your projects, and when a conversation is nearly full</source>
         <translation>تحت مشاريعك، وحين تقارب المحادثة الامتلاء</translation>
-    </message>
-    <message>
-        <source>Answer Claude with the mouse</source>
-        <translation>الرد على Claude بالفأرة</translation>
-    </message>
-    <message>
-        <source>Press an answer instead of typing its number</source>
-        <translation>اضغط على الإجابة بدل كتابة رقمها</translation>
     </message>
     <message>
         <source>The computer does not go to sleep by itself during a reply</source>
@@ -3355,8 +3359,8 @@ For programs in a session, if the settings allow it:
         <translation>انتهى البرنامج (%1).</translation>
     </message>
     <message>
-        <source>The picture can&apos;t be saved, so Claude can&apos;t have it.</source>
-        <translation>تعذّر حفظ الصورة، فلا يمكن إرسالها إلى Claude.</translation>
+        <source>The picture can&apos;t be saved, so %1 can&apos;t have it.</source>
+        <translation>تعذّر حفظ الصورة، فلا يمكن إرسالها إلى %1.</translation>
     </message>
     <message>
         <source>The reply can&apos;t be read at the moment.</source>
@@ -3830,56 +3834,56 @@ For programs in a session, if the settings allow it:
         <translation>إزالة الصورة</translation>
     </message>
     <message>
-        <source>Message to Claude</source>
-        <translation>رسالة إلى Claude</translation>
-    </message>
-    <message>
         <source>Sending: %1%</source>
         <translation>جارٍ الإرسال: %1%</translation>
-    </message>
-    <message>
-        <source>Sending stopped, because Claude began something else. A part may stand in its own box.</source>
-        <translation>توقّف الإرسال لأن Claude بدأ أمرًا آخر. قد يكون جزء من النص في مربّعه.</translation>
-    </message>
-    <message>
-        <source>The text did not appear in Claude&apos;s box, so it was not sent.</source>
-        <translation>لم يظهر النص في مربّع Claude، فلم يُرسَل.</translation>
-    </message>
-    <message>
-        <source>Claude did not take a picture, so nothing was sent. Its path may stand in Claude&apos;s own box.</source>
-        <translation>لم يستلم Claude إحدى الصور، فلم يُرسَل شيء. قد يكون مسارها باقيًا في مربّع Claude نفسه.</translation>
-    </message>
-    <message>
-        <source>The picture can&apos;t be saved, so Claude can&apos;t have it.</source>
-        <translation>تعذّر حفظ الصورة، فلا يمكن إرسالها إلى Claude.</translation>
     </message>
     <message>
         <source>A picture is no longer there, so nothing was sent.</source>
         <translation>إحدى الصور لم تعد موجودة، فلم يُرسَل شيء.</translation>
     </message>
     <message>
-        <source>Claude&apos;s box had text already. This one stands behind it. Check both there and press Enter.</source>
-        <translation>كان في مربّع Claude نص من قبل، وهذا النص الآن بعده. يلزم التحقق منهما هناك ثم الضغط على Enter.</translation>
+        <source>Message to %1</source>
+        <translation>رسالة إلى %1</translation>
     </message>
     <message>
-        <source>Sending was stopped. A part may stand in Claude&apos;s own box.</source>
-        <translation>أُوقف الإرسال. قد يكون جزء من النص في مربّع Claude.</translation>
+        <source>Sending stopped, because %1 began something else. A part may stand in its own box.</source>
+        <translation>توقّف الإرسال لأن %1 بدأ أمرًا آخر. قد يكون جزء من النص في مربّعه.</translation>
     </message>
     <message>
-        <source>Claude is still working. Sending is possible once it is done.</source>
-        <translation>ما زال Claude يعمل. الإرسال ممكن بعد أن ينتهي.</translation>
+        <source>The text did not appear in %1&apos;s box, so it was not sent.</source>
+        <translation>لم يظهر النص في مربّع %1، فلم يُرسَل.</translation>
     </message>
     <message>
-        <source>Claude asks something. Its question needs an answer first.</source>
-        <translation>لدى Claude سؤال، ولا إرسال قبل الإجابة عنه.</translation>
+        <source>%1 did not take a picture, so nothing was sent. Its path may stand in %1&apos;s own box.</source>
+        <translation>لم يستلم %1 إحدى الصور، فلم يُرسَل شيء. قد يكون مسارها باقيًا في مربّع %1 نفسه.</translation>
     </message>
     <message>
-        <source>Claude doesn&apos;t say whether it is at rest, so the text can only be copied.</source>
-        <translation>لا يُعرف هل Claude متفرّغ الآن، فالمتاح نسخ النص فقط.</translation>
+        <source>The picture can&apos;t be saved, so %1 can&apos;t have it.</source>
+        <translation>تعذّر حفظ الصورة، فلا يمكن إرسالها إلى %1.</translation>
     </message>
     <message>
-        <source>Claude Code no longer runs here.</source>
-        <translation>لم يعد Claude Code يعمل هنا.</translation>
+        <source>%1&apos;s box had text already. This one stands behind it. Check both there and press Enter.</source>
+        <translation>كان في مربّع %1 نص من قبل، وهذا النص الآن بعده. يلزم التحقق منهما هناك ثم الضغط على Enter.</translation>
+    </message>
+    <message>
+        <source>Sending was stopped. A part may stand in %1&apos;s own box.</source>
+        <translation>أُوقف الإرسال. قد يكون جزء من النص في مربّع %1.</translation>
+    </message>
+    <message>
+        <source>%1 is still working. Sending is possible once it is done.</source>
+        <translation>ما زال %1 يعمل. الإرسال ممكن بعد أن ينتهي.</translation>
+    </message>
+    <message>
+        <source>%1 asks something. Its question needs an answer first.</source>
+        <translation>لدى %1 سؤال، ولا إرسال قبل الإجابة عنه.</translation>
+    </message>
+    <message>
+        <source>%1 doesn&apos;t say whether it is at rest, so the text can only be copied.</source>
+        <translation>لا يُعرف هل %1 متفرّغ الآن، فالمتاح نسخ النص فقط.</translation>
+    </message>
+    <message>
+        <source>%1 no longer runs here.</source>
+        <translation>لم يعد %1 يعمل هنا.</translation>
     </message>
     <message>
         <source>Copy</source>

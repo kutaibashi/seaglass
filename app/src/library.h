@@ -197,8 +197,6 @@ private:
     static QString headingOf(Group group);
     const Row *now() const;
     bool isOf(Group group) const { return now() && now()->group == group; }
-    /// Whether the session with the keyboard holds Claude.
-    bool isWithClaude() const;
     /// An AI is there whose conversations can be read.
     bool isInTalk() const;
     int colourOf(const QString &folder) const;

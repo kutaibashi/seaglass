@@ -658,6 +658,7 @@ The answers below a question of Claude, Codex or Antigravity can be pressed, if 
     core bridge view::the_answers_of_codex_and_antigravity_are_told_while_nothing_is_written
     core bridge view::the_answers_of_claude_are_told_while_the_end_is_in_sight
     window answers aPressTypesTheNumberAndNothingMore
+    window answers codexAndAntigravityAreAnsweredToo
     window answers aPressMeantForSomethingElseCountsForNothing
     window answers onlyWhileClaudeWaits
     window answers withoutTheSettingTheyAreText
@@ -752,6 +753,7 @@ Ctrl+Enter sends a long message, whole and once
     core bridge desk::nothing_that_codex_and_antigravity_are_sent_becomes_a_command
     window writing aMessageIsSentAndTheBoxCloses
     window writing aMessageOnItsWayLeavesTheKeyboardAlone
+    window writing codexAndAntigravityGetMessagesToo
     tour long-message
     claude a long message is typed and sent, and the box closes
     claude Claude Code has it, letter for letter

@@ -111,6 +111,44 @@ private Q_SLOTS:
         QVERIFY(Desk::shows(desk.view, QStringLiteral("key <3>")));
     }
 
+    void codexAndAntigravityAreAnsweredToo_data()
+    {
+        QTest::addColumn<QByteArray>("program");
+        QTest::addColumn<QByteArray>("asks");
+        QTest::newRow("Codex") << QByteArray("codex")
+                               << QByteArray("  Would you like to run the following command?\\r\\n\\r\\n  $ rm -rf notes\\r\\n\\r\\n"
+                                             "› 1. Yes, proceed (y)\\r\\n  2. No, and tell Codex what to do (esc)\\r\\n\\r\\n  Press enter to confirm\\r\\n"
+                                             "\\e]7501;state=blocked:app=codex\\e\\\\");
+        QTest::newRow("Antigravity") << QByteArray("agy")
+                                     << QByteArray("Command\\r\\n────────────\\r\\n\\r\\nRequesting permission for:\\r\\n   rm -rf notes\\r\\n\\r\\nRun this command?\\r\\n"
+                                                   "> 1. Yes, run command\\r\\n  2. No, cancel\\r\\n\\r\\nesc to cancel\\r\\n"
+                                                   "\\e]7501;state=blocked:app=antigravity\\e\\\\");
+    }
+
+    void codexAndAntigravityAreAnsweredToo()
+    {
+        QFETCH(const QByteArray, program);
+        QFETCH(const QByteArray, asks);
+        const Home home;
+        prepareAsking(home);
+        const QByteArray file = "home/bin/" + program;
+        home.write(file.constData(), "#!/bin/bash\n[[ $1 = usage ]] && exit\nprintf '\\e[?25l" + asks + "'\nwhile IFS= read -rsn1 key; do printf 'key <%s>\\r\\n' \"$key\"; done\n");
+        QFile::setPermissions(home.path(file), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        home.write("config/seaglass/settings.toml", "press_answers = true\nguide = true\n");
+        const Desk desk;
+        QVERIFY(ready(desk));
+        type(desk, QStringLiteral("clear; ") + QString::fromUtf8(program));
+        QTRY_COMPARE(rows(desk).size(), 2);
+        // What it would do stands below it, and who asks.
+        const QString name = program == "agy" ? QStringLiteral("Antigravity") : QStringLiteral("Codex");
+        const auto words = [&] { return desk.item("guideWords")->property("text").toString(); };
+        QTRY_VERIFY2(words().startsWith(name + QStringLiteral(" asks you: ")), qPrintable(words()));
+        QTest::qWait(600);
+        QTest::mouseClick(desk.window, Qt::LeftButton, {}, middle(desk, 1));
+        QVERIFY(Desk::shows(desk.view, QStringLiteral("key <2>")));
+        QVERIFY(!Desk::textOf(desk.view).contains(QStringLiteral("key <2>\nkey")));
+    }
+
     void onlyWhileClaudeWaits()
     {
         const Home home;

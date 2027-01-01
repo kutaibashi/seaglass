@@ -104,11 +104,12 @@ Rectangle {
         }
     }
 
-    /// Puts words into the message to Claude. Returns whether it could.
+    readonly property string noBox: qsTr("The writing box is for sessions with Claude Code, Codex or Antigravity.")
+    /// Puts words into the message to the AI. Returns whether it could.
     function write(words: string): bool {
-        if (claude)
+        if (talks)
             return writing.add(words);
-        workspace.advise(qsTr("The writing box is for sessions with Claude Code."));
+        workspace.advise(noBox);
         return false;
     }
 
@@ -696,7 +697,7 @@ Rectangle {
                     textSize: panel.workspace.textSize
                     arrowsFollowText: panel.workspace.arrowsFollowText
                     keepsOnTop: panel.workspace.extras.includes("command_on_top")
-                    takesAnswers: panel.claude && panel.state_ === Workspace.State.NeedsYou && panel.workspace.extras.includes("press_answers")
+                    takesAnswers: panel.talks && panel.state_ === Workspace.State.NeedsYou && panel.workspace.extras.includes("press_answers")
                     night: Look.night
                     naskh: panel.workspace.naskh
                     onOpenRequested: (address, line) => {
@@ -714,10 +715,10 @@ Rectangle {
                     onTold: words => toast.say(words)
                     onMenuRequested: (at, address, selected) => menu.about(at, address, selected)
                     onWriteRequested: {
-                        if (panel.claude)
+                        if (panel.talks)
                             writing.open();
                         else
-                            panel.workspace.advise(qsTr("The writing box is for sessions with Claude Code."));
+                            panel.workspace.advise(panel.noBox);
                     }
                     onActiveFocusChanged: if (activeFocus) {
                         writing.chosen = false;
@@ -1104,6 +1105,7 @@ Rectangle {
         workspace: panel.workspace
         view: view
         session: panel.itemId
+        speaker: panel.speaker
         most: panel.height / 2
     }
     Guide {

@@ -433,7 +433,7 @@ private:
     /// What stands at the prompt, and whether the shell asks for the rest of it.
     QString m_typed;
     bool m_typingMore = false;
-    /// What Claude asks permission for.
+    /// What an AI asks permission for.
     core::WishData m_asksFor{};
     /// Since the last key went to the program.
     QElapsedTimer m_sinceKey;

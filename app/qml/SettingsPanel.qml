@@ -1394,8 +1394,8 @@ Item {
                     Extra {
                         key: "press_answers"
                         picture: "answers"
-                        text: qsTr("Answer Claude with the mouse")
-                        note: qsTr("Press an answer instead of typing its number")
+                        text: qsTr("Answer questions with the mouse")
+                        note: qsTr("Press an answer of Claude, Codex or Antigravity instead of typing its number")
                     }
                     Toggle {
                         key: "clean_copy"

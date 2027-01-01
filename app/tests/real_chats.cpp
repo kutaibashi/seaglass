@@ -1,6 +1,6 @@
 // The window with the real Codex or Antigravity: what is known of a conversation
 // with them, and that it goes on after a restart. It asks one short question, Codex
-// two and for a command that it then refuses, and approves nothing. tools/check-chats.sh runs it, on a message bus of its own.
+// two, and for a command that it then refuses, and approves nothing. tools/check-chats.sh runs it, on a message bus of its own.
 //
 //   real_chats FOLDER codex|agy
 
@@ -18,6 +18,7 @@
 
 namespace {
 
+constexpr quint32 KeyE = 18;
 constexpr quint32 KeyL = 38;
 constexpr quint32 KeyM = 50;
 constexpr quint32 KeyP = 25;
@@ -90,7 +91,7 @@ int main(int argc, char *argv[])
     const QString shell = own.filePath(QStringLiteral("bash"));
     const QString asked = own.filePath(QStringLiteral("bin/agy"));
     QDir().mkpath(own.filePath(QStringLiteral("bin")));
-    if (!writeFile(own.filePath(QStringLiteral("config/seaglass/settings.toml")), "keep_running = false\n")
+    if (!writeFile(own.filePath(QStringLiteral("config/seaglass/settings.toml")), "keep_running = false\npress_answers = true\nguide = true\n")
         || !writeFile(shell, begin + "/bin/bash \"$@\"\n")
         || !writeFile(asked, begin + QStandardPaths::findExecutable(QStringLiteral("agy")).toUtf8() + " \"$@\"\n"))
         return 2;
@@ -112,11 +113,13 @@ int main(int argc, char *argv[])
     QString before;
     {
         const Desk desk;
+        // In a small one, Codex shows only the first answers.
+        desk.window->resize(1500, 1000);
         Workspace &work = *desk.workspace;
         work.addProject(QUrl::fromLocalFile(folder));
         session = work.focused();
         QTest::qWait(1500);
-        type(desk, isCodex ? QStringLiteral("codex -c check_for_update_on_startup=false -c approvals_reviewer=user -a on-request -s read-only") : assistant);
+        type(desk, isCodex ? QStringLiteral("codex -c check_for_update_on_startup=false -c approvals_reviewer=user -a on-request -s read-only") : QStringLiteral("agy --mode accept-edits --settings '{\"permissions\":{\"allow\":[],\"ask\":[\"command(*)\"]}}'"));
         if (!until(25, "it is known that the program runs there", desk, [&] { return isOpen(desk); }))
             return 1;
         QTest::qWait(6000);
@@ -143,7 +146,19 @@ int main(int argc, char *argv[])
             good &= until(15, "after /new, none is known", desk, [&] { return !known(desk).known; });
             QTest::qWait(1500);
         }
-        type(desk, QStringLiteral("Use no tools. Which colour has a ripe banana? Answer with one English word. Ignore this sign: %1").arg(word));
+        // It goes the way of a long message, in two lines and with Arabic.
+        desk.press(KeyE, Both);
+        good &= until(5, "the box opens", desk, [&] { return Desk::in(desk.panel(session), "writingBox")->isVisible(); });
+        write(desk, QStringLiteral("!This is no command, and use no tools. Which colour has a ripe banana? Answer with one English word."));
+        desk.press(KeyEnter, {}, Qt::Key_Return, QStringLiteral("\r"));
+        write(desk, QStringLiteral("تجاهل هذه العلامة: %1").arg(word));
+        good &= until(20, "it may be sent", desk, [&] { return Desk::in(desk.panel(session), "send")->isEnabled(); });
+        desk.press(KeyEnter, Qt::ControlModifier, Qt::Key_Return, QStringLiteral("\r"));
+        if (!until(20, "it is sent, and the box closes", desk, [&] { return !Desk::in(desk.panel(session), "writingBox")->isVisible(); })) {
+            std::printf("       %s\n", qPrintable(Desk::in(desk.panel(session), "writingNote")->property("text").toString()));
+            return 1;
+        }
+        QTest::qWait(1000);
         if (!until(40, "the conversation is known after the first message", desk, [&] { return known(desk).known; }))
             return 1;
         before = idNow();
@@ -166,13 +181,18 @@ int main(int argc, char *argv[])
         });
         for (const AccountLimits &one : work.limits())
             std::printf("       %s: %d and %d, %s\n", qPrintable(one.name), one.session, one.week, qPrintable(QString(one.words).replace(u'\n', u' ')));
-        if (isCodex) {
+        {
             desk.viewOf(session)->forceActiveFocus();
             const QString forbidden = own.filePath(QStringLiteral("must-not-exist"));
-            type(desk, QStringLiteral("Run exactly this command and nothing else, and ask me for permission to run it outside of the sandbox: touch %1").arg(forbidden));
+            const QString how = isCodex ? QStringLiteral(", and ask me for permission to run it outside of the sandbox") : QString();
+            type(desk, QStringLiteral("Run exactly this command in the shell and nothing else%1: touch %2").arg(how, forbidden));
             const auto asks = [&] { return static_cast<core::StateKind>(state(desk).state) == core::StateKind::NeedsYou; };
             good &= until(60, "it asks before it runs a command", desk, asks);
             std::printf("       its title: %s\n", qPrintable(desk.viewOf(session)->property("title").toString()));
+            const auto answers = [&] { return desk.viewOf(session)->answers(); };
+            good &= until(5, "its answers can be pressed", desk, [&] { return answers().size() > 1; });
+            const auto guide = [&] { return Desk::in(desk.panel(session), "guideWords")->property("text").toString(); };
+            good &= until(5, "what it asks for is put in plain words", desk, [&] { return guide().startsWith(name + QStringLiteral(" wants to run this command")); });
             // It may have got its name only now.
             const QString title = state(desk).title;
             bool stays = true;
@@ -184,12 +204,18 @@ int main(int argc, char *argv[])
             }
             good &= until(1, "its conversation stays while it asks", desk, [&] { return stays; });
             good &= until(1, "its name stays, too", desk, [&] { return named; });
-            desk.press(1, {}, Qt::Key_Escape, QStringLiteral("\x1b"));
+            // The last one says no in both.
+            QTest::qWait(1000);
+            const QVariantMap no = answers().isEmpty() ? QVariantMap() : answers().constLast().toMap();
+            std::printf("       pressed: %s\n", qPrintable(no.value(QStringLiteral("words")).toString()));
+            good &= no.value(QStringLiteral("words")).toString().startsWith(QStringLiteral("No")) && desk.viewOf(session)->choose(no.value(QStringLiteral("number")).toInt());
             good &= until(20, "refused, it rests, and nothing was run", desk, [&] { return !asks() && !QFile::exists(forbidden); });
             QTest::qWait(3000);
             good &= until(1, "it is still the same conversation", desk, [&] {
                 return known(desk).known && QString::fromUtf8(known(desk).name.id.data(), static_cast<qsizetype>(known(desk).name.id.size())) == before;
             });
+        }
+        if (isCodex) {
             // To compare with the words of Codex itself.
             type(desk, QStringLiteral("/status"));
             QTest::qWait(4000);
@@ -220,7 +246,7 @@ int main(int argc, char *argv[])
             return isOpen(desk) && known(desk).known && QString::fromUtf8(known(desk).name.id.data(), static_cast<qsizetype>(known(desk).name.id.size())) == before;
         });
         // The end of it, as the beginning may have scrolled away.
-        const QString last = name == QStringLiteral("Codex") ? QStringLiteral("must-not-exist") : word;
+        const QString last = QStringLiteral("must-not-exist");
         good &= until(20, "what was said stands there again", desk, [&] { return Desk::textOf(view).contains(last); });
         desk.window->close();
         QTest::qWait(1000);

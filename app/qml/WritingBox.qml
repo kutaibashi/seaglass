@@ -4,20 +4,24 @@ import QtQuick
 import QtQuick.Templates as T
 import Seaglass
 
-/// Where long messages to Claude are written.
+/// Where long messages to an AI are written.
 Rectangle {
     id: box
 
     required property Workspace workspace
     required property TerminalView view
     required property int session
+    /// The AI that gets them, or empty while none runs.
+    required property string speaker
+    /// The last one that was there.
+    property string name: "Claude"
     /// The most it may grow to.
     required property real most
     readonly property bool hasKeyboard: field.activeFocus
     /// The keyboard was here last, not in the session.
     property bool chosen: false
     readonly property bool blank: field.text.trim() === "" && writing.pictures.length === 0
-    readonly property bool onlyCopies: writing.may === Writing.May.Unknown || writing.may === Writing.May.NotClaude
+    readonly property bool onlyCopies: writing.may === Writing.May.Unknown || writing.may === Writing.May.Nobody
 
     function open() {
         if (!visible) {
@@ -60,6 +64,11 @@ Rectangle {
         chosen = true;
         field.forceActiveFocus();
     }
+
+    onSpeakerChanged: if (speaker !== "")
+        name = speaker
+    Component.onCompleted: if (speaker !== "")
+        name = speaker
 
     objectName: "writingBox"
     visible: false
@@ -275,6 +284,7 @@ Rectangle {
         Text {
             id: hint
 
+            objectName: "writingHint"
             width: field.width
             topPadding: 2
             visible: field.length === 0 && field.preeditText === ""
@@ -282,7 +292,7 @@ Rectangle {
             horizontalAlignment: Application.layoutDirection === Qt.RightToLeft ? Text.AlignRight : Text.AlignLeft
             color: Look.dim
             font: field.font
-            text: qsTr("Message to Claude")
+            text: qsTr("Message to %1").arg(box.name)
         }
         T.ScrollBar.vertical: T.ScrollBar {
             visible: scroll.contentHeight > scroll.height + 1
@@ -326,29 +336,29 @@ Rectangle {
                     return qsTr("Sending: %1%").arg(writing.done);
                 switch (writing.result) {
                 case Writing.Result.Changed:
-                    return qsTr("Sending stopped, because Claude began something else. A part may stand in its own box.");
+                    return qsTr("Sending stopped, because %1 began something else. A part may stand in its own box.").arg(box.name);
                 case Writing.Result.NotShown:
-                    return qsTr("The text did not appear in Claude's box, so it was not sent.");
+                    return qsTr("The text did not appear in %1's box, so it was not sent.").arg(box.name);
                 case Writing.Result.NoPicture:
-                    return qsTr("Claude did not take a picture, so nothing was sent. Its path may stand in Claude's own box.");
+                    return qsTr("%1 did not take a picture, so nothing was sent. Its path may stand in %1's own box.").arg(box.name);
                 case Writing.Result.NotSaved:
-                    return qsTr("The picture can't be saved, so Claude can't have it.");
+                    return qsTr("The picture can't be saved, so %1 can't have it.").arg(box.name);
                 case Writing.Result.Gone:
                     return qsTr("A picture is no longer there, so nothing was sent.");
                 case Writing.Result.Held:
-                    return qsTr("Claude's box had text already. This one stands behind it. Check both there and press Enter.");
+                    return qsTr("%1's box had text already. This one stands behind it. Check both there and press Enter.").arg(box.name);
                 case Writing.Result.Stopped:
-                    return qsTr("Sending was stopped. A part may stand in Claude's own box.");
+                    return qsTr("Sending was stopped. A part may stand in %1's own box.").arg(box.name);
                 }
                 switch (writing.may) {
                 case Writing.May.Working:
-                    return qsTr("Claude is still working. Sending is possible once it is done.");
+                    return qsTr("%1 is still working. Sending is possible once it is done.").arg(box.name);
                 case Writing.May.Asks:
-                    return qsTr("Claude asks something. Its question needs an answer first.");
+                    return qsTr("%1 asks something. Its question needs an answer first.").arg(box.name);
                 case Writing.May.Unknown:
-                    return qsTr("Claude doesn't say whether it is at rest, so the text can only be copied.");
-                case Writing.May.NotClaude:
-                    return qsTr("Claude Code no longer runs here.");
+                    return qsTr("%1 doesn't say whether it is at rest, so the text can only be copied.").arg(box.name);
+                case Writing.May.Nobody:
+                    return qsTr("%1 no longer runs here.").arg(box.name);
                 }
                 return "";
             }

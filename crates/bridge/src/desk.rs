@@ -46,7 +46,7 @@ use crate::guide::{Outcome, guide, lessons_of};
 use crate::learned::Learned;
 use crate::library::{Library, Sought, Typed, name_of_source, source_of, spans};
 use crate::limits::{Askers, Meters, Shares};
-use crate::message::{Message, Next, Seen, Why};
+use crate::message::{Message, Next, Seen, Why, pasted_path};
 use crate::moving::{Places, sockets};
 use crate::rows::words;
 use crate::servers::{Server, server_of, servers};
@@ -2543,6 +2543,13 @@ impl Desk {
         live.message =
             (live.taker()).and_then(|taker| Message::new(taker, text, pictures, Instant::now()));
         live.message.is_some()
+    }
+
+    /// The path of a picture as the AI in a session takes it when it is pasted.
+    pub(crate) fn pasted_path(&self, id: u32, path: &str) -> String {
+        let live = self.live.get(&SessionId(id));
+        let taker = live.and_then(Live::taker).unwrap_or(Assistant::Claude);
+        pasted_path(taker, path)
     }
 
     /// Types on, if Claude is still at rest and what was typed is in its box.

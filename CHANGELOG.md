@@ -14,7 +14,10 @@ What is new in each version, for people who use Seaglass.
   conversations, with the word "call", and opens as a page.
 - Their limits stand below the projects. Those of Codex are as old as its last answer, and say so. For Codex you also see how
   full the conversation is.
-- The box for long messages and the answers to press are still for Claude Code only.
+- `Ctrl+Shift+E` opens the box for long messages for them, too, with pictures and with your notes on changes. It sends only
+  while they rest, never into a question.
+- The answers below their questions can be pressed, if you have turned that on, and for people who are new to terminals, what
+  they ask permission for is put in plain words.
 
 **When Claude asks other AIs**
 

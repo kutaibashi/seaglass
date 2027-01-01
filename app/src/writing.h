@@ -14,7 +14,7 @@
 
 class QMimeData;
 
-/// A long message to Claude Code: its draft, the sides of its paragraphs, and
+/// A long message to an AI: its draft, the sides of its paragraphs, and
 /// how it is sent.
 class Writing : public QObject
 {
@@ -24,7 +24,7 @@ class Writing : public QObject
     Q_PROPERTY(int session MEMBER m_session NOTIFY sessionChanged)
     /// Where it is written.
     Q_PROPERTY(QQuickTextDocument *document READ document WRITE setDocument NOTIFY documentChanged)
-    /// The person sees it. Only then it looks how Claude stands.
+    /// The person sees it. Only then it looks how the AI stands.
     Q_PROPERTY(bool open READ isOpen WRITE setOpen NOTIFY openChanged)
     Q_PROPERTY(Writing::May may READ may NOTIFY changed)
     Q_PROPERTY(Writing::Result result READ result NOTIFY changed)
@@ -36,15 +36,15 @@ class Writing : public QObject
 
 public:
     // The same numbers as in the core.
-    enum class May { Yes, Working, Asks, Unknown, NotClaude };
+    enum class May { Yes, Working, Asks, Unknown, Nobody };
     Q_ENUM(May)
     /// How the last try ended.
     enum class Result {
         Nothing,
-        /// Claude began to do or ask something.
+        /// The AI began to do or ask something.
         Changed,
         NotShown,
-        /// Claude did not take a picture.
+        /// The AI did not take a picture.
         NoPicture,
         /// It stands behind other text, and the person has to send both.
         Held,
@@ -101,9 +101,9 @@ Q_SIGNALS:
     void openChanged();
     void picturesChanged();
     void changed();
-    /// All of it is with Claude.
+    /// All of it is with the AI.
     void sent();
-    /// It stands in Claude's own box, and the person has to press Enter there.
+    /// It stands in the AI's own box, and the person has to press Enter there.
     void handedOver();
 
 protected:
@@ -126,11 +126,11 @@ private:
     QPointer<QQuickTextDocument> m_document;
     int m_session = 0;
     bool m_open = false;
-    May m_may = May::NotClaude;
+    May m_may = May::Nobody;
     Result m_result = Result::Nothing;
     int m_done = 0;
     QStringList m_pictures;
-    /// Claude was at rest when the message was last seen in its box.
+    /// The AI was at rest when the message was last seen in its box.
     bool m_rested = false;
     /// So many looks have not found it there since.
     int m_without = 0;

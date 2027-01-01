@@ -205,7 +205,7 @@ All of it is optional. The first start asks what you came for and turns on what 
 - Many commands that can't be undone wait for a second word, with the number of files they would delete
 - Deleting can become moving to the bin
 - `Ctrl+C` copies what is selected and `Ctrl+V` pastes
-- What Claude Code asks permission for is put in plain words
+- What Claude Code, Codex or Antigravity asks permission for is put in plain words
 - Three steps to the first conversation with Claude Code: install, choose a folder, start
 - Tasks in your own words, such as "unpack a zip file", in the search; the command goes to the prompt and never runs by itself
 - Ten small lessons in a folder with made-up files
@@ -292,10 +292,13 @@ All of it is optional. The first start asks what you came for and turns on what 
 <summary><b>Codex and Antigravity</b></summary>
 
 - The title of the conversation and what was said last, in the sidebar
+- The same text box for long messages (`Ctrl+Shift+E`), with pictures; nothing is ever sent into a question, or while they work
 - Replies as a page (`Ctrl+Shift+L`), and the last one copied (`Ctrl+Shift+O`)
 - A list of everything you asked (`Ctrl+Shift+M`)
 - What changed in the files since the conversation began (`Ctrl+Shift+G`)
+- Notes on changed lines that go into your message
 - How much of the limits is used; for Codex also how full the conversation is
+- The answers below a question as rows to press *(optional)*
 - Old conversations are found, read and continued
 - The computer stays awake during a reply
 - It runs the real programs, and never changes their files, their settings or their login
@@ -438,8 +441,9 @@ step makes an `.rpm`. On Arch, `makepkg -si` with [PKGBUILD](packaging/arch/PKGB
 - The Windows version is built and tested on Windows Server 2025, and has been used on Windows 11 only for a short time. The clear glass
   needs Windows 11 22H2 or newer. Windows 10 has not been tried.
 - Prompts and commands are recognised in Bash, and in PowerShell on Windows. Zsh and Fish run, without the features that need this.
-- The writing box and the answers to press are for Claude Code. Gemini, Copilot, OpenCode, Cursor and Qwen only show what they
-  report to the terminal, and that was tested with stand-ins.
+- The writing box and the answers to press are for Claude Code, Codex and Antigravity. They read the screen of these programs, which
+  an update can change; then nothing is sent, and the box says so. A command that isn't shown whole is not explained. Gemini,
+  Copilot, OpenCode, Cursor and Qwen only show what they report to the terminal, and that was tested with stand-ins.
 - Conversations with Codex and Antigravity were tried with Codex 0.180 and Antigravity 1.6 on Linux. Both may change how they save
   them. Which one runs in a session is known after your first message; where it is not certain, Seaglass shows none. Codex in a
   folder of its own (`CODEX_HOME`) is known in its session, but the search does not look there.

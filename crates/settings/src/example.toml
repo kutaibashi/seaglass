@@ -161,8 +161,8 @@ sessions_from_inside = false
 # the session for itself, and Esc goes on in Bash.
 command_box = false
 
-# The answers below a question of Claude become rows. A press on one types its
-# number, as the key would, and nothing more.
+# The answers below a question of Claude, Codex or Antigravity become rows. A press
+# on one types its number, as the key would, and nothing more.
 press_answers = false
 
 # A helper that explains what a command said, or finds the command you need. It

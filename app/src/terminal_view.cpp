@@ -909,14 +909,15 @@ bool TerminalView::pastePictures()
 
 bool TerminalView::givePictures(const QMimeData &data)
 {
-    if (!m_claude || !m_session || !m_workspace)
+    if (!m_session || !m_workspace || !m_workspace->talks(m_id))
         return false;
-    const std::optional<QStringList> found = picturesIn(data, m_workspace->desk());
+    const core::Desk &desk = m_workspace->desk();
+    const std::optional<QStringList> found = picturesIn(data, desk);
     if (!found)
-        Q_EMIT told(tr("The picture can't be saved, so Claude can't have it."));
-    // Claude Code makes a picture of each path.
+        Q_EMIT told(tr("The picture can't be saved, so %1 can't have it.").arg(m_workspace->speakerIn(m_id)));
+    // The AI makes a picture of each path.
     for (const QString &path : found.value_or(QStringList()))
-        pasteText(path);
+        pasteText(toQt(desk.pasted_path(static_cast<quint32>(m_id), toRust(path.toUtf8()))));
     return !found || !found->isEmpty();
 }
 
@@ -963,7 +964,7 @@ void TerminalView::scrollTo(int row)
 
 bool TerminalView::takes(const QMimeData &data) const
 {
-    return m_session && (data.hasUrls() || data.hasText() || (m_claude && data.hasImage()));
+    return m_session && (data.hasUrls() || data.hasText() || (m_workspace && m_workspace->talks(m_id) && data.hasImage()));
 }
 
 void TerminalView::dragEnterEvent(QDragEnterEvent *event)

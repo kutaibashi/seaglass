@@ -60,6 +60,9 @@ Rectangle {
         changes.forgetNotes();
     }
     /// Opens the field for the lines that are chosen, or for a note.
+    /// Before the first message, nobody knows yet who gets it.
+    readonly property string noteHint: changes.talk.speaker !== "" ? qsTr("Note for %1").arg(changes.talk.speaker) : qsTr("Note for the AI")
+
     function write(which: int) {
         const about = lines;
         keepNote();
@@ -654,7 +657,7 @@ Rectangle {
                     selectionColor: Look.focus
                     selectedTextColor: Look.inkOnFocus
                     font: panel.workspace.textFont
-                    Accessible.name: qsTr("Note for Claude")
+                    Accessible.name: panel.noteHint
                     onCursorRectangleChanged: room.follow(cursorRectangle)
                     onActiveFocusChanged: if (activeFocus)
                         panel.chosen = true
@@ -679,7 +682,7 @@ Rectangle {
                     horizontalAlignment: panel.fromRight ? Text.AlignRight : Text.AlignLeft
                     color: Look.dim
                     font: noteText.font
-                    text: qsTr("Note for Claude")
+                    text: panel.noteHint
                 }
             }
             // Every paragraph from its own side.

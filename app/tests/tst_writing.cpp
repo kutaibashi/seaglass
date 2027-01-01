@@ -283,6 +283,62 @@ private Q_SLOTS:
         QCOMPARE(written(desk), QString());
     }
 
+    void codexAndAntigravityGetMessagesToo_data()
+    {
+        QTest::addColumn<QString>("program");
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<QString>("picture");
+        QTest::newRow("Codex") << QStringLiteral("codex") << QStringLiteral("Codex") << QStringLiteral("[Image #1]");
+        QTest::newRow("Antigravity") << QStringLiteral("agy") << QStringLiteral("Antigravity") << QStringLiteral("1 media attached");
+    }
+
+    void codexAndAntigravityGetMessagesToo()
+    {
+        QFETCH(const QString, program);
+        QFETCH(const QString, name);
+        QFETCH(const QString, picture);
+        const Home home;
+        prepare(home);
+        const QString file = home.path("home/bin/") + program;
+        QVERIFY(QFile::copy(QStringLiteral(STAND_IN_CLAUDE), file));
+        QFile::setPermissions(file, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        const Desk desk;
+        QVERIFY(ready(desk));
+        type(desk, program);
+        QVERIFY(Desk::shows(desk.view, QStringLiteral("a line below")));
+        QTRY_VERIFY(desk.panel(desk.workspace->focused())->property("talks").toBool());
+        // It says to whom.
+        openBox(desk);
+        QCOMPARE(part(desk, "writingHint")->property("text").toString(), QStringLiteral("Message to %1").arg(name));
+        writeLines(desk, QStringLiteral("أصلح الملف\nand then test it"));
+        QTRY_VERIFY(maySend(desk));
+        send(desk);
+        QTRY_VERIFY(!box(desk));
+        QTRY_COMPARE(home.read("home/entered"), QByteArray("idle:أصلح الملف\nand then test it") + '\0');
+        // A picture goes into the program itself, too.
+        QImage red(40, 30, QImage::Format_RGB32);
+        red.fill(Qt::red);
+        QGuiApplication::clipboard()->setImage(red);
+        desk.press(KeyV, Both);
+        QVERIFY(Desk::shows(desk.view, picture));
+        // What is there already is not sent along.
+        openBox(desk);
+        writeLines(desk, QStringLiteral("what is this?"));
+        QTRY_VERIFY(maySend(desk));
+        send(desk);
+        QTRY_VERIFY(note(desk).startsWith(name + QStringLiteral("'s box had text already.")));
+        // The person empties it, and then it works.
+        home.write("home/wipe", "");
+        QTRY_COMPARE(note(desk), QString());
+        turn(home, "0 busy now");
+        QTRY_VERIFY(note(desk).startsWith(name + QStringLiteral(" is still working.")));
+        // It is gone.
+        desk.view->forceActiveFocus();
+        desk.press(32, Qt::ControlModifier, Qt::Key_D, QStringLiteral("\x04"));
+        QTRY_VERIFY(!desk.panel(desk.workspace->focused())->property("talks").toBool());
+        QTRY_COMPARE(note(desk), name + QStringLiteral(" no longer runs here."));
+    }
+
     void aMessageOnItsWayLeavesTheKeyboardAlone()
     {
         const Home home;
