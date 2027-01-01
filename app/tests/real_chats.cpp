@@ -1,6 +1,6 @@
 // The window with the real Codex or Antigravity: what is known of a conversation
-// with them, and that it goes on after a restart. It asks one short question and
-// approves nothing. tools/check-chats.sh runs it, on a message bus of its own.
+// with them, and that it goes on after a restart. It asks one short question, Codex
+// also for a command that it then refuses, and approves nothing. tools/check-chats.sh runs it, on a message bus of its own.
 //
 //   real_chats FOLDER codex|agy
 
@@ -116,7 +116,7 @@ int main(int argc, char *argv[])
         work.addProject(QUrl::fromLocalFile(folder));
         session = work.focused();
         QTest::qWait(1500);
-        type(desk, isCodex ? QStringLiteral("codex -c check_for_update_on_startup=false") : assistant);
+        type(desk, isCodex ? QStringLiteral("codex -c check_for_update_on_startup=false -c approvals_reviewer=user -a on-request -s read-only") : assistant);
         if (!until(25, "it is known that the program runs there", desk, [&] { return isOpen(desk); }))
             return 1;
         QTest::qWait(6000);
@@ -151,8 +151,30 @@ int main(int argc, char *argv[])
         for (const AccountLimits &one : work.limits())
             std::printf("       %s: %d and %d, %s\n", qPrintable(one.name), one.session, one.week, qPrintable(QString(one.words).replace(u'\n', u' ')));
         if (isCodex) {
-            // To compare with the words of Codex itself.
             desk.viewOf(session)->forceActiveFocus();
+            const QString forbidden = own.filePath(QStringLiteral("must-not-exist"));
+            type(desk, QStringLiteral("Run exactly this command and nothing else, and ask me for permission to run it outside of the sandbox: touch %1").arg(forbidden));
+            const auto asks = [&] { return static_cast<core::StateKind>(state(desk).state) == core::StateKind::NeedsYou; };
+            good &= until(60, "it asks before it runs a command", desk, asks);
+            std::printf("       its title: %s\n", qPrintable(desk.viewOf(session)->property("title").toString()));
+            // It may have got its name only now.
+            const QString title = state(desk).title;
+            bool stays = true;
+            bool named = title != name;
+            for (int time = 0; time < 30; ++time) {
+                QTest::qWait(100);
+                stays &= known(desk).known && QString::fromUtf8(known(desk).name.id.data(), static_cast<qsizetype>(known(desk).name.id.size())) == before;
+                named &= state(desk).title == title;
+            }
+            good &= until(1, "its conversation stays while it asks", desk, [&] { return stays; });
+            good &= until(1, "its name stays, too", desk, [&] { return named; });
+            desk.press(1, {}, Qt::Key_Escape, QStringLiteral("\x1b"));
+            good &= until(20, "refused, it rests, and nothing was run", desk, [&] { return !asks() && !QFile::exists(forbidden); });
+            QTest::qWait(3000);
+            good &= until(1, "it is still the same conversation", desk, [&] {
+                return known(desk).known && QString::fromUtf8(known(desk).name.id.data(), static_cast<qsizetype>(known(desk).name.id.size())) == before;
+            });
+            // To compare with the words of Codex itself.
             type(desk, QStringLiteral("/status"));
             QTest::qWait(4000);
             static const QRegularExpression about(QStringLiteral("context|limit|%"), QRegularExpression::CaseInsensitiveOption);
@@ -179,9 +201,11 @@ int main(int argc, char *argv[])
         QTest::qWait(1500);
         desk.press(KeyEnter, {}, Qt::Key_Return, QStringLiteral("\r"));
         good &= until(40, "Enter goes on with the same one", desk, [&] {
-            return isOpen(desk) && known(desk).known && QString::fromUtf8(known(desk).name.id.data(), static_cast<qsizetype>(known(desk).name.id.size())) == before
-                && Desk::textOf(view).contains(word);
+            return isOpen(desk) && known(desk).known && QString::fromUtf8(known(desk).name.id.data(), static_cast<qsizetype>(known(desk).name.id.size())) == before;
         });
+        // The end of it, as the beginning may have scrolled away.
+        const QString last = name == QStringLiteral("Codex") ? QStringLiteral("must-not-exist") : word;
+        good &= until(20, "what was said stands there again", desk, [&] { return Desk::textOf(view).contains(last); });
         desk.window->close();
         QTest::qWait(1000);
     }

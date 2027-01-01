@@ -87,9 +87,9 @@ while read -r word words; do
         report done
         ;;
     permission)
-        # It asks in the middle of a turn, and its title says only that.
+        # It asks in the middle of a turn, and its title says that first.
         report blocked
-        [[ $who = codex ]] && printf '\e]0;[ ! ] Action Required | %s\a' "$place"
+        [[ $who = codex ]] && printf '\e]0;[ ! ] Action Required | %s | %s\a' "$about" "$place"
         ;;
     allowed)
         report working

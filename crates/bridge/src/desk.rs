@@ -4992,8 +4992,8 @@ mod tests {
         // Another one begins in it. Then it is put aside with Ctrl+Z.
         room.type_in(id, "new\n");
         room.until("none", |room| room.held(id).is_none());
-        // Nobody asks twice within a moment.
-        std::thread::sleep(Duration::from_millis(500));
+        // Nobody asks twice within a moment, and the stand-in is slow on a busy computer.
+        std::thread::sleep(Duration::from_millis(1500));
         room.type_in(id, "ask And the fence\n");
         room.until("the other one", |room| room.held(id) == held("codex", 2));
         for _ in 0..2 {
@@ -5061,8 +5061,8 @@ mod tests {
             room.held(other) == held("codex", 1)
         });
         assert_eq!(room.held(one), None);
-        // Nobody types faster in two sessions.
-        std::thread::sleep(Duration::from_millis(500));
+        // Nobody types faster in two sessions, and the stand-in is slow on a busy computer.
+        std::thread::sleep(Duration::from_millis(1500));
         room.type_in(one, "ask About the gate\n");
         room.until("the second", |room| room.held(one) == held("codex", 2));
         assert_eq!(room.held(other), held("codex", 1));

@@ -144,7 +144,7 @@ impl Held {
     /// it, so it counts only once it has named one.
     fn compare(&mut self, one: &Runs) {
         let title = match one.assistant {
-            // Then it says only that.
+            // Then something else stands in front of the name.
             Assistant::Codex if told_by(&one.title) == Told::Asks => return,
             Assistant::Codex => match without_sign(&one.title).rsplit_once(BETWEEN) {
                 Some((title, place)) => {
@@ -579,7 +579,12 @@ mod tests {
         room.writes(1, SITE, "vscode", &[1_000]);
         room.works(1, 1_010);
         assert_eq!(room.titled("Question 1 | site"), Some(1));
-        for title in ["[ ! ] Action Required | site", "[ . ] Action Required"] {
+        for title in [
+            "[ ! ] Action Required | Question 1 | site",
+            "[ . ] Action Required | Question 1 | site",
+            "[ ! ] Action Required | site",
+            "[ . ] Action Required",
+        ] {
             assert_eq!(room.titled(title), Some(1), "{title}");
         }
         assert_eq!(room.titled("Question 1 | site"), Some(1));
