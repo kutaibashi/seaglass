@@ -37,7 +37,7 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
 name = "arabic"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "ghostty-vt",
  "grid",
@@ -48,7 +48,7 @@ dependencies = [
 
 [[package]]
 name = "assistants"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "processes",
  "tempfile",
@@ -111,7 +111,7 @@ dependencies = [
 
 [[package]]
 name = "bridge"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "arabic",
  "assistants",
@@ -149,7 +149,7 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "calls"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aho-corasick",
  "assistants",
@@ -195,7 +195,7 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
 name = "changes"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "processes",
  "tempfile",
@@ -230,7 +230,7 @@ checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
 name = "claude"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "assistants",
  "memchr",
@@ -447,7 +447,7 @@ dependencies = [
 
 [[package]]
 name = "explain"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "tempfile",
 ]
@@ -490,7 +490,7 @@ dependencies = [
 
 [[package]]
 name = "find"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "arabic",
  "memchr",
@@ -602,7 +602,7 @@ dependencies = [
 
 [[package]]
 name = "grid"
-version = "0.4.0"
+version = "0.5.0"
 
 [[package]]
 name = "hashbrown"
@@ -939,7 +939,7 @@ dependencies = [
 
 [[package]]
 name = "private"
-version = "0.4.0"
+version = "0.5.0"
 
 [[package]]
 name = "proc-macro2"
@@ -963,14 +963,14 @@ dependencies = [
 
 [[package]]
 name = "processes"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "sysinfo",
 ]
 
 [[package]]
 name = "projects"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "claude",
  "grid",
@@ -1229,7 +1229,7 @@ dependencies = [
 
 [[package]]
 name = "settings"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "toml",
 ]
@@ -1333,7 +1333,7 @@ dependencies = [
 
 [[package]]
 name = "talks"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "assistants",
  "claude",
@@ -1369,7 +1369,7 @@ dependencies = [
 
 [[package]]
 name = "term"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "assistants",
  "base64",
@@ -1501,7 +1501,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "turned"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "grid",
  "unicode-bidi",
@@ -1609,7 +1609,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "voice"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "flate2",
  "thiserror 2.0.27",

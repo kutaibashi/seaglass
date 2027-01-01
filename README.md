@@ -34,19 +34,19 @@ Seaglass is made for **KDE Plasma 6 on Wayland** and for **Windows 11**, on 64-b
 **Ubuntu 26.04**
 
 ```sh
-sudo apt install ./seaglass_0.4.0_amd64.deb
+sudo apt install ./seaglass_0.5.0_amd64.deb
 ```
 
 **Fedora 44 or 45**
 
 ```sh
-sudo dnf install ./seaglass-0.4.0-1.fc45.x86_64.rpm       # or fc44
+sudo dnf install ./seaglass-0.5.0-1.fc45.x86_64.rpm       # or fc44
 ```
 
 **Arch**
 
 ```sh
-sudo pacman -U ./seaglass-0.4.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./seaglass-0.5.0-1-x86_64.pkg.tar.zst
 ```
 
 Arch renews its libraries all the time. If Seaglass no longer starts after an update, build it again: put
@@ -54,11 +54,11 @@ Arch renews its libraries all the time. If Seaglass no longer starts after an up
 
 **Windows 11**
 
-Open `Seaglass-0.4.0-Windows-Setup.exe`. It installs Seaglass for you alone, without an administrator, and puts it into the Start
+Open `Seaglass-0.5.0-Windows-Setup.exe`. It installs Seaglass for you alone, without an administrator, and puts it into the Start
 menu. The program is not signed, so Windows may warn you the first time: "More info", then "Run anyway". The Windows version is new
 and has been tried on few computers.
 
-`Seaglass-0.4.0-Windows.zip` is the same without an installer: unpack it where it can stay and open `seaglass.exe`.
+`Seaglass-0.5.0-Windows.zip` is the same without an installer: unpack it where it can stay and open `seaglass.exe`.
 
 On Linux it is then in the menu as "Seaglass". The [guide](docs/guide.md) explains how to make it your default terminal, and
 [Build](#build) how to make the package yourself.
@@ -154,10 +154,12 @@ Claude Code can ask Codex, Antigravity or another Claude for help, often in the 
 conversation called and how often. `Ctrl+Shift+A` lists the calls beside the session, and each opens as a conversation that you
 can read while they still talk, and afterwards.
 
+![The sidebar shows how often each conversation called Codex and Antigravity, and beside the session a call is read along while Codex works](docs/pictures/calls.webp)
+
 ### One search for everything
 
-`Ctrl+Shift+P` looks through your sessions and projects, every saved conversation with Claude, the commands you ran, the
-files of the project, the settings, and everything the window can do.
+`Ctrl+Shift+P` looks through your sessions and projects, every saved conversation with Claude, Codex or Antigravity, the
+commands you ran, the files of the project, the settings, and everything the window can do.
 
 ![A search that finds actions, conversations and commands](docs/pictures/found.webp)
 
@@ -423,7 +425,7 @@ tools/get-zig.sh                            # once: the compiler for Ghostty's e
 cmake -B build -G Ninja                     # the first time, it also fetches what understands speech, 70 MB
 cmake --build build
 build/app/seaglass                          # try it without installing
-cmake --build build --target package        # build/seaglass_0.4.0_amd64.deb
+cmake --build build --target package        # build/seaglass_0.5.0_amd64.deb
 ```
 
 On Windows, `tools\windows\get.ps1 zig conpty fonts` and then `tools\windows\build.ps1 -Qt FOLDER-OF-QT` make the whole folder,
@@ -450,6 +452,7 @@ step makes an `.rpm`. On Arch, `makepkg -si` with [PKGBUILD](packaging/arch/PKGB
 - Calls to other AIs are found by looking at running programs every two seconds. Shorter ones, and those made while Seaglass was
   closed, are looked for in what the programs saved, and only counted where it is certain who made them. So the numbers can be
   too low. A helper that stays and works for several conversations is only counted for what it is asked right after its start.
+- Pictures in a message to Codex or Antigravity were tried on Linux only.
 - On Windows, a call to Codex or Antigravity is seen while it runs only once that program runs a command itself. Others are found
   later. This was tested there with stand-ins only.
 - Seaglass is young. Please [report](https://github.com/kutaibashi/seaglass/issues) what goes wrong, especially with Arabic.

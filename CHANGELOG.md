@@ -2,7 +2,7 @@
 
 What is new in each version, for people who use Seaglass.
 
-## Next
+## 0.5.0, 2 January 2027
 
 **Conversations with Codex and Antigravity**
 
