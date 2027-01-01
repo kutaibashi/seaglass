@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use assistants::Assistant;
 use explain::Language;
 use explain::line::Tongue;
 use explain::meaning::{Part, PartKind, explain_in, names_in};
@@ -38,7 +39,7 @@ pub(crate) struct Facts<'a> {
     pub(crate) outcome: Option<&'a Outcome>,
     /// The keys of the search, if it has tasks.
     pub(crate) tasks: Option<&'a str>,
-    pub(crate) claude: Option<Claude<'a>>,
+    pub(crate) ai: Option<Ai<'a>>,
     /// What to do in the practice folder.
     pub(crate) lesson: Option<&'a str>,
     /// They came for Claude Code, which doesn't run here yet.
@@ -48,8 +49,9 @@ pub(crate) struct Facts<'a> {
     pub(crate) tongue: Tongue,
 }
 
-/// What is so while Claude Code has the keyboard.
-pub(crate) struct Claude<'a> {
+/// What is so while an AI has the keyboard.
+pub(crate) struct Ai<'a> {
+    pub(crate) assistant: Assistant,
     pub(crate) asked: &'a WishData,
     /// What the command would do that can't be undone, and what is worth knowing.
     pub(crate) danger: Option<(String, String)>,
@@ -112,8 +114,8 @@ pub(crate) fn guide(facts: &Facts, learned: &Learned) -> Guide {
 
 fn while_it_runs(facts: &Facts) -> Guide {
     let language = facts.language;
-    if let Some(claude) = &facts.claude {
-        return with_claude(claude, facts.tongue, language);
+    if let Some(ai) = &facts.ai {
+        return with_ai(ai, facts.tongue, language);
     }
     if facts.hides {
         let words = language.of(
@@ -144,67 +146,82 @@ fn while_it_runs(facts: &Facts) -> Guide {
     nothing()
 }
 
-fn with_claude(claude: &Claude, tongue: Tongue, language: Language) -> Guide {
-    if let Some((title, about)) = &claude.danger {
-        let words = language.of("يسألك Claude: {} {}", "Claude asks you: {} {}");
+/// `AI` in the words is its name.
+fn with_ai(ai: &Ai, tongue: Tongue, language: Language) -> Guide {
+    let who = match ai.assistant {
+        Assistant::Claude => "Claude",
+        other => other.name(),
+    };
+    if let Some((title, about)) = &ai.danger {
+        let words = language.of("يسألك AI: {} {}", "AI asks you: {} {}");
+        let words = words.replace("AI", who);
         let words = words.replacen("{}", title, 1).replacen("{}", about, 1);
         return say(GuideKind::AsksGrave, "", words);
     }
-    let text = format!("\u{2068}{}\u{2069}", claude.asked.text);
-    let about_file =
-        |name: &str, words: &str| say(GuideKind::Asks, name, words.replace("{}", &text));
-    match claude.asked.kind {
+    let text = format!("\u{2068}{}\u{2069}", ai.asked.text);
+    let say = |kind, name: &str, words: &str| say(kind, name, words.replace("AI", who));
+    let about_file = |name: &str, words: &str| {
+        let mut guide = say(GuideKind::Asks, name, words);
+        guide.data.words = guide.data.words.replace("{}", &text);
+        guide
+    };
+    match ai.asked.kind {
         WishKind::Command => {
             let words = language.of(
-                "يريد Claude تشغيل هذا الأمر. اضغط 1 لتوافق هذه المرة فقط، أو Esc لترفض.",
-                "Claude wants to run this command. Press 1 to say yes this one time, or Esc to say no.",
+                "يريد AI تشغيل هذا الأمر. اضغط 1 لتوافق هذه المرة فقط، أو Esc لترفض.",
+                "AI wants to run this command. Press 1 to say yes this one time, or Esc to say no.",
             );
             let mut guide = say(GuideKind::Asks, "", words);
-            guide.data.parts = commands_in(&claude.asked.text, tongue, language);
+            guide.data.parts = commands_in(&ai.asked.text, tongue, language);
             guide
         }
         WishKind::Create => about_file(
             "@asks create",
             language.of(
-                "يريد Claude إنشاء الملف {}. لا يُكتب شيء قبل موافقتك.",
-                "Claude wants to make the file {}. Nothing is written before you say yes.",
+                "يريد AI إنشاء الملف {}. لا يُكتب شيء قبل موافقتك.",
+                "AI wants to make the file {}. Nothing is written before you say yes.",
             ),
         ),
         WishKind::Edit => about_file(
             "@asks edit",
             language.of(
-                "يريد Claude تعديل الملف {}. تُحذف الأسطر الحمراء وتُضاف الخضراء.",
-                "Claude wants to change the file {}. The red lines go, and the green ones come.",
+                "يريد AI تعديل الملف {}. تُحذف الأسطر الحمراء وتُضاف الخضراء.",
+                "AI wants to change the file {}. The red lines go, and the green ones come.",
             ),
         ),
         WishKind::Read => about_file(
             "@asks read",
             language.of(
-                "يريد Claude قراءة الملف {}. القراءة لا تغيّر شيئًا فيه.",
-                "Claude wants to read the file {}. Reading changes nothing in it.",
+                "يريد AI قراءة الملف {}. القراءة لا تغيّر شيئًا فيه.",
+                "AI wants to read the file {}. Reading changes nothing in it.",
             ),
         ),
         WishKind::Fetch => about_file(
             "@asks fetch",
             language.of(
-                "يريد Claude قراءة هذه الصفحة من الإنترنت: {}",
-                "Claude wants to read this page of the internet: {}",
+                "يريد AI قراءة هذه الصفحة من الإنترنت: {}",
+                "AI wants to read this page of the internet: {}",
             ),
         ),
-        _ if !claude.rests => nothing(),
-        _ if claude.at_home => {
+        _ if !ai.rests => nothing(),
+        _ if ai.at_home => {
             let words = language.of(
-                "يعمل Claude الآن في مجلدك الشخصي كله. الأفضل أن تفتحه في مجلد خاص بعملك.",
-                "Claude works in all of your home folder now. It is better off in a folder of its own.",
+                "يعمل AI الآن في مجلدك الشخصي كله. الأفضل أن تفتحه في مجلد خاص بعملك.",
+                "AI works in all of your home folder now. It is better off in a folder of its own.",
             );
-            say(GuideKind::Claude, "@claude at home", words)
+            let name = format!("@{} at home", ai.assistant.command());
+            say(GuideKind::Claude, &name, words)
         }
         _ => {
             let words = language.of(
-                "اكتب ما تريده بكلامك ثم Enter. Esc يوقف Claude، وCtrl+C مرتين يخرج منه.",
-                "Say what you want in your own words, then Enter. Esc stops Claude, Ctrl+C twice leaves it.",
+                "اكتب ما تريده بكلامك ثم Enter. Esc يوقف AI، وCtrl+C مرتين يخرج منه.",
+                "Say what you want in your own words, then Enter. Esc stops AI, Ctrl+C twice leaves it.",
             );
-            say(GuideKind::Claude, "@claude", words)
+            say(
+                GuideKind::Claude,
+                &format!("@{}", ai.assistant.command()),
+                words,
+            )
         }
     }
 }
@@ -426,7 +443,7 @@ mod tests {
                 runs_for: Duration::ZERO,
                 outcome: self.outcome.as_ref(),
                 tasks: None,
-                claude: None,
+                ai: None,
                 wants_claude: false,
                 lesson: None,
                 language: Language::English,
@@ -548,8 +565,8 @@ mod tests {
     }
 
     #[test]
-    fn what_claude_asks_is_put_in_plain_words() {
-        let ask = |kind, text: &str, danger: Option<&str>| {
+    fn what_an_ai_asks_is_put_in_plain_words() {
+        let asks = |assistant, kind, text: &str, danger: Option<&str>| {
             let asked = WishData {
                 kind,
                 text: text.to_owned(),
@@ -566,7 +583,8 @@ mod tests {
                 runs_for: LONG,
                 outcome: None,
                 tasks: None,
-                claude: Some(Claude {
+                ai: Some(Ai {
+                    assistant,
                     asked: &asked,
                     danger,
                     rests: true,
@@ -579,6 +597,7 @@ mod tests {
             };
             guide(&facts, &room.learned).data
         };
+        let ask = |kind, text, danger| asks(Assistant::Claude, kind, text, danger);
         let told = ask(WishKind::Command, "mkdir a && frob a | mkdir b", None);
         assert_eq!(told.kind, GuideKind::Asks);
         let parts: Vec<_> = told
@@ -599,6 +618,12 @@ mod tests {
                 .contains("/etc/hosts")
         );
         assert_eq!(ask(WishKind::Nothing, "", None).kind, GuideKind::Claude);
+        // The name is that of the program, and a file may have any.
+        let told = asks(Assistant::Antigravity, WishKind::Edit, "AI.txt", None);
+        let words = "Antigravity wants to change the file \u{2068}AI.txt\u{2069}.";
+        assert!(told.words.starts_with(words), "{}", told.words);
+        let told = asks(Assistant::Codex, WishKind::Command, "rm a", Some("AI?"));
+        assert_eq!(told.words, "Codex asks you: AI? No way back.");
     }
 
     #[test]
@@ -621,16 +646,16 @@ mod tests {
                         kind,
                         text: "a.txt".to_owned(),
                     };
-                    let claude = Claude {
+                    let claude = Ai {
+                        assistant: Assistant::Codex,
                         asked: &asked,
                         danger: danger.clone(),
                         rests: true,
                         at_home,
                     };
-                    let words = with_claude(&claude, Tongue::Bash, Language::Arabic)
-                        .data
-                        .words;
+                    let words = with_ai(&claude, Tongue::Bash, Language::Arabic).data.words;
                     assert!(words.starts_with(is_arabic), "{words}");
+                    assert!(words.contains("Codex") && !words.contains("AI"), "{words}");
                     told += 1;
                 }
             }

@@ -653,8 +653,9 @@ The desktop tells you about a session out of sight, once, and takes it back
 A question that nobody has looked at is told once more, and can be heard, if wanted
     core bridge desk::a_question_nobody_looked_at_is_told_once_more
     window alerts aQuestionNobodyLooksAtIsToldOnceMore
-The answers below a question of Claude can be pressed, if wanted: the number is typed and nothing more
-    core claude choices
+The answers below a question of Claude, Codex or Antigravity can be pressed, if wanted: the number is typed and nothing more
+    core assistants choices
+    core bridge view::the_answers_of_codex_and_antigravity_are_told_while_nothing_is_written
     core bridge view::the_answers_of_claude_are_told_while_the_end_is_in_sight
     window answers aPressTypesTheNumberAndNothingMore
     window answers aPressMeantForSomethingElseCountsForNothing
@@ -1272,9 +1273,10 @@ Commands that can't be undone wait for a second word, and the bin is offered ins
     window beginners theAnswersFitIntoANarrowWindow
     window beginners theCommandStaysInSight
     window command_box whatCannotBeUndoneWaitsHereToo
-What Claude Code asks permission for is put in plain words
-    core claude asked
-    core bridge guide::what_claude_asks_is_put_in_plain_words
+What Claude Code, Codex or Antigravity asks permission for is put in plain words
+    core assistants asked
+    core bridge view::what_the_others_ask_for_is_told
+    core bridge guide::what_an_ai_asks_is_put_in_plain_words
     window beginners whatClaudeAsksIsPutInPlainWords
 Three steps lead to the first conversation with Claude Code, and nothing is installed by itself
     core bridge desk::the_way_to_claude_begins_with_a_folder

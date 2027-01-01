@@ -1,4 +1,6 @@
-//! The answers Claude Code offers below a question, each with its number.
+//! The answers that an AI offers below a question, each with its number.
+
+use crate::Assistant;
 
 /// One of them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -14,14 +16,32 @@ pub struct Choice {
     pub chosen: bool,
 }
 
-/// The answers on a screen, from the first to the last. Empty unless they are
-/// the last thing there, with the arrow before one of them.
+/// The answers on a screen of one of them, from the first to the last. Empty unless
+/// they are the last thing there, with the arrow before one of them.
 #[must_use]
-pub fn choices(lines: &[&str]) -> Vec<Choice> {
+pub fn choices(assistant: Assistant, lines: &[&str]) -> Vec<Choice> {
+    let arrow = match assistant {
+        Assistant::Claude => '❯',
+        Assistant::Codex => '›',
+        Assistant::Antigravity => '>',
+        _ => return Vec::new(),
+    };
+    let answer = |line: &str| answer(line, arrow);
     let last_chosen = (lines.iter().enumerate().rev())
         .find_map(|(line, text)| Some((line, answer(text).filter(|answer| answer.chosen)?)));
     let Some((start, chosen)) = last_chosen else {
         return Vec::new();
+    };
+    // Antigravity breaks a long answer so that it goes on at the left edge.
+    let goes_on = |line: usize| {
+        let (Some(text), Some(above)) = (lines.get(line), line.checked_sub(1)) else {
+            return false;
+        };
+        explains(text, chosen.column)
+            || assistant == Assistant::Antigravity
+                && !text.starts_with(char::is_whitespace)
+                && !separates(text)
+                && lines.get(above).is_some_and(|above| !separates(above))
     };
     let mut found = vec![chosen.on(start)];
     let mut wanted = chosen.number - 1;
@@ -34,7 +54,7 @@ pub fn choices(lines: &[&str]) -> Vec<Choice> {
                 found.insert(0, answer.on(line));
                 wanted -= 1;
             }
-            _ if explains(text, chosen.column) || separates(text) => {}
+            _ if goes_on(line) || separates(text) => {}
             _ => break,
         }
     }
@@ -49,7 +69,7 @@ pub fn choices(lines: &[&str]) -> Vec<Choice> {
                 found.push(answer.on(line));
                 wanted += 1;
             }
-            _ if explains(text, chosen.column) || separates(text) => {}
+            _ if goes_on(line) || separates(text) => {}
             _ => {
                 end = line;
                 break;
@@ -62,8 +82,7 @@ pub fn choices(lines: &[&str]) -> Vec<Choice> {
     }
     let next: Vec<usize> = found.iter().skip(1).map(|choice| choice.first).collect();
     for (choice, next) in found.iter_mut().zip(next.into_iter().chain([end])) {
-        let explained = (lines.iter().take(next).skip(choice.first + 1))
-            .take_while(|text| explains(text, chosen.column));
+        let explained = (choice.first + 1..next).take_while(|line| goes_on(*line));
         choice.last = choice.first + explained.count();
     }
     found
@@ -93,9 +112,9 @@ impl Answer {
     }
 }
 
-fn answer(line: &str) -> Option<Answer> {
+fn answer(line: &str, arrow: char) -> Option<Answer> {
     let begun = line.trim_start();
-    let pointed = begun.strip_prefix('❯').map(str::trim_start);
+    let pointed = begun.strip_prefix(arrow).map(str::trim_start);
     let rest = pointed.unwrap_or(begun);
     let number = match rest.bytes().next()? {
         digit @ b'1'..=b'9' => digit - b'0',
@@ -129,8 +148,12 @@ mod tests {
     use super::*;
 
     fn found(screen: &str) -> Vec<(u8, usize, usize, bool)> {
+        found_in(Assistant::Claude, screen)
+    }
+
+    fn found_in(assistant: Assistant, screen: &str) -> Vec<(u8, usize, usize, bool)> {
         let lines: Vec<&str> = screen.lines().collect();
-        choices(&lines)
+        choices(assistant, &lines)
             .into_iter()
             .map(|choice| {
                 assert!(lines[choice.first][choice.at..].starts_with(&choice.number.to_string()));
@@ -185,6 +208,92 @@ Enter to select · ↑/↓ to navigate · Esc to cancel";
                 (4, 8, 8, false)
             ]
         );
+    }
+
+    // As Codex 0.180.0 and Antigravity 1.6.7 show them.
+
+    #[test]
+    fn codex_asks() {
+        let screen = "\
+  Would you like to run the following command?
+
+  $ make all
+
+› 1. Yes, proceed (y)
+  2. Yes, and don't ask again for commands that start
+     with `make all` (p)
+  3. No, and tell Codex what to do differently (esc)
+
+  Press enter to confirm or esc to cancel";
+        let answers = [(1, 4, 4, true), (2, 5, 6, false), (3, 7, 7, false)];
+        assert_eq!(found_in(Assistant::Codex, screen), answers);
+        // Each has its own arrow.
+        assert_eq!(found(screen), []);
+        assert_eq!(found_in(Assistant::Gemini, screen), []);
+        let screen = "\
+  Question 1/2 (2 unanswered)
+  Which colour?
+
+    1. Blue   As the sea.
+  › 2. Green  As the
+              grass.
+
+  tab to add notes | enter to submit answer | esc to interrupt";
+        let answers = [(1, 3, 3, false), (2, 4, 5, true)];
+        assert_eq!(found_in(Assistant::Codex, screen), answers);
+    }
+
+    #[test]
+    fn antigravity_asks() {
+        let screen = "\
+Requesting permission for:
+   touch /home/me/notes/one-long-name
+
+Run this command?
+> 1. Yes, run command
+  2. Yes, and always allow in this conversation for commands that start with 'touch /home/me/
+notes/one-long-name'
+  3. Yes, and always allow for commands that start with 'touch' (Persist to settings.json)
+  4. No, cancel
+
+  ↑/↓ navigate · tab amend · ctrl+g edit/expand command
+esc to cancel                      auto · ⚑ 1 needs you";
+        let answers = [
+            (1, 4, 4, true),
+            (2, 5, 6, false),
+            (3, 7, 7, false),
+            (4, 8, 8, false),
+        ];
+        assert_eq!(found_in(Assistant::Antigravity, screen), answers);
+        // The arrow is below such an answer.
+        let lower = screen.replace("> 1.", "  1.").replace("  4.", "> 4.");
+        let numbers = found_in(Assistant::Antigravity, &lower);
+        assert_eq!(numbers.len(), 4);
+        assert!(numbers[3].3);
+        let several = "\
+Question 2/2: Which fruits?
+
+  1. [x] Apple
+> 2. [ ] Pear
+  3. Write-in...
+
+  ↑/↓ navigate · space toggle · enter submit all
+esc to cancel";
+        let answers = [(1, 2, 2, false), (2, 3, 3, true), (3, 4, 4, false)];
+        assert_eq!(found_in(Assistant::Antigravity, several), answers);
+        // Whether a folder is trusted has no numbers.
+        let trust = "Do you trust this?\n\n> Yes, I trust this folder\n  No, exit";
+        assert_eq!(found_in(Assistant::Antigravity, trust), []);
+    }
+
+    #[test]
+    fn what_was_said_to_them_is_no_question() {
+        for (assistant, arrow) in [(Assistant::Codex, '›'), (Assistant::Antigravity, '>')] {
+            let said = format!(
+                "{arrow} 1. fix it\n  2. test it\n\n• Done.\n\n  One\n  Two\n  Three\n  Four"
+            );
+            assert_eq!(found_in(assistant, &said), []);
+        }
     }
 
     #[test]

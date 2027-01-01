@@ -3,9 +3,7 @@
 //! None of these files are documented, so whatever is missing, damaged or
 //! different is simply not known. Nothing here writes to them.
 
-mod asked;
 mod asking;
-mod choices;
 mod conversation;
 mod fullness;
 mod limits;
@@ -14,9 +12,7 @@ mod resume;
 mod running;
 mod told;
 
-pub use asked::{Asked, asked};
 pub use asking::{Asker, find, find_program, hear};
-pub use choices::{Choice, choices};
 pub use conversation::{
     Message, Part, Piece, Reply, Saved, Speaker, accounts, began, conversations, first_message,
     lines_in, messages, millis, read_from, replies, seconds,

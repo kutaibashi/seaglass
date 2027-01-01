@@ -8,7 +8,10 @@ use std::time::UNIX_EPOCH;
 
 use arabic::layout::{Cut, Flips, Kind, Options, Row, Stretch, lay_out};
 use arabic::side::Side;
+use assistants::{Asked, Assistant};
 use grid::{Cursor, Layer, Line, Look, Picture, Report, Role, Screen, State, Underline};
+
+use talks::is_read;
 
 use crate::desk::plain;
 use crate::ffi;
@@ -34,8 +37,8 @@ pub struct View {
     last: Option<Screen>,
     /// Left and Right change places where the cursor is now.
     swapping: bool,
-    /// Claude Code has the keyboard.
-    pub claude: bool,
+    /// The AI that has the keyboard.
+    pub assistant: Option<Assistant>,
     /// The person wants Left and Right sent as they are, whatever the text.
     pub arrows_as_pressed: bool,
 }
@@ -263,7 +266,7 @@ impl View {
         let Some(status) = screen.status.as_ref().filter(blocked) else {
             return String::new();
         };
-        if self.claude || status.app == "claude-code" {
+        if self.assistant == Some(Assistant::Claude) || status.app == "claude-code" {
             "Claude".to_owned()
         } else if status.app.is_empty() {
             screen.title.clone()
@@ -272,33 +275,46 @@ impl View {
         }
     }
 
-    /// What Claude asks permission for.
-    fn asked(&self, screen: &Screen) -> ffi::WishData {
-        use claude::Asked::{Command, Create, Edit, Fetch, Read};
-        if !self.claude {
-            return ffi::WishData::default();
+    /// The AI that asks something with answers to choose from, and its lines.
+    fn asker<'a>(&self, screen: &'a Screen) -> Option<(Assistant, Vec<&'a str>)> {
+        let assistant = self.assistant?;
+        // The others show the cursor where something is to be written, and a number
+        // would only be written there.
+        let writes = screen.cursor.is_some_and(|cursor| cursor.visible);
+        if assistant != Assistant::Claude && writes {
+            return None;
         }
-        let lines = lines_of_claude(screen);
-        let (kind, text) = match claude::asked(&lines, &claude::choices(&lines)) {
+        Some((assistant, lines_of(assistant, screen)))
+    }
+
+    /// What an AI asks permission for.
+    fn asked(&self, screen: &Screen) -> ffi::WishData {
+        let asked = self.asker(screen).and_then(|(assistant, lines)| {
+            let choices = assistants::choices(assistant, &lines);
+            assistants::asked(assistant, &lines, usize::from(screen.cols), &choices)
+        });
+        let (kind, text) = match asked {
             None => return ffi::WishData::default(),
-            Some(Command(line)) => (ffi::WishKind::Command, line),
-            Some(Create(file)) => (ffi::WishKind::Create, file),
-            Some(Edit(file)) => (ffi::WishKind::Edit, file),
-            Some(Read(file)) => (ffi::WishKind::Read, file),
-            Some(Fetch(from)) => (ffi::WishKind::Fetch, from),
+            Some(Asked::Command(line)) => (ffi::WishKind::Command, line),
+            Some(Asked::Create(file)) => (ffi::WishKind::Create, file),
+            Some(Asked::Edit(file)) => (ffi::WishKind::Edit, file),
+            Some(Asked::Read(file)) => (ffi::WishKind::Read, file),
+            Some(Asked::Fetch(from)) => (ffi::WishKind::Fetch, from),
         };
         ffi::WishData { kind, text }
     }
 
-    /// The answers below a question of Claude, while the end is in sight.
+    /// The answers below a question of an AI, while the end is in sight.
     fn choices(&self, screen: &Screen) -> Vec<ffi::ChoiceData> {
         let below = screen.bar.total.saturating_sub(screen.bar.above);
-        if !self.claude || usize::try_from(below).is_ok_and(|below| below > screen.lines.len()) {
+        if usize::try_from(below).is_ok_and(|below| below > screen.lines.len()) {
             return Vec::new();
         }
-        let lines = lines_of_claude(screen);
+        let Some((assistant, lines)) = self.asker(screen) else {
+            return Vec::new();
+        };
         let row = |row: usize| u16::try_from(row).unwrap_or(u16::MAX);
-        (claude::choices(&lines).into_iter())
+        (assistants::choices(assistant, &lines).into_iter())
             .filter_map(|choice| {
                 let cells = &screen.lines.get(choice.first)?.cells;
                 let cell = cells
@@ -328,14 +344,11 @@ impl View {
             .filter_map(|cell| sent.line.cells.get(cell))
             .any(|cell| cell.role == Role::Input);
         let role = if typed { Role::Input } else { Role::Output };
-        let reports = |app| {
-            screen
-                .status
-                .as_ref()
-                .is_some_and(|status| status.app == app)
-        };
-        let claude = self.claude || reports("claude-code");
-        arrows_swapped(&sent.row, role, claude, !self.arrows_as_pressed)
+        // One of them may run on another computer.
+        let report = screen.status.as_ref();
+        let speaker = report.and_then(|report| Assistant::of_report(&report.app));
+        let writes = [self.assistant, speaker].into_iter().flatten().any(is_read);
+        arrows_swapped(&sent.row, role, writes, !self.arrows_as_pressed)
     }
 
     /// The rows of a screen, empty where the window has them already.
@@ -477,8 +490,8 @@ fn found(screen: &Screen) -> Vec<ffi::FoundCells> {
 /// Whether Left and Right change places before they are sent. That depends on
 /// the paragraph and not on the letter, so the cursor never gets stuck between
 /// two languages. Programs that edit in their own way get the keys unchanged.
-fn arrows_swapped(row: &Row, role: Role, claude: bool, setting: bool) -> bool {
-    setting && row.side == Side::Right && (role == Role::Input || claude)
+fn arrows_swapped(row: &Row, role: Role, writes: bool, setting: bool) -> bool {
+    setting && row.side == Side::Right && (role == Role::Input || writes)
 }
 
 /// The cursor of a program that hides the real one and paints a blank instead:
@@ -651,11 +664,11 @@ fn look_data(look: &Look) -> ffi::LookData {
 }
 
 /// What Claude says. On a ground of its own is what the person said.
-fn lines_of_claude(screen: &Screen) -> Vec<&str> {
+fn lines_of(assistant: Assistant, screen: &Screen) -> Vec<&str> {
     (screen.lines.iter())
         .map(|line| match line.look_of(0).bg {
-            Some(_) => "",
-            None => line.text.as_str(),
+            Some(_) if assistant == Assistant::Claude => "",
+            _ => line.text.as_str(),
         })
         .collect()
 }
@@ -724,7 +737,7 @@ mod tests {
         let mut asked = screen(&[(1, "Now?"), (2, " ❯ 1. Yes"), (3, "   2. No ")]);
         asked.bar.total = 3;
         let mut view = View {
-            claude: true,
+            assistant: Some(Assistant::Claude),
             ..View::default()
         };
         let told: Vec<_> = (view.frame(&asked).choices.iter())
@@ -755,8 +768,62 @@ mod tests {
         }
         assert_eq!(view.frame(&said).choices, []);
         // Any other program.
-        view.claude = false;
-        assert_eq!(view.frame(&asked).choices, []);
+        for other in [None, Some(Assistant::Codex), Some(Assistant::Gemini)] {
+            view.assistant = other;
+            assert_eq!(view.frame(&asked).choices, []);
+        }
+    }
+
+    #[test]
+    fn the_answers_of_codex_and_antigravity_are_told_while_nothing_is_written() {
+        for (assistant, arrow) in [(Assistant::Codex, '›'), (Assistant::Antigravity, '>')] {
+            let first = format!("{arrow} 1. Yes");
+            let mut asked = screen(&[(1, "Now?"), (2, &first), (3, "  2. No")]);
+            asked.bar.total = 3;
+            let mut view = View {
+                assistant: Some(assistant),
+                ..View::default()
+            };
+            asked.cursor = cursor_at(0, 0, false);
+            let numbers = |frame: &ffi::Frame| -> Vec<_> {
+                frame.choices.iter().map(|choice| choice.number).collect()
+            };
+            assert_eq!(numbers(&view.frame(&asked)), [1, 2]);
+            // Codex draws its questions on a ground of their own.
+            for line in &mut asked.lines {
+                Arc::make_mut(line).looks = vec![Look {
+                    bg: Some([50, 50, 50]),
+                    ..Look::default()
+                }];
+            }
+            assert_eq!(numbers(&view.frame(&asked)), [1, 2]);
+            // The number would stand in a field for text.
+            asked.cursor = cursor_at(2, 4, true);
+            assert_eq!(numbers(&view.frame(&asked)), [0u8; 0]);
+        }
+    }
+
+    #[test]
+    fn what_the_others_ask_for_is_told() {
+        let rows = [
+            "  Would you like to run the following command?",
+            "",
+            "  $ rm a",
+            "",
+            "› 1. Yes, proceed (y)",
+            "  2. No (esc)",
+        ];
+        let rows: Vec<_> = (1..).zip(rows).collect();
+        let mut asked = screen(&rows);
+        asked.cols = 80;
+        let mut view = View {
+            assistant: Some(Assistant::Codex),
+            ..View::default()
+        };
+        let told = view.frame(&asked).asked;
+        assert_eq!((told.kind, &*told.text), (ffi::WishKind::Command, "rm a"));
+        view.assistant = None;
+        assert_eq!(view.frame(&asked).asked.kind, ffi::WishKind::Nothing);
     }
 
     #[test]
@@ -950,6 +1017,15 @@ mod tests {
         });
         assert!(View::default().frame(&now).arrows_swapped);
         now.status = None;
+        let swaps = |assistant| {
+            let mut view = View {
+                assistant: Some(assistant),
+                ..View::default()
+            };
+            view.frame(&now).arrows_swapped
+        };
+        assert!(swaps(Assistant::Codex) && swaps(Assistant::Antigravity));
+        assert!(!swaps(Assistant::Gemini));
         // Typed at a shell. The cursor stands on a blank nobody wrote yet.
         for cell in &mut Arc::make_mut(&mut now.lines[0]).cells[..5] {
             cell.role = Role::Input;
@@ -1201,7 +1277,7 @@ mod tests {
 
     #[test]
     fn the_window_learns_who_waits() {
-        let waiting = |app: &str, state, claude| {
+        let waiting = |app: &str, state, claude: bool| {
             let status = Report {
                 id: String::new(),
                 state,
@@ -1216,7 +1292,7 @@ mod tests {
                 ..Screen::default()
             };
             let mut view = View {
-                claude,
+                assistant: claude.then_some(Assistant::Claude),
                 ..View::default()
             };
             let frame = view.frame(&screen);

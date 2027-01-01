@@ -1949,14 +1949,15 @@ impl Desk {
             runs_for: live.session.runs_for(),
             outcome: live.outcome.as_ref(),
             tasks: tasks.as_deref(),
-            claude: (front.as_ref().is_some_and(Program::is_claude)).then(|| {
-                crate::guide::Claude {
+            ai: (front.as_ref())
+                .and_then(|front| front.assistant.filter(|one| is_read(*one)))
+                .map(|assistant| crate::guide::Ai {
+                    assistant,
                     asked,
                     danger: danger.map(|(_, _, title, about)| (title, about)),
                     rests: live.tracker.state() != State::Working,
                     at_home: shell.folder.as_ref() == Some(&self.home),
-                }
-            }),
+                }),
             lesson: lesson.as_deref(),
             wants_claude: self.settings.beginning == Beginning::Claude,
             language: in_words(arabic),

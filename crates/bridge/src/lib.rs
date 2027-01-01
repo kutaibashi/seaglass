@@ -202,11 +202,11 @@ mod ffi {
         title: String,
         /// The program that waits for the person, or empty.
         waiting: String,
-        /// The answers Claude offers at the end of the output.
+        /// The answers an AI offers at the end of the output.
         choices: Vec<ChoiceData>,
     }
 
-    /// See `claude::Choice`.
+    /// See `assistants::Choice`.
     #[derive(Debug, PartialEq)]
     struct ChoiceData {
         number: u8,
@@ -2487,15 +2487,15 @@ impl Session {
         let Some(screen) = self.session.take_screen() else {
             return ffi::Frame::default();
         };
-        let claude = self
-            .session
-            .foreground()
-            .is_some_and(|program| program.is_claude());
+        let front = self.session.foreground();
+        let assistant = front.and_then(|program| program.assistant);
+        let is_claude = |assistant| assistant == Some(Assistant::Claude);
+        let claude = is_claude(assistant);
         // There it turns Arabic around itself, because no other terminal does.
-        if cfg!(windows) && claude != self.view.claude {
+        if cfg!(windows) && claude != is_claude(self.view.assistant) {
             self.session.send(Command::TurnsText(claude));
         }
-        self.view.claude = claude;
+        self.view.assistant = assistant;
         self.view.frame(&screen)
     }
 

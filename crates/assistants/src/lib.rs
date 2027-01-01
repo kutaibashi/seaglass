@@ -1,6 +1,12 @@
-//! Which AI program a process is, and with which profile it runs.
+//! Which AI program a process is, with which profile it runs, and what it asks.
 
 use std::path::{Path, PathBuf};
+
+pub use asked::{Asked, asked};
+pub use choices::{Choice, choices};
+
+mod asked;
+mod choices;
 
 /// An AI program that people talk to in a terminal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -220,14 +226,16 @@ mod tests {
             // `read` is part of the shell, so nothing else is started.
             std::fs::write(&path, "#!/bin/bash\nread -r _\n").expect("written");
             std::fs::set_permissions(&path, PermissionsExt::from_mode(0o755)).expect("allowed");
-            let child = Command::new(&path)
+            let mut command = Command::new(&path);
+            command
                 .args(words)
                 .env_remove("CLAUDE_CONFIG_DIR")
                 .env_remove("CODEX_HOME")
                 .envs(variables.iter().copied())
-                .stdin(Stdio::piped())
-                .spawn()
-                .expect("started");
+                .stdin(Stdio::piped());
+            // A program that another test starts in this moment holds the script open
+            // for a blink.
+            let child = soon(|| command.spawn().ok()).expect("started");
             Self {
                 child,
                 _folder: folder,
@@ -251,7 +259,7 @@ mod tests {
     }
 
     /// It takes a moment until a process is the program that was started.
-    fn soon<T>(look: impl Fn() -> Option<T>) -> Option<T> {
+    fn soon<T>(mut look: impl FnMut() -> Option<T>) -> Option<T> {
         let begin = Instant::now();
         loop {
             let found = look();
