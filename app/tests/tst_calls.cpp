@@ -830,7 +830,11 @@ private Q_SLOTS:
         QCOMPARE(numbers(called), (QStringList{QStringLiteral("3"), QStringLiteral("1")}));
         // Nothing runs, so they are grey.
         QVERIFY(Desk::in(called, "callMarkIcon")->property("rests").toBool());
-        const auto area = [&](const char *name) { return Desk::in(row, name)->mapRectToItem(row, Desk::in(row, name)->boundingRect()); };
+        // Its place in the row. The letters of some fonts are taller than that.
+        const auto area = [&](const char *name) {
+            const QQuickItem *item = Desk::in(row, name);
+            return item->mapRectToItem(row, QRectF(0, 0, item->width(), item->height()));
+        };
         desk.settle(called);
         // On the second line, whole, and the words before them make room.
         QVERIFY(area("rowCalls").top() >= area("rowTitle").bottom());
