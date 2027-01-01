@@ -36,6 +36,7 @@ Item {
     signal helpRequested(TerminalView view, bool claude)
     signal pageRequested(url file)
     signal changesRequested(int session)
+    signal callsRequested(int session)
     signal readingWanted(int session)
     signal placeWanted(int session, real place)
     // From the page that stands here without a session.
@@ -171,6 +172,7 @@ Item {
             onHelpRequested: (view, claude) => stage.helpRequested(view, claude)
             onPageRequested: file => stage.pageRequested(file)
             onChangesRequested: stage.changesRequested(itemId)
+            onCallsRequested: stage.callsRequested(itemId)
             onReadingWanted: stage.readingWanted(itemId)
             onPlaceWanted: place => stage.placeWanted(itemId, place)
 

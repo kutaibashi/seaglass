@@ -2,8 +2,8 @@
 // every state, and Arabic text. Run by tools/hidden-screen.sh with -p.
 //
 //   scene [english] [first] [split] [small] [question] [menu] [palette] [found] [writing] [reading]
-//         [peek] [away] [folded] [moving] [group0 to group7] [newer] [fresh] [messages] [servers]
-//         [type=WORDS] [tab=TIMES] [down=TIMES]
+//         [calls] [call] [peek] [away] [folded] [moving] [group0 to group7] [newer] [fresh] [messages] [servers]
+//         [type=WORDS] [tab=TIMES] [down=TIMES] [grab=PICTURE]
 
 #include <QGuiApplication>
 #include <QProcess>
@@ -11,6 +11,7 @@
 
 #include "desk.h"
 #include "recording.h"
+#include "scene_calls.h"
 #include "interface.h"
 
 namespace {
@@ -221,9 +222,13 @@ int main(int argc, char *argv[])
                        + ",\"newest\":\"0.5.0\",\"news\":\"- Tides\"}");
     if (wishes.contains(QStringLiteral("fresh")))
         home.write("data/seaglass/updates.json", "{\"seen\":\"0.2.2\"}");
+    if (wishes.contains(QStringLiteral("calls")) || wishes.contains(QStringLiteral("call")))
+        SceneCalls(home, wishes.contains(QStringLiteral("english"))).save();
     const Desk desk;
     if (wishes.contains(QStringLiteral("small")) || wishes.contains(QStringLiteral("narrow")))
         desk.window->resize(1000, 700);
+    else if (wishes.join(u' ').contains(QStringLiteral("grab=")))
+        desk.window->resize(1720, 1000);
     else
         desk.window->showMaximized();
     Workspace &work = *desk.workspace;
@@ -325,6 +330,13 @@ int main(int argc, char *argv[])
         saveTalk(home, ".claude", id, home.path("home").toUtf8(), told("أسماء الملفات تظهر مقلوبة داخل الفقرات العربية. أصلحها من فضلك."), reply);
         QMetaObject::invokeMethod(desk.item("reading"), "showTalk", 0, home.path("home/.claude"), QString::fromLatin1(id), home.path("home"));
     }
+    if (wishes.contains(QStringLiteral("calls")) || wishes.contains(QStringLiteral("call"))) {
+        desk.press(30, Both);
+        QTest::qWait(500);
+        if (wishes.contains(QStringLiteral("call")))
+            desk.click(desk.all("callRow").value(wishes.contains(QStringLiteral("failed")) ? 1 : 0));
+        QTest::qWait(300);
+    }
     if (wishes.contains(QStringLiteral("first"))) {
         while (work.focused() > 0)
             work.close(work.focused());
@@ -383,6 +395,13 @@ int main(int argc, char *argv[])
             continue;
         Voice::source = [sound = recorded((QByteArray(language) + ".wav").constData())] { return std::make_unique<Recording>(sound); };
         desk.press(57, Both, Qt::Key_Space);
+    }
+    // The window alone, where no desktop can be photographed.
+    for (const QString &wish : wishes) {
+        if (!wish.startsWith(QStringLiteral("grab=")))
+            continue;
+        QTest::qWait(1500);
+        return desk.window->grabWindow().save(wish.section(u'=', 1)) ? 0 : 1;
     }
     return QGuiApplication::exec();
 }

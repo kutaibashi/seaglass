@@ -188,6 +188,10 @@ fn calls_stand_under_the_message_during_which_they_began() {
         states,
         [CallState::Runs, CallState::Failed, CallState::Answered]
     );
+    let count = &list.counts[0];
+    assert_eq!(list.counts.len(), 1);
+    assert_eq!((&*count.assistant, &*count.name), ("codex", "Codex"));
+    assert_eq!((count.all, count.running, count.failed), (3, 1, 1));
     assert_eq!(list.calls[2].text, "Yes, it is.");
     assert_eq!(
         (list.calls[2].asked, list.calls[2].ended),
@@ -262,13 +266,13 @@ fn one_conversation_is_read_from_top_to_bottom() {
     assert_eq!(read.pieces[4].text, "It is **fine**.");
     assert_eq!(titles(&read), ["Help me"]);
     assert_eq!(
-        (&*read.caller, &*read.call.title),
-        ("Claude Code", "Check it")
+        (&*read.caller, &*read.caller_name, &*read.call.title),
+        ("claude", "Claude Code", "Check it")
     );
     assert!(read.folder_is_there && read.groups.is_empty());
     assert_eq!(read.call.asked, TEN + 30);
     // Back, and into the one that it called.
-    assert_eq!(room.read(2).expect("an answer").caller, "Codex");
+    assert_eq!(room.read(2).expect("an answer").caller_name, "Codex");
 }
 
 #[test]
@@ -294,7 +298,10 @@ fn a_title_is_the_first_sentence() {
     for (question, wanted) in [
         ("Look at it. Then say more.", "Look at it"),
         ("هل هذا واضح؟ أجب بنعم أو لا.", "هل هذا واضح؟"),
-        ("Use v1.2.3 of `app.ts` here", "Use v1.2.3 of app.ts here"),
+        (
+            "Use v1.2.3 of `app.ts` here",
+            "Use v1.2.3 of \u{2068}app.ts\u{2069} here",
+        ),
         ("# Brief\n\nCompare **both**: A and B", "Compare both"),
         ("# Only a heading", "Only a heading"),
         ("<task>\nFind the error\n</task>", "Find the error"),
@@ -305,4 +312,14 @@ fn a_title_is_the_first_sentence() {
         assert_eq!(title(question), wanted, "{question}");
     }
     assert!(title(&"word ".repeat(200)).chars().count() <= LONGEST_TITLE + 1);
+}
+
+#[test]
+fn code_keeps_its_direction_in_a_line() {
+    let text = "الوسم `dir=\"ltr\"` يكفي. والباقي؟";
+    let code = "\u{2068}dir=\"ltr\"\u{2069}";
+    assert_eq!(title(text), format!("الوسم {code} يكفي"));
+    assert_eq!(beginning(text), format!("الوسم {code} يكفي. والباقي؟"));
+    // What a program writes itself still turns nothing around.
+    assert_eq!(beginning("a \u{2067}b\u{2069} c"), "a b c");
 }

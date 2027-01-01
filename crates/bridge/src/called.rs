@@ -1,7 +1,7 @@
 //! Reads the calls of a chat and the conversations behind them, on a thread of its
 //! own. Who called whom stands in the file that `calling` keeps.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -15,7 +15,8 @@ use talks::{Did, Name, Piece, Reader, Talk, Words};
 
 use crate::desk::plain;
 use crate::ffi::{
-    CallData, CallName, CallState, CalledData, GroupData, PieceData, PieceKind, WordsKind,
+    CallData, CallName, CallState, CalledData, CountData, GroupData, PieceData, PieceKind,
+    WordsKind,
 };
 use crate::post::{Receiver, Sender, post};
 use crate::rows::deed_kind;
@@ -26,6 +27,9 @@ const LONGEST_TITLE: usize = 160;
 const LONGEST_LINE: usize = 240;
 /// A command or the name of a file.
 const LONGEST_DETAIL: usize = 400;
+/// Where code begins and ends in a line that isn't ready yet. These two are no
+/// letters in any text, and `plain` leaves them.
+const CODE: [char; 2] = ['\u{fdd0}', '\u{fdd1}'];
 /// Of one text in a conversation, in letters. A page shows less.
 const LONGEST_TEXT: usize = 200_000;
 
@@ -192,6 +196,7 @@ impl Work {
         CalledData {
             known: true,
             groups: self.messages.groups.iter().filter(used).cloned().collect(),
+            counts: counts(&calls),
             calls,
             ..CalledData::default()
         }
@@ -285,13 +290,33 @@ impl Work {
             known: true,
             pieces: pieces(&talk, &calls),
             call: told(&call, &talk),
-            caller: call.caller.assistant.name().to_owned(),
+            caller: call.caller.assistant.command().to_owned(),
+            caller_name: call.caller.assistant.name().to_owned(),
             folder_is_there: folder.is_some_and(|folder| folder.is_dir()),
             folder: folder.map_or_else(String::new, |folder| folder.to_string_lossy().into()),
             calls,
             ..CalledData::default()
         }
     }
+}
+
+/// How often each AI was called, always in the same order.
+fn counts(calls: &[CallData]) -> Vec<CountData> {
+    let mut counts = BTreeMap::new();
+    for call in calls {
+        let assistant = Assistant::of_command(&call.name.assistant);
+        let count = counts.entry(assistant).or_insert_with(|| CountData {
+            assistant: call.name.assistant.clone(),
+            name: call.assistant_name.clone(),
+            all: 0,
+            running: 0,
+            failed: 0,
+        });
+        count.all += 1;
+        count.running += u32::from(call.state == CallState::Runs);
+        count.failed += u32::from(call.state == CallState::Failed);
+    }
+    counts.into_values().collect()
 }
 
 /// What there is to say about a call, apart from its group.
@@ -430,7 +455,7 @@ fn add_step(shown: &mut Vec<PieceData>, did: &Did) {
 
 /// What was asked, in one sentence.
 fn title(question: &str) -> String {
-    let text = beginning(question);
+    let text = first_words(question);
     let ends = |(at, sign): (usize, char)| {
         let after = &text[at + sign.len_utf8()..];
         let is_end = matches!(sign, '.' | '!' | '?' | '؟' | ':') && after.starts_with(' ');
@@ -442,12 +467,22 @@ fn title(question: &str) -> String {
         Some(Range { end, .. }) => &text[..end],
         None => text.strip_suffix(['.', ':']).unwrap_or(&text),
     };
-    plain(first, LONGEST_TITLE)
+    with_code_apart(&plain(first, LONGEST_TITLE))
+}
+
+fn beginning(text: &str) -> String {
+    with_code_apart(&first_words(text))
+}
+
+/// Code keeps its own direction among Arabic words, as on a page.
+fn with_code_apart(line: &str) -> String {
+    line.replace(CODE[0], "\u{2068}")
+        .replace(CODE[1], "\u{2069}")
 }
 
 /// The first paragraph without the signs of Markdown, or a heading if there is
 /// nothing else.
-fn beginning(text: &str) -> String {
+fn first_words(text: &str) -> String {
     let mut heading = String::new();
     let mut words = String::new();
     let mut in_heading = false;
@@ -459,9 +494,13 @@ fn beginning(text: &str) -> String {
             Event::End(TagEnd::Heading(_)) => in_heading = false,
             Event::Start(Tag::CodeBlock(_)) => in_code = true,
             Event::End(TagEnd::CodeBlock) => in_code = false,
-            Event::Text(part) | Event::Code(part) if !in_code => {
+            Event::Text(part) if !in_code => {
                 let into = if in_heading { &mut heading } else { &mut words };
                 into.push_str(&part);
+            }
+            Event::Code(part) => {
+                let into = if in_heading { &mut heading } else { &mut words };
+                into.extend([CODE[0]].into_iter().chain(part.chars()).chain([CODE[1]]));
             }
             // Programs often put a question between signs like those of a page.
             Event::Html(part) | Event::InlineHtml(part) => words.push_str(&without_tags(&part)),

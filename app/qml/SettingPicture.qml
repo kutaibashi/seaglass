@@ -132,6 +132,11 @@ Item {
                 new: [words(4, 41, 16), words(4, 41, 10, "focus"), words(4, 48, 16), words(4, 48, 13, "focus")],
                 from: 5
             },
+            calls: {
+                base: [...room(), words(29, 14, 24), words(29, 22, 20), words(29, 30, 25)],
+                new: [box(58, 6, 34, 50, "session", 3, "rim"), box(62, 12, 5, 5, "focus", 2.5), words(70, 13, 17, "text"), box(62, 23, 5, 5, "finished", 2.5), words(70, 24, 13, "text"), box(62, 34, 5, 5, "focus", 2.5), words(70, 35, 16, "text")],
+                from: 5
+            },
             answers: {
                 base: [...room(), words(30, 12, 40, "text")],
                 new: [box(28, 20, 60, 9, "", 2, "rim"), box(30, 22, 5, 5, "focus", 1), words(38, 23, 30), box(28, 31, 60, 9, "", 2, "rim"), box(30, 33, 5, 5, "dim", 1), words(38, 34, 36), box(28, 42, 60, 9, "", 2, "rim"), box(30, 44, 5, 5, "dim", 1), words(38, 45, 20)],

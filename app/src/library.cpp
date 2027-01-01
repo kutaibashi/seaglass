@@ -64,6 +64,8 @@ constexpr std::array Actions{
            QT_TRANSLATE_NOOP("Library", "You choose the file. It opens beside the session.")},
     Action{Workspace::Act::Changes, QT_TRANSLATE_NOOP("Library", "Show what changed in the files"),
            QT_TRANSLATE_NOOP("Library", "Everything since the last commit. You can write notes on lines and give them to Claude.")},
+    Action{Workspace::Act::Calls, QT_TRANSLATE_NOOP("Library", "Show the calls to other AIs"),
+           QT_TRANSLATE_NOOP("Library", "Whom Claude asked in this conversation, and what they said to each other.")},
     Action{Workspace::Act::Messages, QT_TRANSLATE_NOOP("Library", "Your messages in this conversation"),
            QT_TRANSLATE_NOOP("Library", "Everything you asked here. A press opens that place in the reading page.")},
     Action{Workspace::Act::Find, QT_TRANSLATE_NOOP("Library", "Find in this session")},
@@ -659,7 +661,7 @@ Library::Rows Library::first() const
     }
     if (isWithClaude()) {
         Rows here;
-        for (const Workspace::Act act : {Workspace::Act::Read, Workspace::Act::Changes, Workspace::Act::Messages})
+        for (const Workspace::Act act : {Workspace::Act::Read, Workspace::Act::Changes, Workspace::Act::Calls, Workspace::Act::Messages})
             here.push_back(actionRow(act, plain(actionOf(act)->translated())));
         add(here, tr("In this session"), here.size());
     }

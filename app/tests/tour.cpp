@@ -1027,7 +1027,7 @@ private Q_SLOTS:
     {
         keys(KeyComma);
         QVERIFY(part("settings"));
-        for (const char *name : {"language", "theme", "colours", "size", "letters", "latin", "space", "solid", "alerts", "awake", "limitsSwitch", "keepRunning", "arrows", "output"}) {
+        for (const char *name : {"language", "theme", "colours", "size", "letters", "latin", "space", "solid", "alerts", "awake", "limitsSwitch", "callsSwitch", "keepRunning", "arrows", "output"}) {
             m_desk->toSetting(name);
             QVERIFY2(part(name), name);
         }

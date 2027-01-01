@@ -23,6 +23,9 @@ qt_add_qml_module(terminal
     src/alerts.h src/alerts.cpp
     src/arguments.h src/arguments.cpp
     src/awake.h src/awake.cpp
+    src/call_count.h src/call_count.cpp
+    src/call_lines.h src/call_lines.cpp
+    src/calls.h src/calls.cpp
     src/changes_model.h src/changes_model.cpp
     src/account_limits.h src/account_limits.cpp
     src/earlier.h
@@ -40,6 +43,7 @@ qt_add_qml_module(terminal
     src/opening.h src/opening.cpp
     src/outline.h src/outline.cpp
     src/page.h src/page.cpp
+    src/passage.h src/passage.cpp
     src/pictures.h src/pictures.cpp
     src/reading.h src/reading.cpp
     src/reasons.h src/reasons.cpp
@@ -66,6 +70,11 @@ qt_add_qml_module(terminal
     qml/Away.qml
     qml/Peek.qml
     qml/PictureTip.qml
+    qml/CallMarks.qml
+    qml/CallRow.qml
+    qml/CallsPanel.qml
+    qml/LinkQuestion.qml
+    qml/PassageView.qml
     qml/ChangesPanel.qml
     qml/Cards.qml
     qml/Choice.qml
@@ -277,6 +286,7 @@ add_window_test(tst_drop_down)
 add_window_test(tst_awake)
 add_window_test(tst_limits)
 add_window_test(tst_changes)
+add_window_test(tst_calls)
 add_window_test(tst_restore)
 add_window_test(tst_rows)
 target_compile_definitions(tst_rows PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")
@@ -314,6 +324,8 @@ target_compile_definitions(tst_arguments PRIVATE APP="$<TARGET_FILE:seaglass>" A
 target_compile_definitions(tst_awake PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")
 target_compile_definitions(tst_answers PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")
 target_compile_definitions(tst_changes PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")
+target_compile_definitions(tst_calls PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh"
+  STAND_IN_CODEX="${CMAKE_SOURCE_DIR}/crates/bridge/tests/codex.sh")
 target_compile_definitions(tst_limits PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")
 target_compile_definitions(tst_everyday PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")
 target_compile_definitions(tst_settings PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")

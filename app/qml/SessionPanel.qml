@@ -26,6 +26,8 @@ Rectangle {
     required property string profile
     required property string account
     required property int full
+    /// The AIs that were called in it, see `CallCount`.
+    required property var calls
     /// Something happened here while the person was away.
     required property bool away
     readonly property bool isFocused: workspace.focused === itemId
@@ -52,6 +54,8 @@ Rectangle {
     signal saveRequested(TerminalView view)
     /// The person wants to see what changed in the files, or not any more.
     signal changesRequested
+    /// The person wants to see who was called here, or not any more.
+    signal callsRequested
     /// The person wants to read the last reply as a page.
     signal readingWanted
     signal helpRequested(TerminalView view, bool claude)
@@ -511,6 +515,63 @@ Rectangle {
                         onTapped: panel.changesRequested()
                     }
                 }
+                Ground {
+                    id: called
+
+                    readonly property int running: panel.calls.reduce((all, count) => all + count.running, 0)
+                    readonly property int all: panel.calls.reduce((all, count) => all + count.all, 0)
+
+                    objectName: "pageCalls"
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: all > 0 && panel.wide
+                    width: callParts.width + 18
+                    height: 30
+                    over: overCalls.hovered
+                    ink: Look.button
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Calls to other AIs") + ", " + callMarks.inWords
+                    Accessible.onPressAction: panel.callsRequested()
+
+                    Row {
+                        id: callParts
+
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        height: parent.height
+                        spacing: 7
+
+                        CallMarks {
+                            id: callMarks
+
+                            anchors.verticalCenter: parent.verticalCenter
+                            calls: panel.calls
+                            numbers: false
+                            size: 16
+                            spacing: 4
+                        }
+                        StateSign {
+                            objectName: "pageCallsSign"
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 13
+                            scale: 13 / 17
+                            visible: called.running > 0
+                            state_: Workspace.State.Working
+                            colour: Look.ofState(Workspace.State.Working, false)
+                        }
+                        Text {
+                            objectName: "pageCallsNumber"
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: Look.mix(Look.dim, Look.text, called.share)
+                            font.pixelSize: 14
+                            text: called.running > 0 ? called.running : called.all
+                        }
+                    }
+                    Hand {
+                        id: overCalls
+                    }
+                    TapHandler {
+                        onTapped: panel.callsRequested()
+                    }
+                }
                 Tool {
                     objectName: "pageFind"
                     visible: panel.wide
@@ -947,6 +1008,11 @@ Rectangle {
             text: qsTr("What changed")
             visible: menu.whole
             onTriggered: Qt.callLater(panel.changesRequested)
+        }
+        PopItem {
+            text: qsTr("Calls to other AIs")
+            visible: menu.whole && panel.calls.length > 0
+            onTriggered: Qt.callLater(panel.callsRequested)
         }
         PopItem {
             text: qsTr("Open the link")

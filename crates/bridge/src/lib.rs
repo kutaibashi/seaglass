@@ -1230,11 +1230,14 @@ mod ffi {
         calls: Vec<CallData>,
         /// Only of a chat, the newest first.
         groups: Vec<GroupData>,
+        /// Only of a chat: how often it called each AI.
+        counts: Vec<CountData>,
         /// The rest is only there for one call.
         call: CallData,
         pieces: Vec<PieceData>,
-        /// The name of the AI that called it.
+        /// The command of the AI that called it, and its name.
         caller: String,
+        caller_name: String,
         folder: String,
         folder_is_there: bool,
     }
@@ -1377,6 +1380,7 @@ mod ffi {
         CommandAfter,
         CopyOutput,
         Changes,
+        Calls,
         Fold,
         Hints,
         Messages,

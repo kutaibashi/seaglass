@@ -88,6 +88,8 @@ class Workspace : public QObject, public QQmlParserStatus
     Q_PROPERTY(bool shorterWays READ shorterWays NOTIFY settingsChanged)
     Q_PROPERTY(bool stayAwake READ stayAwake NOTIFY settingsChanged)
     Q_PROPERTY(bool claudeLimits READ claudeLimits NOTIFY settingsChanged)
+    /// Somebody looks for the AIs that are called in the conversations.
+    Q_PROPERTY(bool followsCalls READ followsCalls NOTIFY settingsChanged)
     Q_PROPERTY(bool tellAway READ tellAway NOTIFY settingsChanged)
     Q_PROPERTY(bool checkUpdates READ checkUpdates NOTIFY settingsChanged)
     Q_PROPERTY(bool keepRunning READ keepRunning NOTIFY settingsChanged)
@@ -160,6 +162,7 @@ public:
         CommandAfter,
         CopyOutput,
         Changes,
+        Calls,
         Fold,
         Hints,
         Messages,
@@ -225,6 +228,7 @@ public:
     QString workFolder(int session) const;
     Q_INVOKABLE void refreshLimits() { m_desk->refresh_limits(); }
     bool claudeLimits() const { return m_claudeLimits; }
+    bool followsCalls() const { return m_followsCalls; }
     bool tellAway() const { return m_tellAway; }
     bool checkUpdates() const { return m_checkUpdates; }
     bool keepRunning() const { return m_keepRunning; }
@@ -445,6 +449,12 @@ public:
     static QString sinceWords(int minutes);
     /// The last thing in a conversation, as a sentence.
     static QString wordsOf(const core::SessionData &session);
+    /// What an AI does, or asks whether it may. Empty when that is not known.
+    static QString doing(core::WordsKind kind, const QString &words, bool asks);
+    /// Opens a conversation that was called in a session of its own and puts the
+    /// command for it at the prompt: in its folder, or in another one if that is
+    /// gone. Returns whether it could.
+    bool goOn(const core::CallName &call, const QString &folder, const QString &instead);
 
     // For the views.
     core::Desk &desk() { return *m_desk; }
@@ -531,6 +541,7 @@ private:
     bool m_keepOutput = true;
     bool m_stayAwake = true;
     bool m_claudeLimits = true;
+    bool m_followsCalls = true;
     bool m_tellAway = true;
     bool m_checkUpdates = false;
     int m_sidebarWidth = 0;

@@ -1383,6 +1383,14 @@ Item {
                         on: panel.workspace.claudeLimits
                         onTurned: panel.change("claude_limits", !on)
                     }
+                    Toggle {
+                        key: "callsSwitch"
+                        picture: "calls"
+                        text: qsTr("Show which AIs are called")
+                        note: qsTr("When Claude asks Codex or Antigravity something, their marks stand at its conversation. A press shows what they said.")
+                        on: panel.workspace.followsCalls
+                        onTurned: panel.change("calls", !on)
+                    }
                     Extra {
                         key: "press_answers"
                         picture: "answers"

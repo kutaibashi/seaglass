@@ -39,6 +39,7 @@ do
                 >> "$account/projects/x/$id.jsonl"
             status=idle ;;
         server) sleep 300 & status=idle ;;
+        anew\ *) id=${status#anew }; status=idle ;;
         calls\ *) CLAUDE_CODE_SESSION_ID=$id codex "${status#calls }" & status=busy ;;
     esac
 done

@@ -64,6 +64,8 @@ pub enum Act {
     CopyOutput,
     /// Shows what changed in the files.
     Changes,
+    /// Lists the AIs that were called in the conversation.
+    Calls,
     /// Shows the commands with their output folded away.
     Fold,
     /// Puts letters on the paths and links in sight.
@@ -79,7 +81,7 @@ pub enum Act {
 }
 
 /// Every act, its name in the settings file and its usual keys.
-const ACTS: [(Act, &str, &str); 34] = [
+const ACTS: [(Act, &str, &str); 35] = [
     (Act::NewSession, "new_session", "Ctrl+Shift+T"),
     (Act::Split, "split", "Ctrl+Shift+D"),
     (Act::Close, "close", "Ctrl+Shift+W"),
@@ -109,6 +111,7 @@ const ACTS: [(Act, &str, &str); 34] = [
     (Act::CommandAfter, "command_after", "Ctrl+Shift+Down"),
     (Act::CopyOutput, "copy_output", "Ctrl+Shift+O"),
     (Act::Changes, "changes", "Ctrl+Shift+G"),
+    (Act::Calls, "calls", "Ctrl+Shift+A"),
     (Act::Fold, "fold", "Ctrl+Shift+Y"),
     (Act::Hints, "show_hints", "Ctrl+Shift+H"),
     (Act::Messages, "messages", "Ctrl+Shift+M"),
@@ -473,6 +476,7 @@ mod tests {
             (108, BOTH, Act::CommandAfter),
             (24, BOTH, Act::CopyOutput),
             (34, BOTH, Act::Changes),
+            (30, BOTH, Act::Calls),
         ] {
             assert_eq!(keys.act(place, held), Some(act), "{place}");
         }

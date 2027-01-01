@@ -221,6 +221,7 @@ void Workspace::readSettings()
     m_keepOutput = settings.keep_output;
     m_stayAwake = settings.stay_awake;
     m_claudeLimits = settings.claude_limits;
+    m_followsCalls = settings.calls;
     m_tellAway = settings.tell_away;
     m_checkUpdates = settings.check_updates;
     m_keepRunning = settings.keep_running;
@@ -623,20 +624,37 @@ QString Workspace::sinceWords(int minutes)
 QString Workspace::wordsOf(const core::SessionData &session)
 {
     const QString words = toQt(session.words);
-    const QString name = ::isolated(words);
-    const bool asks = session.state == core::StateKind::NeedsYou;
     switch (session.words_kind) {
+    case core::WordsKind::Asked:
+        return tr("You: %1").arg(::isolated(words));
+    case core::WordsKind::Calls: {
+        const int running = words.toInt();
+        return running == 1 ? tr("1 call running") : tr("%n calls running", nullptr, running);
+    }
+    default:
+        return doing(session.words_kind, words, session.state == core::StateKind::NeedsYou);
+    }
+}
+
+QString Workspace::doing(core::WordsKind kind, const QString &words, bool asks)
+{
+    if (words.isEmpty() && kind != core::WordsKind::Plan)
+        return {};
+    const QString name = ::isolated(words);
+    switch (kind) {
     case core::WordsKind::Said:
     case core::WordsKind::Question:
         return fromItsSide(words);
-    case core::WordsKind::Asked:
-        return tr("You: %1").arg(name);
     case core::WordsKind::Command:
         return (asks ? tr("Run %1?") : tr("Running %1")).arg(name);
     case core::WordsKind::Change:
         return (asks ? tr("May I edit %1?") : tr("Editing %1")).arg(name);
     case core::WordsKind::Read:
         return (asks ? tr("May I read %1?") : tr("Reading %1")).arg(name);
+    case core::WordsKind::Look:
+        return tr("Looking at %1").arg(name);
+    case core::WordsKind::Draw:
+        return tr("Drawing %1").arg(name);
     case core::WordsKind::Search:
         return (asks ? tr("Look for %1?") : tr("Looking for %1")).arg(name);
     case core::WordsKind::Page:
@@ -649,8 +667,6 @@ QString Workspace::wordsOf(const core::SessionData &session)
         return asks ? tr("Shall I begin with this plan?") : tr("Making a plan");
     case core::WordsKind::Tool:
         return (asks ? tr("Use %1?") : tr("Using %1")).arg(name);
-    case core::WordsKind::Calls:
-        return tr("%n calls running", nullptr, words.toInt());
     default:
         return {};
     }
@@ -748,6 +764,7 @@ void Workspace::look()
                     row.branch.clear();
             }
             row.words = wordsOf(session);
+            row.calls = callCountsOf(session.calls);
             row.address = toQt(session.address);
             row.line = toQt(session.line);
             row.since = sinceWords(session.minutes);
@@ -961,6 +978,13 @@ void Workspace::resume(const QString &account, const QString &conversation, cons
     const QByteArray where = folder.toUtf8();
     m_desk->resume(toRust(from), toRust(which), toRust(where));
     look();
+}
+
+bool Workspace::goOn(const core::CallName &call, const QString &folder, const QString &instead)
+{
+    const quint32 session = m_desk->go_on(call, toRust(folder.toUtf8()), toRust(instead.toUtf8()));
+    look();
+    return session != 0;
 }
 
 void Workspace::putCommand(const QString &line, int session)

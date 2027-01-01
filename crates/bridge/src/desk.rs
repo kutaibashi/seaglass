@@ -3148,6 +3148,7 @@ fn act_kind(act: Act) -> ActKind {
         Act::CommandAfter => ActKind::CommandAfter,
         Act::CopyOutput => ActKind::CopyOutput,
         Act::Changes => ActKind::Changes,
+        Act::Calls => ActKind::Calls,
         Act::Fold => ActKind::Fold,
         Act::Hints => ActKind::Hints,
         Act::Messages => ActKind::Messages,

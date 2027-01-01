@@ -11,7 +11,7 @@ Window {
     /// The sidebar lies over the session for a moment.
     property bool peeking: false
     /// What stands beside the session, or would. There is never more than one.
-    readonly property var side: changes.visible ? changes : reading
+    readonly property var side: calls.visible ? calls : changes.visible ? changes : reading
     /// Everything that would stop may.
     property bool sure: false
     /// Closed while something works. The sessions are followed without a
@@ -39,6 +39,21 @@ Window {
         else
             close();
     }
+    /// Makes room beside the session for one panel, or for none.
+    function clearFor(panel: Item) {
+        for (const other of [reading, changes, calls]) {
+            if (other !== panel)
+                other.close();
+        }
+    }
+    /// Lists the AIs that were called in a session.
+    function showCalls(session: int) {
+        settings.close();
+        peeking = false;
+        clearFor(calls);
+        workspace.show(session);
+        calls.showFor(session);
+    }
     /// Does what neither the workspace nor a session does alone.
     function perform(act: int) {
         switch (act) {
@@ -57,7 +72,7 @@ Window {
             palette.open();
             break;
         case Workspace.Act.Read:
-            changes.close();
+            clearFor(reading);
             reading.toggle();
             break;
         case Workspace.Act.Messages:
@@ -66,8 +81,12 @@ Window {
             stage.current?.toggleMessages();
             break;
         case Workspace.Act.Changes:
-            reading.close();
+            clearFor(changes);
             changes.toggle();
+            break;
+        case Workspace.Act.Calls:
+            clearFor(calls);
+            calls.toggle();
             break;
         case Workspace.Act.Settings:
             settings.open();
@@ -152,7 +171,7 @@ Window {
     }
     /// Shows a Markdown file beside the session.
     function showFile(file: url) {
-        changes.close();
+        clearFor(reading);
         reading.showFile(file);
     }
     /// What is new in the newest version, or in this one.
@@ -249,7 +268,7 @@ Window {
                 come();
         });
         own.elsewhereRequested.connect(act => {
-            if (act === Workspace.Act.Read || act === Workspace.Act.Changes) {
+            if (act === Workspace.Act.Read || act === Workspace.Act.Changes || act === Workspace.Act.Calls) {
                 own.panel.view.told(qsTr("This works in the main window."));
                 return;
             }
@@ -600,7 +619,7 @@ Window {
                 onTyped: words => palette.look(words)
                 onProjectWanted: folders.open()
                 onReadingAsked: (session, account, conversation, folder) => {
-                    changes.close();
+                    window.clearFor(reading);
                     reading.showTalk(session, account, conversation, folder);
                 }
                 asked: question.visible || claudeStart.visible || command.visible || helper.visible || palette.visible || settings.opened || (side.visible && !side.beside)
@@ -617,7 +636,7 @@ Window {
                 onPlaceWanted: (session, place) => {
                     if (own[session])
                         window.come();
-                    changes.close();
+                    window.clearFor(reading);
                     reading.showAt(session, place);
                 }
                 onReadingWanted: session => {
@@ -625,6 +644,12 @@ Window {
                         window.come();
                     if (!reading.visible)
                         window.perform(Workspace.Act.Read);
+                }
+                onCallsRequested: session => {
+                    if (own[session])
+                        window.come();
+                    workspace.show(session);
+                    window.perform(Workspace.Act.Calls);
                 }
                 onChangesRequested: session => {
                     if (own[session])
@@ -663,6 +688,18 @@ Window {
                     if (!beside)
                         close();
                 }
+            }
+            CallsPanel {
+                id: calls
+
+                beside: reading.beside
+                width: reading.width
+                height: below.height
+                x: reading.x
+                workspace: workspace
+                blurred: reading.blurred
+                onFinished: window.giveFocus()
+                onPageWanted: file => window.showFile(file)
             }
             Sidebar {
                 id: sidebar
@@ -770,7 +807,7 @@ Window {
             onKeepingAsked: line => command.keep(line)
             onMessageAsked: words => stage.write(workspace.focused, words)
             onReadingAsked: (session, account, conversation, folder) => {
-                changes.close();
+                window.clearFor(reading);
                 reading.showTalk(session, account, conversation, folder);
             }
             onAsked: act => {

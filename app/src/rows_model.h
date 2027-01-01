@@ -6,6 +6,8 @@
 
 #include <vector>
 
+#include "call_count.h"
+
 /// A list for the window. Told what it should be, it changes row by row, so
 /// that whatever shows a row lives as long as the row does.
 class RowsModel : public QAbstractListModel
@@ -78,6 +80,8 @@ public:
         QString account;
         /// How full its conversation is, in percent. 0 when nobody knows.
         int full = 0;
+        /// The AIs that were called in it.
+        QList<CallCount> calls;
 
         bool operator==(const Row &) const = default;
     };

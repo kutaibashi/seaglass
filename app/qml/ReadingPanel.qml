@@ -65,7 +65,7 @@ Rectangle {
     function takeFocus() {
         chosen = true;
         if (question.visible)
-            cancel.forceActiveFocus();
+            question.takeFocus();
         else
             field.forceActiveFocus();
     }
@@ -107,7 +107,7 @@ Rectangle {
         onWriting: page.kept = page.contentY
         onWritten: page.contentY = Math.max(page.originY, Math.min(page.kept, page.lowest))
         onAskedChanged: if (reading.asked)
-            cancel.forceActiveFocus()
+            question.takeFocus()
         else if (panel.chosen)
             field.forceActiveFocus()
     }
@@ -431,71 +431,10 @@ Rectangle {
             text: field.hoveredLink ? reading.addressOf(field.hoveredLink) : ""
         }
     }
-    Rectangle {
+    LinkQuestion {
         id: question
 
-        LayoutMirroring.enabled: panel.fromRight
-        LayoutMirroring.childrenInherit: true
-        objectName: "linkQuestion"
-        visible: reading.asked !== ""
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 24
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: parent.width - 48
-        height: asked.implicitHeight + 32
-        radius: Look.page
-        color: Look.notice
-        border.color: Look.edge
-        Keys.onEscapePressed: reading.answer(false)
-
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.ArrowCursor
-        }
-        ColumnLayout {
-            id: asked
-
-            anchors.fill: parent
-            anchors.margins: 16
-            spacing: 12
-
-            Text {
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                horizontalAlignment: Text.AlignLeft
-                color: Look.text
-                font.weight: Font.DemiBold
-                text: qsTr("This link leads to another address than the one it shows.")
-            }
-            Text {
-                LayoutMirroring.enabled: false
-                objectName: "linkAsked"
-                Layout.fillWidth: true
-                wrapMode: Text.WrapAnywhere
-                maximumLineCount: 8
-                elide: Text.ElideRight
-                horizontalAlignment: Text.AlignLeft
-                textFormat: Text.PlainText
-                color: Look.dim
-                font.family: "IBM Plex Mono"
-                text: reading.asked
-            }
-            RowLayout {
-                Layout.alignment: Qt.AlignRight
-                spacing: 8
-
-                Choice {
-                    id: cancel
-
-                    text: qsTr("Cancel")
-                    onClicked: reading.answer(false)
-                }
-                Choice {
-                    objectName: "openLink"
-                    text: qsTr("Open")
-                    onClicked: reading.answer(true)
-                }
-            }
-        }
+        address: reading.asked
+        onAnswered: opens => reading.answer(opens)
     }
 }
