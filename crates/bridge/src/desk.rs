@@ -4658,7 +4658,11 @@ mod tests {
         room.until("it runs", |room| {
             told(&room.data(id).calls) == [("codex", 1, 1, 0)]
         });
-        room.end_call(CALLED[0], "answer");
+        // Its program stays and could be asked again.
+        let stays = room.home().join("stays");
+        let made = std::process::Command::new("mkfifo").arg(&stays).status();
+        assert!(made.is_ok_and(|made| made.success()));
+        room.end_call(CALLED[0], "stay");
         room.until("its answer", |room| {
             told(&room.data(id).calls) == [("codex", 1, 0, 0)]
         });
@@ -4680,9 +4684,34 @@ mod tests {
             book.is_persons(&name, now + 9) && !book.is_persons(&name, now - 900)
         });
         // It is one call as before, and none that runs.
-        assert_eq!(told(&room.data(id).calls), [("codex", 1, 0, 0)]);
+        room.until("nothing runs", |room| {
+            told(&room.data(id).calls) == [("codex", 1, 0, 0)]
+        });
         assert!(room.data(other).calls.is_empty());
         room.end_call(CALLED[0], "answer");
+        std::fs::write(stays, "\n").expect("told");
+    }
+
+    #[test]
+    fn what_the_person_began_is_no_call_when_a_chat_asks_there() {
+        let (mut room, id) = Room::with_codex();
+        let folder = room.home().join(".codex/sessions/2027/01/01");
+        std::fs::create_dir_all(&folder).expect("made");
+        let file = format!("rollout-2027-01-01T10-00-00-{}.jsonl", CALLED[1]);
+        let about = r#"{"timestamp":"2027-01-01T10:00:00.000Z","type":"session_meta","payload":{"source":"cli","originator":"codex_cli"}}"#;
+        std::fs::write(folder.join(file), format!("{about}\n")).expect("written");
+        for called in [CALLED[1], CALLED[0]] {
+            room.type_in(id, &format!("calls {called}\n"));
+            let go = room.home().join(format!("go-{called}"));
+            room.until("it runs", |_| go.exists());
+        }
+        room.until("the other one is seen", |room| {
+            !room.data(id).calls.is_empty()
+        });
+        assert_eq!(told(&room.data(id).calls), [("codex", 1, 1, 0)]);
+        for called in CALLED {
+            room.end_call(called, "answer");
+        }
     }
 
     #[test]

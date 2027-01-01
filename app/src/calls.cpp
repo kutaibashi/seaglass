@@ -370,10 +370,26 @@ void Calls::showTalk()
     // Nothing was said yet since the last question.
     bool isFirst = true;
     m_outcome = -1;
+    const bool isFailed = m_read.call.state == core::CallState::Failed;
+    const auto fails = [&] {
+        CallLine end = lineOf(CallLines::Kind::Ended, QStringLiteral("end"));
+        end.title = tr("It ended without an answer.");
+        end.text = fromItsSide(toQt(m_read.call.text));
+        m_outcome = static_cast<int>(lines.size());
+        lines.push_back(std::move(end));
+    };
+    // The person may have gone on after that.
+    const core::PieceData *last = nullptr;
+    for (const core::PieceData &piece : m_read.pieces) {
+        if (!piece.own)
+            last = &piece;
+    }
     for (const core::PieceData &piece : m_read.pieces) {
         if (piece.kind == core::PieceKind::Call) {
             if (piece.call < m_read.calls.size())
                 lines.push_back(lineOf(m_read.calls[piece.call]));
+            if (isFailed && &piece == last)
+                fails();
             continue;
         }
         const QString key = QString::number(number++);
@@ -414,19 +430,15 @@ void Calls::showTalk()
             break;
         }
         lines.push_back(std::move(line));
+        if (isFailed && &piece == last)
+            fails();
     }
-    if (m_read.call.state == core::CallState::Runs) {
+    if (m_read.call.state == core::CallState::Runs && !m_read.own) {
         CallLine now = lineOf(CallLines::Kind::Now, QStringLiteral("now"));
         now.title = nowOf(m_read.call);
         now.state = call.state;
         m_outcome = static_cast<int>(lines.size());
         lines.push_back(std::move(now));
-    } else if (m_read.call.state == core::CallState::Failed && !lines.empty()) {
-        CallLine end = lineOf(CallLines::Kind::Ended, QStringLiteral("end"));
-        end.title = tr("It ended without an answer.");
-        end.text = fromItsSide(toQt(m_read.call.text));
-        m_outcome = static_cast<int>(lines.size());
-        lines.push_back(std::move(end));
     }
     m_talk.become(std::move(lines));
 }

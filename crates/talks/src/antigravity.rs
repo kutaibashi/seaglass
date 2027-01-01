@@ -234,8 +234,10 @@ mod tests {
         };
         reader.look().expect("read");
         assert_eq!(question(&reader), "Which of these...");
+        assert_eq!(crate::began(&name, &file), 0);
         std::fs::write(&file, &long).expect("written");
         assert!(reader.look().expect("read"));
+        assert_eq!(crate::began(&name, &file), reader.talk().began);
         assert_eq!(
             question(&reader),
             "Which of these three covers is the clearest?"

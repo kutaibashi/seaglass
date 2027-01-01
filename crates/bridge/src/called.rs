@@ -126,6 +126,8 @@ struct Messages {
 struct Kept {
     state: State,
     ended: i64,
+    /// How often somebody else went on with it.
+    turns: usize,
     call: CallData,
 }
 
@@ -256,7 +258,9 @@ impl Work {
     /// A call as the list shows it.
     fn call(&mut self, call: &Call) -> CallData {
         let kept = self.kept.get(&call.called);
-        let kept = kept.filter(|kept| (kept.state, kept.ended) == (call.state, call.ended));
+        let turns = self.book.turns(&call.called);
+        let now = (call.state, call.ended, turns);
+        let kept = kept.filter(|kept| (kept.state, kept.ended, kept.turns) == now);
         if let Some(kept) = kept {
             return CallData {
                 began: call.began,
@@ -264,40 +268,18 @@ impl Work {
             };
         }
         let talk = self.follow(call).clone();
-        let data = told(call, &self.without_person(call, talk));
+        let data = told(call, &of_chat(&self.book, &call.called, call.ended, talk));
         if call.state != State::Runs {
             self.readers.remove(&call.called);
             let kept = Kept {
                 state: call.state,
                 ended: call.ended,
+                turns,
                 call: data.clone(),
             };
             self.kept.insert(call.called.clone(), kept);
         }
         data
-    }
-
-    /// What belongs to the call itself. The person may have gone on with it.
-    fn without_person(&self, call: &Call, mut talk: Talk) -> Talk {
-        let mut is_persons = false;
-        let before = talk.pieces.len();
-        talk.pieces.retain(|piece| {
-            if let Piece::Asked(words) = piece {
-                is_persons = self.book.is_persons(&call.called, words.at);
-            }
-            !is_persons
-        });
-        if talk.pieces.len() != before {
-            talk.trouble.clear();
-            if is_persons {
-                talk.answered = matches!(talk.pieces.last(), Some(Piece::Said(_)));
-                talk.last = talk.pieces.last().map_or(call.ended, |piece| match piece {
-                    Piece::Asked(words) | Piece::Said(words) => words.at,
-                    Piece::Did(did) => did.at,
-                });
-            }
-        }
-        talk
     }
 
     fn talk(&mut self, name: &Name) -> CalledData {
@@ -317,12 +299,19 @@ impl Work {
             }
             piece.own = is_own;
         }
+        // What it said last before it broke off is no answer.
+        let last = pieces.iter_mut().rev().find(|piece| !piece.own);
+        if let Some(last) = last.filter(|last| last.kind == PieceKind::Answer)
+            && call.state == State::Failed
+        {
+            last.kind = PieceKind::Said;
+        }
         let folder = call.folder.as_ref().or(talk.folder.as_ref()).cloned();
         CalledData {
             known: true,
             pieces,
             own: is_own,
-            call: told(&call, &self.without_person(&call, talk)),
+            call: told(&call, &of_chat(&self.book, name, call.ended, talk)),
             caller: call.caller.assistant.command().to_owned(),
             caller_name: call.caller.assistant.name().to_owned(),
             folder_is_there: folder.as_ref().is_some_and(|folder| folder.is_dir()),
@@ -331,6 +320,30 @@ impl Work {
             ..CalledData::default()
         }
     }
+}
+
+/// What belongs to a call itself, which ended at some time. The person may have gone
+/// on with it.
+pub(crate) fn of_chat(book: &Book, called: &Name, ended: i64, mut talk: Talk) -> Talk {
+    let mut is_persons = false;
+    let before = talk.pieces.len();
+    talk.pieces.retain(|piece| {
+        if let Piece::Asked(words) = piece {
+            is_persons = book.is_persons(called, words.at);
+        }
+        !is_persons
+    });
+    if talk.pieces.len() != before {
+        talk.trouble.clear();
+        if is_persons {
+            talk.answered = matches!(talk.pieces.last(), Some(Piece::Said(_)));
+            talk.last = talk.pieces.last().map_or(ended, |piece| match piece {
+                Piece::Asked(words) | Piece::Said(words) => words.at,
+                Piece::Did(did) => did.at,
+            });
+        }
+    }
+    talk
 }
 
 /// How often each AI was called, always in the same order.

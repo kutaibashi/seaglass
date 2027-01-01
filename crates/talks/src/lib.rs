@@ -13,7 +13,8 @@ use std::path::{Path, PathBuf};
 use assistants::Assistant;
 pub use claude::Deed;
 
-pub use reader::{Reader, there};
+pub use claude_code::who_wrote;
+pub use reader::{Reader, began, there};
 
 /// Which conversation: whose, where that program keeps its things, and its name.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -187,7 +188,7 @@ pub enum By {
 /// A conversation as far as it has come.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Talk {
-    /// Who began it. Only Codex tells in the conversation itself.
+    /// Who began it. Antigravity doesn't tell in the conversation itself.
     pub by: By,
     /// The folder it works in.
     pub folder: Option<PathBuf>,

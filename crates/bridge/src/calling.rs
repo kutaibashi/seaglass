@@ -9,9 +9,10 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use calls::{Before, Book, Call, Count, Lookout, Older, Seen, State, older};
-use talks::{By, Name, Piece, Reader, Talk};
+use calls::{Before, Book, Call, Count, Lookout, Older, Seen, State, is_typed, older};
+use talks::{By, Name, Piece, Reader, Talk, began};
 
+use crate::called::of_chat;
 use crate::post::lock;
 
 /// How often programs are looked at while an AI runs.
@@ -29,7 +30,7 @@ const A_BREATH: Duration = Duration::from_millis(1);
 pub(crate) struct Calls {
     /// How often each chat called each program.
     pub(crate) counts: HashMap<Name, Vec<Count>>,
-    /// The conversations that were called.
+    /// The conversations that were called, and with which the person doesn't go on.
     pub(crate) called: HashSet<Name>,
 }
 
@@ -134,7 +135,9 @@ fn work(shared: &Shared, home: &Path, file: &Path) {
         shared.tell(Calls {
             counts: watch.book.counts(),
             called: (watch.book.calls().iter())
-                .map(|call| call.called.clone())
+                .map(|call| &call.called)
+                .filter(|called| !watch.book.is_persons(called, i64::MAX))
+                .cloned()
                 .collect(),
         });
         // The next time it is tried again. Until then, it is known here.
@@ -207,24 +210,24 @@ impl Watch {
     fn look(&mut self) {
         let look = self.lookout.look(|name| self.book.caller_of(name).cloned());
         let now = now();
-        let mut held = HashSet::new();
-        for other in look.others {
-            if other.person {
-                self.book.goes_on(&other.name, other.started, true);
-            }
-            if other.certain && !self.book.is_settled(&other.name) {
-                // What it says must not make a call of it later.
-                self.book.looked([other.name]);
-            }
-        }
+        // Those that are read, and the calls among them that a program goes on with.
+        let (mut read, mut held) = (HashSet::new(), HashSet::new());
+        // Since when somebody goes on with each, and whether that is the person.
+        let mut last: HashMap<Name, (i64, bool)> = HashMap::new();
+        let mut takes_up = |name: &Name, since: i64, person: bool| {
+            let last = last.entry(name.clone()).or_insert((since, person));
+            *last = (*last).max((since, person));
+        };
         for one in look.calls {
+            read.insert(one.called.clone());
             let talk = self.follow(&one.called, &one.file);
-            let (asked, is_call) = (last_question(talk), is_call(talk, &one));
-            held.insert(one.called.clone());
-            if !is_call {
+            let (began, asked, is_call) = (talk.began, last_question(talk), is_call(talk, &one));
+            let is_new = self.book.caller_of(&one.called).is_none();
+            if !is_call || (is_new && is_typed(&one.called, began)) {
                 continue;
             }
-            self.book.goes_on(&one.called, one.started, false);
+            takes_up(&one.called, one.since, false);
+            held.insert(one.called.clone());
             self.book.add(Call {
                 caller: one.caller,
                 called: one.called,
@@ -235,6 +238,22 @@ impl Watch {
                 state: State::Runs,
             });
         }
+        for other in look.others {
+            if other.person {
+                takes_up(&other.name, other.since, true);
+            }
+            if other.certain && !self.book.is_settled(&other.name) {
+                // What began there is no call, and what it says must not make one of
+                // it later. What only goes on there may have been one before.
+                let began = { other.name.file() }.map_or(0, |file| began(&other.name, &file));
+                if began > 0 && began >= other.started - 1 {
+                    self.book.looked([other.name]);
+                }
+            }
+        }
+        for (name, (since, person)) in last {
+            self.book.goes_on(&name, since, person, now);
+        }
         let runs = |call: &&Call| call.state == State::Runs && !held.contains(&call.called);
         let others = self.book.calls().iter().filter(runs);
         let others: HashMap<Name, PathBuf> = others
@@ -244,19 +263,37 @@ impl Watch {
             self.follow(name, file);
         }
         self.followed
-            .retain(|name, _| held.contains(name) || others.contains_key(name));
+            .retain(|name, _| read.contains(name) || others.contains_key(name));
         for (name, followed) in &mut self.followed {
+            if !held.contains(name) && !others.contains_key(name) {
+                continue;
+            }
             let talk = followed.reader.talk();
-            let is_held = held.contains(name);
+            // What the person asks there is no work for the chat.
+            let of_person =
+                last_question(talk).is_some_and(|asked| self.book.is_persons(name, asked));
+            let (answered, last) = if of_person {
+                let mut calls = self.book.calls().iter();
+                let runs = |call: &Call| call.called == *name && call.state == State::Runs;
+                if !calls.any(runs) {
+                    // How it ended stays as it was.
+                    continue;
+                }
+                let talk = of_chat(&self.book, name, now, talk.clone());
+                (talk.answered, talk.last)
+            } else {
+                (talk.answered, talk.last)
+            };
+            let is_held = held.contains(name) && !of_person;
             let was_missed = std::mem::replace(&mut followed.missed, !is_held);
-            let state = if talk.answered {
+            let state = if answered {
                 State::Answered
             } else if is_held || !was_missed {
                 State::Runs
             } else {
                 State::Failed
             };
-            let last = if talk.last > 0 { talk.last } else { now };
+            let last = if last > 0 { last } else { now };
             self.book.stands(name, state, last);
         }
     }
@@ -287,13 +324,17 @@ fn last_question(talk: &Talk) -> Option<i64> {
     questions(talk).next().filter(|at| *at > 0)
 }
 
-/// Whether a conversation that a program holds is a call of the one that started
-/// it. Helpers are none: they have no question, or say what they are.
+/// Whether a conversation that a program goes on with is a call of the one that
+/// started it. What the person began stays theirs, whoever asks there. Helpers are
+/// none, either: they have no question, or say what they are.
 fn is_call(talk: &Talk, one: &Seen) -> bool {
     let at_once = one.started - 1..=one.started + AT_ONCE;
-    talk.by != By::Itself
-        && !talk.question().is_empty()
-        && (!one.serves || questions(talk).any(|at| at_once.contains(&at)))
+    let is_asked = match talk.by {
+        By::Program => true,
+        By::Unknown => !talk.question().is_empty(),
+        By::Person | By::Itself => false,
+    };
+    is_asked && (!one.serves || questions(talk).any(|at| at_once.contains(&at)))
 }
 
 fn now() -> i64 {
@@ -367,6 +408,7 @@ mod tests {
             file: PathBuf::new(),
             folder: None,
             started: STARTED,
+            since: STARTED,
             serves,
         };
         let asked = asked.iter().map(|after| {
@@ -399,5 +441,13 @@ mod tests {
     fn helpers_of_a_called_program_are_no_calls() {
         assert!(!counts(false, By::Unknown, &[]));
         assert!(!counts(false, By::Itself, &[2]));
+        // This one has only not written down yet what it was asked.
+        assert!(counts(false, By::Program, &[]));
+    }
+
+    #[test]
+    fn what_the_person_began_stays_theirs_when_a_chat_asks_there() {
+        assert!(!counts(false, By::Person, &[-900, 2]));
+        assert!(!counts(true, By::Person, &[2]));
     }
 }

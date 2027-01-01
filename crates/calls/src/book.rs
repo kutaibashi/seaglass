@@ -236,20 +236,29 @@ impl Book {
         }
     }
 
-    /// Notes who goes on with a conversation that was called: the person or a
-    /// chat, with a program that was started then.
-    pub fn goes_on(&mut self, called: &Name, started: i64, person: bool) {
-        if self.caller_of(called).is_none() {
+    /// Notes who goes on with a conversation that was called, the person or a chat,
+    /// and since when. Of several, that is the one who took it up last.
+    pub fn goes_on(&mut self, called: &Name, since: i64, person: bool, now: i64) {
+        let Some(call) = self.calls.iter().find(|call| call.called == *called) else {
             return;
-        }
-        let last = self.turns.get(called).and_then(|turns| turns.last());
-        let (since, before) = last.copied().unwrap_or((i64::MIN, false));
-        // Two may hold it at the same time. The later one counts.
-        if person != before && started > since {
+        };
+        let turns = self.turns.get(called);
+        let last = turns.and_then(|turns| turns.last()).copied();
+        let (before, was_person) = last.unwrap_or((call.began, false));
+        if person != was_person {
+            // Who had it all the time goes on with it now that the other one is
+            // gone.
+            let since = if since > before { since } else { now };
             let turns = self.turns.entry(called.clone()).or_default();
-            turns.push((started, person));
+            turns.push((since, person));
             self.changed = true;
         }
+    }
+
+    /// How often that has changed.
+    #[must_use]
+    pub fn turns(&self, called: &Name) -> usize {
+        self.turns.get(called).map_or(0, Vec::len)
     }
 
     /// Whether the person asked what was asked in a conversation at some time. The
@@ -468,26 +477,31 @@ mod tests {
         let mut book = room.book();
         let (one, other) = (room.call(1, 2), room.call(1, 3));
         let name = one.called.clone();
+        let began = one.began;
+        let goes_on = |book: &mut Book, since: i64, person, now: i64| {
+            book.goes_on(&name, began + since, person, began + now);
+        };
         // Nobody had called this one.
-        book.goes_on(&name, 100, true);
-        assert!(!book.is_persons(&name, 200));
+        goes_on(&mut book, 100, true, 100);
+        assert!(!book.is_persons(&name, began + 200));
         book.add(one.clone());
         book.add(other);
         // The chat is there from the beginning.
-        book.goes_on(&name, 90, false);
-        book.goes_on(&name, 100, true);
-        book.goes_on(&name, 200, false);
-        // The program of the person is still open, which says nothing new.
-        for _ in 0..3 {
-            book.goes_on(&name, 100, true);
-            book.goes_on(&name, 200, false);
-        }
-        let asked = |book: &Book| [50, 99, 100, 199, 200, 300].map(|at| book.is_persons(&name, at));
-        let wanted = [false, false, true, true, false, false];
+        goes_on(&mut book, -2, false, 1);
+        goes_on(&mut book, 100, true, 102);
+        goes_on(&mut book, 100, true, 104);
+        goes_on(&mut book, 200, false, 202);
+        // The program of the person was open all the time.
+        goes_on(&mut book, 100, true, 300);
+        goes_on(&mut book, 100, true, 302);
+        let asked = |book: &Book| {
+            [0, 99, 100, 199, 200, 299, 300, 400].map(|at| book.is_persons(&name, began + at))
+        };
+        let wanted = [false, false, true, true, false, false, true, true];
         assert_eq!(asked(&book), wanted);
         book.save().expect("saved");
         let mut again = room.book();
-        assert_eq!((asked(&again), again.turns[&name].len()), (wanted, 2));
+        assert_eq!((asked(&again), again.turns(&name)), (wanted, 3));
         std::fs::remove_file(&one.file).expect("gone");
         again.forget_gone();
         assert!(again.turns.is_empty());
@@ -495,6 +509,19 @@ mod tests {
         again.looked([gone.clone()]);
         again.forget(std::slice::from_ref(&gone));
         assert!(!again.is_settled(&gone));
+    }
+
+    #[test]
+    fn a_program_from_before_the_call_did_not_ask_its_question() {
+        let room = Room::new();
+        let mut book = room.book();
+        let one = room.call(1, 2);
+        let (name, began) = (one.called.clone(), one.began);
+        book.add(one);
+        // The person turned to it in a program that had been open for long.
+        book.goes_on(&name, began - 900, true, began + 50);
+        let asked = [0, 49, 50].map(|at| book.is_persons(&name, began + at));
+        assert_eq!(asked, [false, false, true]);
     }
 
     #[test]

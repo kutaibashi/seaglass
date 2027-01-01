@@ -446,6 +446,26 @@ impl<'a> Line<'a> {
         self.is_sidechain == Some(true)
     }
 
+    /// All words of a message and when it came, whatever they look like.
+    pub(crate) fn handed(&self) -> Option<(i64, String)> {
+        let is_own = self.is_meta == Some(true) || self.is_compact_summary == Some(true);
+        if self.kind != "user" || is_own {
+            return None;
+        }
+        let text = match &self.message.as_ref()?.content {
+            Content::Text(text) => text.clone(),
+            Content::Blocks(blocks) if blocks.iter().any(|block| block.kind == "tool_result") => {
+                return None;
+            }
+            Content::Blocks(blocks) => {
+                let texts = blocks.iter().filter_map(|block| block.text.as_deref());
+                texts.collect::<Vec<_>>().join("\n\n")
+            }
+        };
+        let at = self.timestamp.as_deref().and_then(seconds);
+        Some((at.unwrap_or_default(), text))
+    }
+
     pub(crate) fn events(&self) -> Vec<Event> {
         let at = self.timestamp.as_deref().and_then(seconds);
         let said = |by, text| {

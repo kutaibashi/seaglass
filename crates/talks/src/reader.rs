@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{self, BufReader, Seek, SeekFrom};
+use std::io::{self, BufRead, BufReader, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -72,19 +72,14 @@ impl Reader {
             self.talk = Talk::default();
             self.open.clear();
         }
-        let take = match self.assistant {
-            Assistant::Claude => claude_code::take,
-            Assistant::Antigravity => antigravity::take,
-            _ => codex::take,
-        };
+        let take = take_of(self.assistant);
         let (talk, open) = (&mut self.talk, &mut self.open);
         let line = |line: &[u8], _: u64| {
             take(talk, open, line);
             true
         };
         self.read = if packed {
-            let unpacked = StreamingDecoder::new(BufReader::new(file)).map_err(io::Error::other)?;
-            lines_in(BufReader::with_capacity(256 * 1024, unpacked), 0, line)?
+            lines_in(unpacked(file)?, 0, line)?
         } else {
             file.seek(SeekFrom::Start(self.read))?;
             lines_in(BufReader::with_capacity(256 * 1024, file), self.read, line)?
@@ -92,6 +87,41 @@ impl Reader {
         self.stamp = stamp;
         Ok(true)
     }
+}
+
+/// When a conversation began, in seconds since 1970, without reading all of it. 0
+/// when that is not known yet.
+#[must_use]
+pub fn began(name: &Name, file: &Path) -> i64 {
+    let (mut talk, mut open) = (Talk::default(), Open::new());
+    let take = take_of(name.assistant);
+    let line = |line: &[u8], _: u64| {
+        take(&mut talk, &mut open, line);
+        talk.began == 0
+    };
+    let read = File::open(file).and_then(|opened| {
+        if is_packed(file) {
+            lines_in(unpacked(opened)?, 0, line)
+        } else {
+            lines_in(BufReader::new(opened), 0, line)
+        }
+    });
+    // What was known before it broke off counts.
+    let _whole = read.is_ok();
+    talk.began
+}
+
+fn take_of(assistant: Assistant) -> fn(&mut Talk, &mut Open, &[u8]) {
+    match assistant {
+        Assistant::Claude => claude_code::take,
+        Assistant::Antigravity => antigravity::take,
+        _ => codex::take,
+    }
+}
+
+fn unpacked(file: File) -> io::Result<impl BufRead> {
+    let unpacked = StreamingDecoder::new(BufReader::new(file)).map_err(io::Error::other)?;
+    Ok(BufReader::with_capacity(256 * 1024, unpacked))
 }
 
 fn is_packed(file: &Path) -> bool {

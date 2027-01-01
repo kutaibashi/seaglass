@@ -17,7 +17,7 @@ use assistants::Assistant;
 use claude::{lines_in, seconds};
 use memchr::memmem;
 use serde_json::Value;
-use talks::{By, Name, Reader, all, typed_first, usual_home};
+use talks::{By, Name, Reader, all, typed_first, usual_home, who_wrote};
 
 use crate::{Call, State};
 
@@ -71,6 +71,18 @@ struct Open {
 struct Span {
     first: i64,
     last: i64,
+}
+
+/// Whether a person typed the first message of a conversation that began at some
+/// time, as far as its program keeps a list of that.
+#[must_use]
+pub fn is_typed(name: &Name, began: i64) -> bool {
+    let typed = typed_first(name.assistant, &name.home);
+    typed.iter().any(|at| is_about(*at, began))
+}
+
+fn is_about(at: i64, other: i64) -> bool {
+    (at - other).abs() <= ABOUT
 }
 
 /// Looks for calls among the conversations that are not settled. It reads much, so
@@ -137,7 +149,7 @@ pub fn older(
                     continue;
                 }
             };
-            let is_typed = |at: &i64| (at - one.call.began).abs() <= ABOUT;
+            let is_typed = |at: &i64| is_about(*at, one.call.began);
             let of_it = pieces_of(&question);
             if typed.iter().any(is_typed) || (of_it.is_empty() && one.folder.is_none()) {
                 found.looked.push(name);
@@ -270,23 +282,14 @@ fn read(name: Name, file: PathBuf) -> Option<(Open, String, By)> {
 /// Who began a conversation of Claude Code. Each message says how it came there,
 /// and the first one counts.
 fn begun_by(file: &Path) -> By {
-    /// In a text, there are strokes before the quotes.
-    const SIGN: &[u8] = br#""entrypoint":""#;
     let Ok(file) = File::open(file) else {
         return By::Unknown;
     };
     let mut by = By::Unknown;
     let file = BufReader::with_capacity(64 * 1024, file);
     let _whole = lines_in(file, 0, |line, _| {
-        let Some(at) = memmem::find(line, SIGN) else {
-            return true;
-        };
-        by = if line[at + SIGN.len()..].starts_with(b"sdk-cli\"") {
-            By::Program
-        } else {
-            By::Person
-        };
-        false
+        by = who_wrote(line);
+        by == By::Unknown
     })
     .is_ok();
     by

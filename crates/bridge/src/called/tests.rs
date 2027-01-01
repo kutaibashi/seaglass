@@ -68,7 +68,7 @@ fn what_the_person_asked_is_theirs() {
     let whole = chats.clone() + &persons + &over(120);
     room.call(None, 1, 10, State::Answered, &whole);
     let name = room.name(1);
-    room.book.goes_on(&name, TEN + 90, true);
+    room.book.goes_on(&name, TEN + 90, true, TEN + 91);
     room.book.save().expect("saved");
     let own = |talk: &CalledData| talk.pieces.iter().map(|one| one.own).collect::<Vec<_>>();
     let talk = room.read(1).expect("an answer");
@@ -82,11 +82,27 @@ fn what_the_person_asked_is_theirs() {
     assert_eq!(of_call(&list.calls[0]), wanted);
     // Then the chat asks again.
     std::fs::write(room.file(1), whole + &again).expect("written");
-    room.book.goes_on(&name, TEN + 190, false);
+    room.book.goes_on(&name, TEN + 190, false, TEN + 191);
     room.book.save().expect("saved");
     let talk = room.read(1).expect("an answer");
     assert_eq!(own(&talk)[4..], [true, false, false]);
     assert_eq!((talk.own, talk.call.text.as_str()), (false, "Yes."));
+}
+
+#[test]
+fn what_was_said_before_it_broke_off_is_no_answer() {
+    let mut room = Room::new();
+    let chats = asked(10, "Which one?") + &said(20, "I will look.");
+    let persons = asked(100, "And now?") + &said(120, "The first.") + &over(120);
+    room.call(None, 1, 10, State::Failed, &(chats + &persons));
+    let name = room.name(1);
+    room.book.goes_on(&name, TEN + 90, true, TEN + 91);
+    room.book.save().expect("saved");
+    let talk = room.read(1).expect("an answer");
+    let kinds: Vec<_> = talk.pieces.iter().map(|one| one.kind).collect();
+    let (asked, answer) = (PieceKind::Asked, PieceKind::Answer);
+    assert_eq!(kinds, [asked, PieceKind::Said, asked, answer]);
+    assert_eq!(talk.call.state, CallState::Failed);
 }
 
 struct Room {

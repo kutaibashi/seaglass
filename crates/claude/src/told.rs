@@ -71,6 +71,29 @@ pub fn told(line: &[u8]) -> Vec<Told> {
     told
 }
 
+/// A message as it was handed over, also one that looks like something Claude Code
+/// put there. A command with a stroke is given as it is typed.
+#[must_use]
+pub fn handed(line: &[u8]) -> Option<Piece> {
+    let known = Line::read(line).filter(|known| !known.is_aside())?;
+    let (at, text) = known.handed()?;
+    let between = |tag: &str| {
+        let (begin, end) = (format!("<{tag}>"), format!("</{tag}>"));
+        let begin = text.find(&begin)? + begin.len();
+        let end = text[begin..].find(&end)?;
+        Some(text[begin..begin + end].trim())
+    };
+    let command = between("command-name").map(|name| {
+        let about = between("command-args").unwrap_or_default();
+        format!("{name} {about}").trim_end().to_owned()
+    });
+    Some(Piece {
+        by: crate::Speaker::Person,
+        at,
+        text: command.unwrap_or(text),
+    })
+}
+
 /// The folder a conversation is in, if this line tells.
 #[must_use]
 pub fn folder_of(line: &[u8]) -> Option<std::path::PathBuf> {

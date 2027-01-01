@@ -28,4 +28,4 @@ pub use recent::{
 };
 pub use resume::{file_of, is_saved, quoted, resume_line};
 pub use running::{Activity, Running, account, is_safe, running};
-pub use told::{Told, folder_of, told};
+pub use told::{Told, folder_of, handed, told};

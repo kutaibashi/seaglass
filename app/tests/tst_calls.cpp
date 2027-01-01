@@ -420,6 +420,34 @@ private Q_SLOTS:
         QCOMPARE(text(desk, "callFoot"), QStringLiteral("You went on with this conversation yourself."));
     }
 
+    void aFailureStandsWhereItHappened()
+    {
+        const Room room;
+        const qint64 first = room.now - 900;
+        const qint64 later = room.now - 300;
+        room.wrote(first, QStringLiteral("Ask somebody"));
+        room.called(1, first + 10,
+                    Talk(first + 10).asked(QStringLiteral("Which colour?")).said(QStringLiteral("I will look.")).text()
+                        + Talk(later).asked(QStringLiteral("And now?")).said(QStringLiteral("Blue.")).over(5).text(),
+                    "failed");
+        const QJsonArray name{"codex", room.home.path("home/.codex"), idOf(1)};
+        room.append(QStringLiteral("data/seaglass/calls"), lineOf({{"turns", QJsonArray{name, QJsonArray{QJsonArray{later - 10, true}}}}}));
+        const Desk desk;
+        open(desk);
+        QTRY_COMPARE(texts(desk, "callText"), QStringList{QStringLiteral("It ended without an answer.")});
+        desk.click(part(desk, "callRow"));
+        QTRY_VERIFY(part(desk, "callAnswer"));
+        QTRY_COMPARE(texts(desk, "callEnded").size(), 1);
+        QTRY_COMPARE(parts(desk, "callQuestion").size(), 2);
+        QTRY_COMPARE(parts(desk, "callSaid").size(), 1);
+        const auto top = [](const QQuickItem *item) { return item->mapToScene(QPointF()).y(); };
+        const qreal ended = top(part(desk, "callEnded"));
+        QVERIFY(ended > top(part(desk, "callSaid")));
+        QVERIFY(ended < top(part(desk, "callAnswer")));
+        QVERIFY(ended < qMax(top(parts(desk, "callQuestion")[0]), top(parts(desk, "callQuestion")[1])));
+        QCOMPARE(page(part(desk, "callAnswer")), QStringLiteral("Blue."));
+    }
+
     void theySwitchToTheSessionThatIsAsked()
     {
         const Room room;

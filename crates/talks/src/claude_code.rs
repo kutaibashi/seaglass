@@ -1,12 +1,39 @@
 //! Conversations of Claude Code.
 
-use claude::{Speaker, Told, told};
+use claude::{Speaker, Told, handed, told};
+use memchr::memmem;
 
 use crate::reader::Open;
-use crate::{Did, Piece, Talk};
+use crate::{By, Did, Piece, Talk};
+
+/// How a message of Claude Code came there, if its line tells. The first one that
+/// does tells who began the conversation.
+#[must_use]
+pub fn who_wrote(line: &[u8]) -> By {
+    /// In a text, there are strokes before the quotes.
+    const SIGN: &[u8] = br#""entrypoint":""#;
+    match memmem::find(line, SIGN) {
+        Some(at) if line[at + SIGN.len()..].starts_with(b"sdk-cli\"") => By::Program,
+        Some(_) => By::Person,
+        None => By::Unknown,
+    }
+}
 
 pub(crate) fn take(talk: &mut Talk, open: &mut Open, line: &[u8]) {
-    for told in told(line) {
+    if talk.by == By::Unknown {
+        talk.by = who_wrote(line);
+    }
+    let all = told(line);
+    // What a program asks may look like something that Claude Code put there.
+    if all.is_empty()
+        && talk.pieces.is_empty()
+        && talk.by == By::Program
+        && let Some(question) = handed(line)
+    {
+        talk.at(question.at);
+        talk.ask(question.at, &question.text);
+    }
+    for told in all {
         match told {
             Told::Said(piece) => {
                 talk.at(piece.at);
@@ -54,7 +81,7 @@ pub(crate) fn take(talk: &mut Talk, open: &mut Open, line: &[u8]) {
 mod tests {
     use assistants::Assistant;
 
-    use crate::{Deed, Name, Piece, Reader};
+    use crate::{By, Deed, Name, Piece, Reader};
 
     const ID: &str = "3f2b8c1e-0000-4000-8000-123456789abc";
 
@@ -62,6 +89,30 @@ mod tests {
         format!(
             r#"{{"type":"{kind}","cwd":"/home/me/site","timestamp":"2027-01-01T10:00:{second:02}.000Z","message":{message}}}"#
         ) + "\n"
+    }
+
+    #[test]
+    fn a_question_of_a_program_may_look_like_anything() {
+        let asks = |by: &str, content: &str| {
+            let home = tempfile::tempdir().expect("a folder");
+            let folder = home.path().join("projects/x");
+            std::fs::create_dir_all(&folder).expect("made");
+            let file = folder.join(format!("{ID}.jsonl"));
+            let text = line(1, "user", content);
+            let text = text.replacen('{', &format!(r#"{{"entrypoint":"{by}","#), 1);
+            std::fs::write(&file, text).expect("written");
+            let name = Name::new(Assistant::Claude, home.path().into(), ID).expect("a name");
+            let mut reader = Reader::open(&name, file);
+            reader.look().expect("read");
+            (reader.talk().by, reader.talk().question().to_owned())
+        };
+        let task = r#"{"content":"<task>Look at it</task>"}"#;
+        let wanted = (By::Program, "<task>Look at it</task>".to_owned());
+        assert_eq!(asks("sdk-cli", task), wanted);
+        assert_eq!(asks("cli", task), (By::Person, String::new()));
+        let command = r#"{"content":"<command-message>review</command-message>\n<command-name>/review</command-name>\n<command-args>12 fast</command-args>"}"#;
+        let wanted = (By::Program, "/review 12 fast".to_owned());
+        assert_eq!(asks("sdk-cli", command), wanted);
     }
 
     #[test]
