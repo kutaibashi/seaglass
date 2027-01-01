@@ -26,6 +26,7 @@ talks = { path = "crates/talks" }
 term = { path = "crates/term" }
 turned = { path = "crates/turned" }
 voice = { path = "crates/voice" }
+aho-corasick = "1"
 base64 = "0.23"
 cxx = "=1.0.206"
 cxx-build = "=1.0.206"

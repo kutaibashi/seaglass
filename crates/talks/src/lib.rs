@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use assistants::Assistant;
 pub use claude::Deed;
 
-pub use reader::Reader;
+pub use reader::{Reader, there};
 
 /// Which conversation: whose, where that program keeps its things, and its name.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

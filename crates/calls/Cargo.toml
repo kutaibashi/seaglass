@@ -6,9 +6,14 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+aho-corasick.workspace = true
 assistants.workspace = true
 claude.workspace = true
+memchr.workspace = true
+private.workspace = true
 processes.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 talks.workspace = true
 
 [dev-dependencies]

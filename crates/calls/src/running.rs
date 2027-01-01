@@ -246,10 +246,10 @@ enum Found {
 
 /// The nearest program above that is one of those which are told. Others above it
 /// may only have been on the way, such as a script of the same name.
-fn nearest<'a>(
+fn nearest(
     above: impl Iterator<Item = (Assistant, u32)>,
-    told: &'a [(Assistant, OsString)],
-) -> Option<(Assistant, u32, &'a OsString)> {
+    told: &[(Assistant, OsString)],
+) -> Option<(Assistant, u32, &OsString)> {
     let mut above = above.filter_map(|(assistant, process)| {
         let (_, id) = told.iter().find(|(one, _)| *one == assistant)?;
         Some((assistant, process, id))

@@ -97,7 +97,8 @@ fn is_packed(file: &Path) -> bool {
 }
 
 /// A file as it is called now. It may have been packed or unpacked since.
-pub(crate) fn there(file: &Path) -> Option<PathBuf> {
+#[must_use]
+pub fn there(file: &Path) -> Option<PathBuf> {
     if file.is_file() {
         return Some(file.to_owned());
     }
