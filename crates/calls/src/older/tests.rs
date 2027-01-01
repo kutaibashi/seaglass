@@ -186,6 +186,25 @@ fn a_called_claude_is_found_and_a_chat_of_the_person_is_none() {
 }
 
 #[test]
+fn one_that_may_still_be_at_work_has_not_failed() {
+    let room = Room::new();
+    room.did(1, TEN, &json!({ "command": ASKED }));
+    room.codex(9, TEN + 60, "/home/me", ASKED);
+    // It has no answer yet.
+    let file = room.home.path().join(".codex/sessions/2027/01/01");
+    let file = file.join(format!("rollout-2027-01-01T10-00-00-{}.jsonl", id(9)));
+    let text = std::fs::read_to_string(&file).expect("read");
+    let (begin, _) = text.trim_end().rsplit_once('\n').expect("lines");
+    std::fs::write(&file, format!("{begin}\n")).expect("written");
+    assert_eq!(room.looks(TEN + 120), (Vec::new(), Vec::new()));
+    let accounts = [room.home.path().join(".claude")];
+    let later = TEN + 9 * HOUR;
+    let found = older(room.home.path(), &accounts, later, |_| false, || true);
+    let calls = found.expect("found").calls;
+    assert_eq!(calls[0].state, State::Failed);
+}
+
+#[test]
 fn what_is_settled_is_not_looked_at_again_and_what_is_new_is() {
     let room = Room::new();
     room.codex(9, TEN, "/home/me", ASKED);

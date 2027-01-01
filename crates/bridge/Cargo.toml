@@ -11,6 +11,7 @@ crate-type = ["staticlib", "rlib"]
 [dependencies]
 arabic.workspace = true
 assistants.workspace = true
+calls.workspace = true
 changes.workspace = true
 claude.workspace = true
 cxx.workspace = true
@@ -21,6 +22,7 @@ private.workspace = true
 projects.workspace = true
 pulldown-cmark.workspace = true
 settings.workspace = true
+talks.workspace = true
 term.workspace = true
 voice.workspace = true
 

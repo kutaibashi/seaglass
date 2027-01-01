@@ -22,21 +22,23 @@ use projects::{
 use settings::{
     Act, ArabicFont, Beginning, Extra, Glass, Held, Keys, Language, Settings, Speech, Theme,
 };
+use talks::Name;
 use term::{
     Command, Ending, FoundSession, Keep, Lasting, Program, SessionError, SessionOptions,
     end_lasting, find_lasting, is_below,
 };
 
 use crate::amount::{LONGEST, amount, paths};
+use crate::calling::{Calling, Calls};
 use crate::chores::chores;
 use crate::chosen::Chosen;
 use crate::errand::line_of;
 use crate::ffi::{
-    ActKind, AlertData, AlertKind, AwayData, ChosenData, ConversationData, DeskView, EarlierData,
-    Elsewhere, FileData, FoundData, GuessData, GuessesData, GuideData, HeldCommand, InTheBox,
-    LimitData, LongWay, MaySend, News, NoticeData, NoticeKind, Offer, OfferKind, ProjectData,
-    RanData, Sending, SendingState, ServerData, SessionData, SettingsData, StateKind, TalkData,
-    TaskData, TextData, Tint, WaitingData, Weight, WishData, WishKind, WordsKind,
+    ActKind, AlertData, AlertKind, AwayData, ChosenData, ConversationData, CountData, DeskView,
+    EarlierData, Elsewhere, FileData, FoundData, GuessData, GuessesData, GuideData, HeldCommand,
+    InTheBox, LimitData, LongWay, MaySend, News, NoticeData, NoticeKind, Offer, OfferKind,
+    ProjectData, RanData, Sending, SendingState, ServerData, SessionData, SettingsData, StateKind,
+    TalkData, TaskData, TextData, Tint, WaitingData, Weight, WishData, WishKind, WordsKind,
 };
 use crate::fixes::{Fix, FixKind, fix_for};
 use crate::guide::{Outcome, guide, lessons_of};
@@ -110,6 +112,10 @@ pub struct Desk {
     hidden: Option<SessionId>,
     /// What it found.
     known: Known,
+    /// Watches who calls whom. Without it, no calls are shown.
+    calling: Option<Calling>,
+    /// What that found.
+    calls: Arc<Calls>,
     /// The conversations that changed last, the newest first.
     newest: Vec<TalkFound>,
     /// The sessions that were closed last, the newest at the end.
@@ -412,6 +418,8 @@ impl Desk {
             watcher: Watcher::start(asker, data.join("rooms")).ok(),
             hidden: None,
             known: Known::default(),
+            calling: Calling::start(home.to_owned(), data.join("calls")).ok(),
+            calls: Arc::default(),
             newest: Vec::new(),
             closed: Vec::new(),
             over: false,
@@ -647,6 +655,7 @@ impl Desk {
             keep_output: settings.keep_output,
             stay_awake: settings.stay_awake,
             claude_limits: settings.claude_limits,
+            calls: settings.calls,
             tell_away: settings.tell_away,
             keep_running: settings.keep_running,
             check_updates: settings.check_updates,
@@ -863,6 +872,7 @@ impl Desk {
             self.look(id, active, &mut news);
         }
         news.changed |= self.watch();
+        news.changed |= self.look_for_calls();
         let newest = self.library.as_ref().map(Library::newest);
         let newest = newest.unwrap_or_default();
         if newest != self.newest {
@@ -1307,10 +1317,16 @@ impl Desk {
         let command = live
             .filter(|_| assistant.is_none())
             .map_or("", |live| &live.command);
+        let calls = self.talk_in(place, live);
+        let calls = calls.map_or_else(Vec::new, |talk| self.calls_of(&talk));
+        let running: u32 = calls.iter().map(|count| count.running).sum();
         let latest = self.latest(place, live);
-        let (words_kind, words) = latest.map_or((WordsKind::Nothing, String::new()), |latest| {
-            words(&latest.0, state)
-        });
+        let (words_kind, words) = match latest {
+            // A question to the person comes first.
+            _ if running > 0 && state != State::NeedsYou => (WordsKind::Calls, running.to_string()),
+            Some((latest, _)) => words(latest, state),
+            None => (WordsKind::Nothing, String::new()),
+        };
         // A conversation says more in its own words.
         let line = line.filter(|_| assistant.is_none());
         let server = live
@@ -1353,6 +1369,7 @@ impl Desk {
             last: plain(command, 60),
             words_kind,
             words,
+            calls,
             address: live.map_or_else(String::new, |live| plain(&live.address.0, 200)),
             on_server: server.is_some(),
             server: plain(&server.unwrap_or_default(), 60),
@@ -1365,11 +1382,29 @@ impl Desk {
     /// The last thing in the conversation of a session that runs there or could go
     /// on, and when it was.
     fn latest(&self, place: &Place, live: Option<&Live>) -> Option<&(Latest, SystemTime)> {
-        let talk = match live.filter(|live| !live.offers) {
-            Some(live) => live.talk().filter(|_| live.shows_claude())?,
-            None => talk_of(place)?,
+        self.known.latest.get(&self.talk_in(place, live)?)
+    }
+
+    /// The conversation that a session shows, or could go on with.
+    fn talk_in(&self, place: &Place, live: Option<&Live>) -> Option<Talk> {
+        match live.filter(|live| !live.offers) {
+            Some(live) => live.talk().filter(|_| live.shows_claude()),
+            None => talk_of(place),
+        }
+    }
+
+    /// The AIs that a conversation of Claude Code called.
+    fn calls_of(&self, (account, conversation): &Talk) -> Vec<CountData> {
+        let name = Name::new(Assistant::Claude, account.clone(), conversation);
+        let counts = name.and_then(|name| self.calls.counts.get(&name));
+        let data = |count: &calls::Count| CountData {
+            assistant: count.assistant.command().to_owned(),
+            name: count.assistant.name().to_owned(),
+            all: count.all,
+            running: count.running,
+            failed: count.failed,
         };
-        self.known.latest.get(&talk)
+        counts.into_iter().flatten().map(data).collect()
     }
 
     /// How long a session has stood like this, or at rest since something happened
@@ -1393,7 +1428,14 @@ impl Desk {
         let text = |path: &Path| path.to_string_lossy().into_owned();
         let closed = self.newest.iter().filter(|talk| {
             let source = &talk.source;
-            (self.where_it_runs(&source.account, &source.conversation)).is_none()
+            let name = Name::new(
+                Assistant::Claude,
+                source.account.clone(),
+                &source.conversation,
+            );
+            // One that a chat called is not the person's.
+            !name.is_some_and(|name| self.calls.called.contains(&name))
+                && (self.where_it_runs(&source.account, &source.conversation)).is_none()
         });
         let told = closed.filter_map(|talk| {
             let title = plain(&talk.title.text, 100);
@@ -1406,6 +1448,10 @@ impl Desk {
                 title,
                 project: project.map_or(0, |project| project.0),
                 minutes: i32::try_from(age(at)).unwrap_or(i32::MAX),
+                calls: self.calls_of(&(
+                    talk.source.account.clone(),
+                    talk.source.conversation.clone(),
+                )),
             })
         });
         told.take(EARLIER).collect()
@@ -1756,6 +1802,7 @@ impl Desk {
         self.tick(true);
         self.over = true;
         self.watcher = None;
+        self.calling = None;
         for live in self.live.values() {
             let leaves = !stop && self.goes_on(live);
             live.session.send(if leaves {
@@ -2552,6 +2599,23 @@ impl Desk {
         watcher.watch(talks, resting, shown);
         let changed = known != self.known;
         self.known = known;
+        changed
+    }
+
+    /// Says whether calls are to be looked for, and takes what is known by now.
+    /// Returns whether that has changed.
+    fn look_for_calls(&mut self) -> bool {
+        let Some(calling) = &self.calling else {
+            return false;
+        };
+        let runs = self.live.values().any(|live| live.assistant.is_some());
+        calling.watch(self.settings.calls, runs);
+        let calls = match self.settings.calls {
+            true => calling.known(),
+            false => Arc::default(),
+        };
+        let changed = calls != self.calls;
+        self.calls = calls;
         changed
     }
 
@@ -4478,6 +4542,133 @@ mod tests {
         room.until("it runs", |room| names(room) == [other]);
         room.desk.set_earlier_folded(true);
         assert!(room.again().desk.view().earlier_folded);
+    }
+
+    /// A Codex that is called, and answers when it is told to.
+    const CODEX: &str = include_str!("../tests/codex.sh");
+    const CALLED: [&str; 2] = [
+        "0199c001-0000-7000-8000-000000000001",
+        "0199c001-0000-7000-8000-000000000002",
+    ];
+
+    /// The AIs that were called: how often, how many run, and how many failed.
+    fn told(calls: &[CountData]) -> Vec<(&str, u32, u32, u32)> {
+        let calls = calls.iter();
+        calls
+            .map(|one| (&*one.assistant, one.all, one.running, one.failed))
+            .collect()
+    }
+
+    impl Room {
+        /// A session with a Claude Code that can call Codex.
+        fn with_codex() -> (Self, u32) {
+            let mut room = Self::new();
+            let codex = room.home().join("bin/codex");
+            std::fs::write(&codex, CODEX).expect("written");
+            std::fs::set_permissions(&codex, std::fs::Permissions::from_mode(0o755))
+                .expect("allowed");
+            let id = room.open("موقعي");
+            room.run_claude(id);
+            (room, id)
+        }
+
+        /// Ends a call once it waits for that.
+        fn end_call(&mut self, called: &str, word: &str) {
+            let go = self.home().join(format!("go-{called}"));
+            self.until("the call waits", |_| go.exists());
+            std::fs::write(go, format!("{word}\n")).expect("told");
+        }
+    }
+
+    #[test]
+    fn a_chat_counts_its_calls() {
+        let (mut room, id) = Room::with_codex();
+        room.type_in(id, "save\n");
+        assert_eq!(told(&room.data(id).calls), []);
+        room.type_in(id, &format!("calls {}\n", CALLED[0]));
+        room.until("it runs", |room| {
+            told(&room.data(id).calls) == [("codex", 1, 1, 0)]
+        });
+        let data = room.data(id);
+        assert_eq!((data.words_kind, &*data.words), (WordsKind::Calls, "1"));
+        assert_eq!(data.calls[0].name, "Codex");
+        // A question to the person is more important.
+        room.claude_does(id, "waiting", StateKind::NeedsYou);
+        assert_ne!(room.data(id).words_kind, WordsKind::Calls);
+        room.claude_does(id, "busy", StateKind::Working);
+        room.end_call(CALLED[0], "answer");
+        room.until("its answer", |room| {
+            told(&room.data(id).calls) == [("codex", 1, 0, 0)]
+        });
+        assert_ne!(room.data(id).words_kind, WordsKind::Calls);
+        room.type_in(id, &format!("calls {}\n", CALLED[1]));
+        room.until("the next one runs", |room| {
+            told(&room.data(id).calls) == [("codex", 2, 1, 0)]
+        });
+        room.end_call(CALLED[1], "fail");
+        room.until("it failed", |room| {
+            told(&room.data(id).calls) == [("codex", 2, 0, 1)]
+        });
+        // They are known again before anything runs.
+        let mut room = room.again();
+        room.until("the next time", |room| {
+            told(&room.data(id).calls) == [("codex", 2, 0, 1)]
+        });
+    }
+
+    #[test]
+    fn without_the_setting_no_calls_are_looked_for() {
+        let (mut room, id) = Room::with_codex();
+        assert!(room.desk.change_setting("calls", "false"));
+        room.type_in(id, &format!("calls {}\n", CALLED[0]));
+        let go = room.home().join(format!("go-{}", CALLED[0]));
+        room.until("it runs", |_| go.exists());
+        // Longer than from one look to the next.
+        let begin = Instant::now();
+        room.until("a look", |_| begin.elapsed() > Duration::from_millis(2500));
+        assert!(room.data(id).calls.is_empty());
+        // Before it was off, calls of other tests may have been seen.
+        let kept = std::fs::read_to_string(room.folder.path().join("seaglass/calls"));
+        let home = room.home().display().to_string();
+        assert!(!kept.unwrap_or_default().contains(&home));
+        assert!(room.desk.change_setting("calls", "true"));
+        room.until("it is seen", |room| {
+            told(&room.data(id).calls) == [("codex", 1, 1, 0)]
+        });
+        assert!(room.desk.change_setting("calls", "false"));
+        room.desk.tick(true);
+        assert!(room.data(id).calls.is_empty());
+        assert_ne!(room.data(id).words_kind, WordsKind::Calls);
+        room.end_call(CALLED[0], "answer");
+    }
+
+    #[test]
+    fn a_called_claude_is_no_closed_chat_but_counts_for_one() {
+        const ASKED: &str = "Look at the three covers of the book and say which is the clearest.";
+        let room = Room::new();
+        let called = "3f2b8c1e-0000-4000-8000-000000000002";
+        let line = |by: &str, who: &str, at: &str, block: &str| {
+            let message = format!(r#"{{"stop_reason":"end_turn","content":[{block}]}}"#);
+            format!(
+                r#"{{"type":"{who}","entrypoint":"{by}","cwd":"/","timestamp":"2026-12-30T{at}:00.000Z","message":{message}}}"#
+            ) + "\n"
+        };
+        let step = format!(
+            r#"{{"type":"tool_use","id":"a","name":"Bash","input":{{"command":"claude -p '{ASKED}'"}}}}"#
+        );
+        let chat = line("cli", "user", "10:00", &text("الأغلفة"))
+            + &line("cli", "assistant", "10:01", &step);
+        let answer = line("sdk-cli", "user", "10:02", &text(ASKED))
+            + &line("sdk-cli", "assistant", "10:03", &text("The first."));
+        room.save_talk(ID, &chat, 300);
+        room.save_talk(called, &answer, 200);
+        // It reads what is new when it begins.
+        let mut room = room.again();
+        room.until("only the chat", |room| {
+            let earlier = room.desk.view().earlier;
+            matches!(&*earlier, [one] if one.conversation == ID
+                && told(&one.calls) == [("claude", 1, 0, 0)])
+        });
     }
 
     #[test]

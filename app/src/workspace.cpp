@@ -649,6 +649,8 @@ QString Workspace::wordsOf(const core::SessionData &session)
         return asks ? tr("Shall I begin with this plan?") : tr("Making a plan");
     case core::WordsKind::Tool:
         return (asks ? tr("Use %1?") : tr("Using %1")).arg(name);
+    case core::WordsKind::Calls:
+        return tr("%n calls running", nullptr, words.toInt());
     default:
         return {};
     }

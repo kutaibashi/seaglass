@@ -142,6 +142,9 @@ pub fn older(
             (one, other) => one.or(other),
         };
         match (caller, one.call) {
+            // It may still be at work.
+            (Some(_), Some(call)) if call.state == State::Failed && call.ended >= now - SETTLED => {
+            }
             (Some(caller), Some(call)) => found.calls.push(Call {
                 caller: caller.clone(),
                 ..call

@@ -202,6 +202,13 @@ impl Book {
         self.looked.contains(called) || self.caller_of(called).is_some()
     }
 
+    /// All of which that is true.
+    #[must_use]
+    pub fn settled(&self) -> HashSet<Name> {
+        let called = self.calls.iter().map(|call| &call.called);
+        called.chain(&self.looked).cloned().collect()
+    }
+
     /// Notes that nobody was found who called them.
     pub fn looked(&mut self, names: impl IntoIterator<Item = Name>) {
         for name in names {

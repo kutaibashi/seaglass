@@ -50,6 +50,10 @@ stay_awake = true
 # full. For this, Claude Code is asked every five minutes while it runs
 claude_limits = true
 
+# Show which other AIs a chat called, such as Claude Code that asks Codex.
+# With false, nothing about that is looked for or written down
+calls = true
+
 # Say what happened in a session while you were away from it.
 tell_away = true
 

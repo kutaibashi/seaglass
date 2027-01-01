@@ -15,6 +15,7 @@ use term::{
 };
 
 mod amount;
+mod calling;
 mod chores;
 mod chosen;
 mod desk;
@@ -473,6 +474,20 @@ mod ffi {
         /// It wants to begin with its plan. There are no words.
         Plan,
         Tool,
+        /// Other AIs work for it. The words are how many.
+        Calls,
+    }
+
+    /// How often a chat called one AI.
+    #[derive(Debug, Clone, PartialEq)]
+    struct CountData {
+        /// The command of that AI, and its name.
+        assistant: String,
+        name: String,
+        all: u32,
+        running: u32,
+        /// Those that ended without an answer.
+        failed: u32,
     }
 
     /// The tint of the window. See `settings::Glass`.
@@ -521,6 +536,8 @@ mod ffi {
         /// The last thing in its conversation. See `rows::words`.
         words_kind: WordsKind,
         words: String,
+        /// The AIs its conversation called.
+        calls: Vec<CountData>,
         /// Where it serves pages on this computer, or empty.
         address: String,
         /// It is on a server, and which one, if its command says so.
@@ -562,6 +579,8 @@ mod ffi {
         /// The project its folder belongs to, or 0.
         project: u32,
         minutes: i32,
+        /// The AIs it called.
+        calls: Vec<CountData>,
     }
 
     /// Sessions that need the person.
@@ -1306,6 +1325,7 @@ mod ffi {
         keep_output: bool,
         stay_awake: bool,
         claude_limits: bool,
+        calls: bool,
         tell_away: bool,
         keep_running: bool,
         check_updates: bool,

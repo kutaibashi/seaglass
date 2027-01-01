@@ -115,6 +115,7 @@ version = "0.4.0"
 dependencies = [
  "arabic",
  "assistants",
+ "calls",
  "changes",
  "claude",
  "cxx",
@@ -126,6 +127,7 @@ dependencies = [
  "projects",
  "pulldown-cmark",
  "settings",
+ "talks",
  "tempfile",
  "term",
  "voice",

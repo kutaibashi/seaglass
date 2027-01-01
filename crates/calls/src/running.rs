@@ -137,13 +137,12 @@ impl Lookout {
             let assistant = Assistant::of_process(one)?;
             Some((assistant, one))
         });
-        let named = |assistant, process: Option<u32>, id: &OsString| {
-            let id = id.to_str()?;
-            let own = process.and_then(|process| self.home_of(assistant, process));
-            self.named(assistant, own, id)
-        };
         if let Some((assistant, above, id)) = nearest(above, &told) {
-            return named(assistant, Some(above), id).map_or(Found::Nobody, Found::Chat);
+            let Some(home) = self.home_of(assistant, above) else {
+                return Found::NotYet;
+            };
+            let name = id.to_str().and_then(|id| Name::new(assistant, home, id));
+            return name.map_or(Found::Nobody, Found::Chat);
         }
         if processes::has_terminal(process) {
             // The person started it, in a terminal that came from such a program.
@@ -151,16 +150,19 @@ impl Lookout {
         }
         // It was started apart, and what started it may be gone.
         let told = told.iter();
-        let named: Vec<_> = told
-            .filter_map(|(assistant, id)| named(*assistant, Some(process), id))
-            .collect();
+        let named = told.filter_map(|(assistant, id)| {
+            let own = self.home_of(*assistant, process);
+            self.named(*assistant, own, id.to_str()?)
+        });
+        let named: Vec<_> = named.collect();
         match innermost(&named, known) {
             Some(caller) => Found::Chat(caller),
             None => Found::NotYet,
         }
     }
 
-    /// The conversation of this name, in the place where it really is.
+    /// The conversation of this name, in the place where it really is. Only for a
+    /// caller that can't be asked: what it started may have been told another place.
     fn named(&self, assistant: Assistant, own: Option<PathBuf>, id: &str) -> Option<Name> {
         let own = own.or_else(|| usual_home(assistant, &self.home))?;
         let name = Name::new(assistant, own, id)?;
@@ -481,6 +483,29 @@ mod tests {
         room.start(&line);
         let caller = Name::new(Claude, work, ONE).expect("a name");
         assert_eq!(room.sees(2), [(caller, room.at(Codex, TWO))]);
+    }
+
+    #[test]
+    fn only_a_caller_that_is_gone_is_looked_for_in_other_accounts() {
+        let mut room = Room::new();
+        let work = room.home.path().join(".claude-work");
+        let set = format!("CLAUDE_CONFIG_DIR={}", work.display());
+        let apart = "env -u CLAUDE_CONFIG_DIR setsid --fork";
+        room.start(&format!("{set} claude {ONE} {apart} codex {TWO}"));
+        room.start(&format!("{set} claude {THREE} codex {FOUR}"));
+        let named = |id| Name::new(Claude, work.clone(), id).expect("a name");
+        let wanted = [
+            (named(ONE), room.at(Codex, TWO)),
+            (named(THREE), room.at(Codex, FOUR)),
+        ];
+        assert_eq!(room.sees(4), wanted);
+        // Another account has one of the same name, and its own is not saved yet.
+        let other = room.home.path().join(".claude/projects/x");
+        std::fs::create_dir_all(&other).expect("made");
+        let file = format!("{THREE}.jsonl");
+        std::fs::rename(work.join("projects/x").join(&file), other.join(&file)).expect("moved");
+        room.lookout = Lookout::new(room.home.path().to_owned());
+        assert_eq!(room.sees(4), wanted);
     }
 
     #[test]

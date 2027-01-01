@@ -184,6 +184,8 @@ pub struct Settings {
     /// How much of the limits is used is shown, and when a conversation is
     /// nearly full.
     pub claude_limits: bool,
+    /// Which chat called which AI is shown.
+    pub calls: bool,
     /// Say what happened in a session while the person was away.
     pub tell_away: bool,
     /// Sessions go on when the window closes.
@@ -245,6 +247,7 @@ impl Default for Settings {
             keep_output: true,
             stay_awake: true,
             claude_limits: true,
+            calls: true,
             tell_away: true,
             keep_running: true,
             check_updates: true,
@@ -368,6 +371,7 @@ impl Settings {
             "keep_output" => Some(&mut self.keep_output),
             "stay_awake" => Some(&mut self.stay_awake),
             "claude_limits" => Some(&mut self.claude_limits),
+            "calls" => Some(&mut self.calls),
             "tell_away" => Some(&mut self.tell_away),
             "keep_running" => Some(&mut self.keep_running),
             "check_updates" => Some(&mut self.check_updates),
@@ -523,6 +527,7 @@ mod tests {
             ("keep_output = true", "keep_output = false"),
             ("stay_awake = true", "stay_awake = false"),
             ("claude_limits = true", "claude_limits = false"),
+            ("calls = true", "calls = false"),
             ("tell_away = true", "tell_away = false"),
             ("keep_running = true", "keep_running = false"),
             ("check_updates = true", "check_updates = false"),
