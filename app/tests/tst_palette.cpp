@@ -313,6 +313,9 @@ private Q_SLOTS:
     {
         const Home home;
         prepare(home);
+        // The real one must not start here.
+        home.write("home/bin/codex", "#!/bin/bash\nread -r _\n");
+        QFile::setPermissions(home.path("home/bin/codex"), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         const QByteArray folder = home.folder("home/garden").toUtf8();
         saveCodex(home, "0199c001-0000-7000-8000-000000000001", false, folder, "Mend the gate");
         saveCodex(home, "0199c001-0000-7000-8000-000000000002", true, folder, "Look at the gate");

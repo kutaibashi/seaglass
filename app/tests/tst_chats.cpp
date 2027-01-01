@@ -148,7 +148,7 @@ private Q_SLOTS:
         QTRY_VERIFY(room.part("offer"));
         desk.press(KeyReturn, {}, Qt::Key_Return, QStringLiteral("\r"));
         const auto screen = [&] { return textRows(desk.view).join(QString()); };
-        const bool typed = QTest::qWaitFor([&] { return screen().contains(QStringLiteral("codex resume 0199c001-0000-7000-8000-000000000001")); }, 3000);
+        const bool typed = QTest::qWaitFor([&] { return screen().contains(QStringLiteral("codex resume 0199c002-0000-7000-8000-000000000001")); }, 3000);
         QVERIFY2(typed, qPrintable(textRows(desk.view).join(u'|')));
         QTRY_VERIFY(room.panel()->property("talks").toBool());
         desk.press(KeyM, Both);
