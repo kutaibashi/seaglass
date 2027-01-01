@@ -28,14 +28,14 @@ Rectangle {
             return;
         }
         if (!visible && !reading.openFor(workspace.focused)) {
-            workspace.advise(qsTr("There is no reply to read. Claude Code has not run in this session yet."));
+            workspace.advise(workspace.whyNoTalk(workspace.focused));
             return;
         }
         takeFocus();
     }
     /// Shows a conversation, whoever holds it.
-    function showTalk(session: int, account: string, conversation: string, folder: string) {
-        reading.openTalk(session > 0 ? session : workspace.focused, session, account, conversation, folder);
+    function showTalk(session: int, talk: talk) {
+        reading.openTalk(session > 0 ? session : workspace.focused, session, talk);
         takeFocus();
     }
     /// Shows the reply to a message of a session.
@@ -252,7 +252,7 @@ Rectangle {
             selectedTextColor: Look.inkOnFocus
             font: panel.workspace.textFont
             tabStopDistance: metrics.advanceWidth("0000")
-            Accessible.name: reading.file ? reading.question : qsTr("Claude's reply")
+            Accessible.name: reading.file ? reading.question : qsTr("%1's reply").arg(reading.talk.speaker)
             onWidthChanged: measureSoon.restart()
             onContentHeightChanged: measureSoon.restart()
             // While the mouse chooses beyond the edge.
@@ -383,9 +383,9 @@ Rectangle {
             }
             switch (reading.state) {
             case Reading.State.Unsaved:
-                return qsTr("Claude Code has not saved anything of this conversation yet.");
+                return qsTr("%1 has not saved anything of this conversation yet.").arg(reading.talk.speaker);
             case Reading.State.NoReply:
-                return qsTr("Claude has not replied yet.");
+                return qsTr("%1 has not replied yet.").arg(reading.talk.speaker);
             }
             return "";
         }

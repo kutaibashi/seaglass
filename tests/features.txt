@@ -890,6 +890,22 @@ It follows the folder, and says when Git does not keep it
 An answer that comes too late ends nothing
     core bridge post
 
+## Chats with Codex and Antigravity
+It is known which conversation runs in which session, and where that is not certain, nothing is said
+    core bridge whose
+    core bridge desk::two_sessions_with_codex_are_told_apart
+    core term::session when_a_program_began_to_work_is_known
+A session has the title of its conversation and says what was said last
+    core bridge desk::a_session_with_codex_or_antigravity_is_a_chat_too
+    core bridge desk::a_window_that_comes_back_knows_what_codex_holds
+The reply as a page, the last reply copied, and the list of what one asked
+    window chats whatBelongsToAConversationIsThere
+    window chats anotherConversationTakesThePageWithIt
+After a restart one press goes on with it
+    core bridge desk::codex_and_antigravity_are_offered_again
+    core projects layout::a_conversation_from_before_is_one_with_claude
+    window chats itGoesOnAfterARestart
+
 ## Calls to other AIs
 It knows which conversation called which AI, also when two work in one folder
     core calls running::a_program_that_a_chat_starts_is_its_call
@@ -1051,8 +1067,9 @@ Claude Code's own files are only read, and strange ones cost nothing
     core claude running
     claude Claude Code will not see the folders of this check
     core term::bash claude_started_by_a_script_is_found
-The computer does not go to sleep by itself while Claude works
+The computer does not go to sleep by itself while an AI works
     window awake itStaysAwakeOnlyWhileClaudeWorks
+    window awake itStaysAwakeWhileCodexWorks
     window awake itCanBeTurnedOff
 A conversation says when it is nearly full, before Claude Code shortens it
     core claude fullness

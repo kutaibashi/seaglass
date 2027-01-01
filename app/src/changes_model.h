@@ -30,6 +30,7 @@ class ChangesModel : public QAbstractListModel
     Q_PROPERTY(ChangesModel::Since since READ since WRITE setSince NOTIFY opened)
     /// There is a conversation to look back to.
     Q_PROPERTY(bool hasTalk READ hasTalk NOTIFY changed)
+    Q_PROPERTY(Talk talk MEMBER m_talk NOTIFY changed)
     Q_PROPERTY(ChangesModel::State state READ state NOTIFY changed)
     /// The project's folder.
     Q_PROPERTY(QString root READ root NOTIFY changed)
@@ -179,8 +180,7 @@ private:
     quint32 m_turn = 0;
     int m_host = 0;
     QString m_folder;
-    QString m_account;
-    QString m_conversation;
+    Talk m_talk;
     Since m_since = Since::Commit;
     bool m_hasTalk = false;
     State m_state = State::Looking;

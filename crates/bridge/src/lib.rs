@@ -39,6 +39,7 @@ mod speaking;
 mod view;
 mod watcher;
 mod ways;
+mod whose;
 
 use called::{Called, open_called};
 use desk::{Desk, Keeping, can_have_keys, key_name, plain, usual_act, usual_keys};
@@ -523,6 +524,8 @@ mod ffi {
         away: bool,
         /// Claude Code runs in it.
         claude: bool,
+        /// An AI runs in it whose conversations can be read.
+        talks: bool,
         /// The command of the AI that runs in it, or empty.
         assistant: String,
         assistant_name: String,
@@ -578,8 +581,7 @@ mod ffi {
     /// A conversation that is not open now.
     #[derive(Debug, Clone, PartialEq)]
     struct EarlierData {
-        account: String,
-        conversation: String,
+        name: TalkName,
         folder: String,
         title: String,
         /// The project its folder belongs to, or 0.
@@ -863,7 +865,7 @@ mod ffi {
     enum OfferKind {
         None,
         /// A conversation, with its topic.
-        Claude,
+        Talk,
         /// A command.
         Command,
         /// What could help after a mistake: a word that was meant.
@@ -942,8 +944,7 @@ mod ffi {
     /// A conversation that fits a search. See `find::TalkFound`.
     #[derive(Debug)]
     struct TalkData {
-        account: String,
-        conversation: String,
+        name: TalkName,
         folder: String,
         title: Vec<Span>,
         line: Vec<Span>,
@@ -1082,8 +1083,7 @@ mod ffi {
     #[derive(Debug, Default)]
     struct ConversationData {
         known: bool,
-        account: String,
-        conversation: String,
+        name: TalkName,
         folder: String,
     }
 
@@ -1146,8 +1146,11 @@ mod ffi {
     /// Which conversation: the command of its AI, where that keeps its things, and
     /// its name there.
     #[derive(Debug, Default, Clone, PartialEq)]
-    struct CallName {
+    struct TalkName {
+        /// The command of its program.
         assistant: String,
+        /// The folder where that keeps its things: with Claude Code, the one of
+        /// the account.
         home: String,
         id: String,
     }
@@ -1164,7 +1167,7 @@ mod ffi {
     /// A conversation that a chat began with an AI.
     #[derive(Debug, Default, Clone, PartialEq)]
     struct CallData {
-        name: CallName,
+        name: TalkName,
         assistant_name: String,
         /// What it was asked, in one sentence.
         title: String,
@@ -1501,6 +1504,8 @@ mod ffi {
         fn assistants() -> Vec<String>;
         /// The word for an account of Claude Code, or empty for the usual one.
         fn account_name(folder: &str) -> String;
+        /// How an AI is called, by the command that starts it. Empty for another word.
+        fn assistant_name(command: &str) -> String;
         /// Whether keys can do it.
         fn can_have_keys(act: ActKind) -> bool;
         /// The letter on a key of an English keyboard, or empty.
@@ -1657,11 +1662,11 @@ mod ffi {
         /// Reads Markdown. What it holds of other languages stays text.
         fn page(markdown: &str) -> PageData;
         /// Goes on with a conversation, or shows it where it runs.
-        fn resume(self: &mut Desk, account: &str, conversation: &str, folder: &str) -> u32;
+        fn resume(self: &mut Desk, name: &TalkName, folder: &str) -> u32;
         /// Opens a session in which a call can go on, and puts the command for that
         /// at its prompt. Where its folder is gone, `instead` is taken. Returns the
         /// session, or 0 when that can't be typed safely.
-        fn go_on(self: &mut Desk, name: &CallName, folder: &str, instead: &str) -> u32;
+        fn go_on(self: &mut Desk, name: &TalkName, folder: &str, instead: &str) -> u32;
         /// Puts a command at the prompt of a session, or of the focused one with
         /// 0, and doesn't run it.
         fn put_command(self: &mut Desk, id: u32, line: &str) -> u32;
@@ -1741,7 +1746,7 @@ mod ffi {
         fn open_reader() -> Result<Box<Reader>>;
         /// Reads the newest replies of a conversation. The answer comes later,
         /// and only if there is news or `turn` is another one than before.
-        fn read(self: &Reader, turn: u32, account: &str, conversation: &str, most: u32);
+        fn read(self: &Reader, turn: u32, name: &TalkName, most: u32);
         /// The same for a Markdown file. It comes as one reply, with its name in
         /// place of the message.
         fn read_file(self: &Reader, turn: u32, file: &str);
@@ -1801,13 +1806,13 @@ mod ffi {
 
         fn open_recent() -> Result<Box<Recent>>;
         /// Reads what was said last in a conversation. The answer comes later.
-        fn words(self: &Recent, turn: u32, account: &str, conversation: &str);
+        fn words(self: &Recent, turn: u32, name: &TalkName);
         /// The same, with what was done from a place in its file on.
-        fn since(self: &Recent, turn: u32, account: &str, conversation: &str, begin: u64);
+        fn since(self: &Recent, turn: u32, name: &TalkName, begin: u64);
         /// Reads a picture that the conversation calls `[Image #number]`.
-        fn picture(self: &Recent, turn: u32, account: &str, conversation: &str, number: u32);
+        fn picture(self: &Recent, turn: u32, name: &TalkName, number: u32);
         /// Reads everything the person said in a conversation.
-        fn messages(self: &Recent, turn: u32, account: &str, conversation: &str);
+        fn messages(self: &Recent, turn: u32, name: &TalkName);
         /// Readable when there is an answer.
         fn wake_fd(self: &Recent) -> i32;
         fn take(self: &mut Recent) -> RecentData;
@@ -1820,9 +1825,9 @@ mod ffi {
         fn open_called(data: &str) -> Result<Box<Called>>;
         /// Reads the calls of a chat. The answer comes later, and only if there is
         /// news or `turn` is another one.
-        fn list(self: &Called, turn: u32, account: &str, conversation: &str);
+        fn list(self: &Called, turn: u32, name: &TalkName);
         /// The same for the conversation behind one call.
-        fn read(self: &Called, turn: u32, name: &CallName);
+        fn read(self: &Called, turn: u32, name: &TalkName);
         /// Readable when there is an answer.
         fn wake_fd(self: &Called) -> i32;
         fn take(self: &mut Called) -> CalledData;
@@ -1836,7 +1841,7 @@ mod ffi {
         /// last commit, or since a conversation began when one is named. The
         /// answer comes later, and only if there is news or `turn` is another
         /// one than before.
-        fn look(self: &Differ, turn: u32, folder: &str, account: &str, conversation: &str);
+        fn look(self: &Differ, turn: u32, folder: &str, name: &TalkName);
         /// Counts what changed there since the last commit. The files come
         /// without their lines.
         fn count(self: &Differ, turn: u32, folder: &str);
@@ -2032,6 +2037,11 @@ fn link_data(known: Option<term::Link>) -> ffi::Link {
 fn assistants() -> Vec<String> {
     let commands = Assistant::all().map(|assistant| assistant.command().to_owned());
     commands.collect()
+}
+
+fn assistant_name(command: &str) -> String {
+    let assistant = Assistant::of_command(command);
+    assistant.map_or_else(String::new, |assistant| assistant.name().to_owned())
 }
 
 fn account_name(folder: &str) -> String {

@@ -55,6 +55,12 @@ impl Records {
             .cloned()
     }
 
+    /// Whether the program says that it works now.
+    pub(crate) fn works(&self) -> bool {
+        let mut root = self.reports.iter().filter(|report| report.id.is_empty());
+        root.any(|report| report.state == State::Working)
+    }
+
     /// Every report as it came, for another one of these.
     pub(crate) fn own(self) -> impl Iterator<Item = Report> {
         self.reports.into_iter()

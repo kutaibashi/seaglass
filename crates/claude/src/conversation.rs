@@ -567,6 +567,19 @@ pub fn seconds(time: &str) -> Option<i64> {
     Some((days - 719_468) * 86_400 + hour * 3600 + minute * 60 + second)
 }
 
+/// The same in milliseconds.
+#[must_use]
+pub fn millis(time: &str) -> Option<i64> {
+    let part = time.get(20..).unwrap_or_default();
+    let digits = part.bytes().take_while(u8::is_ascii_digit).take(3);
+    let (mut part, mut worth) = (0, 100);
+    for digit in digits {
+        part += i64::from(digit - b'0') * worth;
+        worth /= 10;
+    }
+    Some(seconds(time)? * 1000 + part)
+}
+
 #[cfg(test)]
 mod tests {
     use std::fmt::Write;
@@ -737,6 +750,11 @@ mod tests {
         assert_eq!(seconds("2028-02-29T12:00:00Z"), Some(1_835_438_400));
         assert_eq!(seconds("2026-13-01T00:00:00Z"), None);
         assert_eq!(seconds("today"), None);
+        let parts = [(".250Z", 250), (".5Z", 500), (".037506935Z", 37), ("Z", 0)];
+        for (part, wanted) in parts {
+            let time = format!("1970-01-01T00:00:01{part}");
+            assert_eq!(millis(&time), Some(1000 + wanted));
+        }
     }
 
     #[test]

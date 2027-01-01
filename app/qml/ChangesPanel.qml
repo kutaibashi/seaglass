@@ -734,7 +734,7 @@ Rectangle {
             case ChangesModel.State.Failed:
                 return qsTr("Git could not say what changed.");
             case ChangesModel.State.NoTalk:
-                return qsTr("Claude Code has not saved anything of this conversation yet.");
+                return qsTr("%1 has not saved anything of this conversation yet.").arg(changes.talk.speaker);
             }
             return "";
         }

@@ -1,6 +1,6 @@
-//! Watches what was said last in conversations, how full they are, and how much of
-//! the limits is used. A
-//! thread of its own reads and asks, because both take their time.
+//! Watches which conversations run, what was said last in them, how full they are, and
+//! how much of the limits is used. A thread of its own reads and asks, because both
+//! take their time.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -8,12 +8,15 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime};
 
+use assistants::Assistant;
 use claude::{
-    Asker, Held, Latest, Limit, Room, Shortened, Shortenings, file_of, first_message, held, latest,
-    limits, usual,
+    Asker, Held, Latest, Limit, Room, Shortened, Shortenings, first_message, held, latest, limits,
+    usual,
 };
+use talks::{Name, Reader, titles};
 
 use crate::post::lock;
+use crate::whose::{Runs, Whose};
 
 /// How often conversations are looked at.
 const OFTEN: Duration = Duration::from_secs(2);
@@ -24,30 +27,40 @@ const STALE: Duration = Duration::from_secs(30 * 60);
 /// When to ask again for the room of a model after no answer came.
 const LATER: Duration = Duration::from_secs(60 * 60);
 
-/// A conversation that runs: its account and its name.
-pub(crate) type Talk = (PathBuf, String);
-
 /// What is known now.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Known {
+    /// The conversations that run in Codex and Antigravity, by process. Nothing
+    /// where that is not certain.
+    pub(crate) runs: HashMap<u32, Option<Name>>,
     /// How full conversations are, in percent.
-    pub(crate) full: HashMap<Talk, u8>,
+    pub(crate) full: HashMap<Name, u8>,
     /// What the person wrote first in each.
-    pub(crate) first: HashMap<Talk, String>,
+    pub(crate) first: HashMap<Name, String>,
+    /// What they are called, where their program keeps a list of that.
+    pub(crate) titles: HashMap<Name, String>,
     /// What came last in each, and when.
-    pub(crate) latest: HashMap<Talk, (Latest, SystemTime)>,
+    pub(crate) latest: HashMap<Name, (Latest, SystemTime)>,
     /// The limits of accounts.
     pub(crate) limits: BTreeMap<PathBuf, Vec<Limit>>,
 }
 
+/// What is to be watched.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Watched {
+    /// What runs in the sessions, where nobody tells which conversation that is.
+    pub(crate) runs: Vec<Runs>,
+    /// The conversations that run now.
+    pub(crate) talks: Vec<Name>,
+    /// Those that could go on, of which only the last words are shown.
+    pub(crate) resting: Vec<Name>,
+    /// Claude Code may be asked how much those that run hold and how much is used.
+    pub(crate) asks: bool,
+}
+
 #[derive(Default)]
 struct Wishes {
-    /// The conversations that run now.
-    talks: Vec<Talk>,
-    /// Those that could go on, of which only the last words are shown.
-    resting: Vec<Talk>,
-    /// Claude Code may be asked about itself.
-    asks: bool,
+    watched: Watched,
     /// The person wants to know the limits now.
     fresh: bool,
     changed: bool,
@@ -83,15 +96,11 @@ impl Watcher {
         })
     }
 
-    /// Says which conversations run now, and which could go on. Others are
-    /// forgotten. With `asks`, Claude Code is asked how much those that run hold
-    /// and how much is used.
-    pub(crate) fn watch(&self, talks: Vec<Talk>, resting: Vec<Talk>, asks: bool) {
+    /// Says what is to be watched from now on. Everything else is forgotten.
+    pub(crate) fn watch(&self, watched: Watched) {
         let mut wishes = lock(&self.shared.wishes);
-        if wishes.talks != talks || wishes.resting != resting || wishes.asks != asks {
-            wishes.talks = talks;
-            wishes.resting = resting;
-            wishes.asks = asks;
+        if wishes.watched != watched {
+            wishes.watched = watched;
             wishes.changed = true;
             self.shared.called.notify_one();
         }
@@ -127,16 +136,15 @@ impl Shared {
     }
 
     /// Waits for something new, or for the time to look again. Gives what to
-    /// watch, whether to ask about it, and whether the limits are wanted now.
-    fn next(&self) -> (Vec<Talk>, Vec<Talk>, bool, bool) {
+    /// watch, and whether the limits are wanted now.
+    fn next(&self) -> (Watched, bool) {
         let idle = |wishes: &mut Wishes| !wishes.changed && !wishes.over;
         let (mut wishes, _) = (self.called)
             .wait_timeout_while(lock(&self.wishes), OFTEN, idle)
             .unwrap_or_else(PoisonError::into_inner);
         wishes.changed = false;
         let fresh = std::mem::take(&mut wishes.fresh);
-        let (talks, resting) = (wishes.talks.clone(), wishes.resting.clone());
-        (talks, resting, wishes.asks, fresh)
+        (wishes.watched.clone(), fresh)
     }
 }
 
@@ -149,20 +157,39 @@ struct Read {
     first: Option<String>,
     latest: Latest,
     shortenings: Shortenings,
-    /// It was read for them.
+    /// How full it is, where its record tells.
+    full: Option<u8>,
+    /// What follows it, for one that runs and is not one of Claude Code.
+    reader: Option<Reader>,
+    /// It was read for what matters only while it runs.
     whole: bool,
 }
 
 fn work(shared: &Shared, asker: Option<Asker>, file: PathBuf) {
-    let mut read: HashMap<Talk, Read> = HashMap::new();
+    let mut read: HashMap<Name, Read> = HashMap::new();
+    let mut whose = Whose::default();
     let mut rooms = Rooms::open(file, asker.as_ref().map(|asker| asker.program.as_path()));
     let mut asked: HashMap<PathBuf, (Instant, Instant)> = HashMap::new();
     let goes_on = || !shared.is_over();
     loop {
-        let (talks, resting, asks, fresh) = shared.next();
+        let (watched, fresh) = shared.next();
         if shared.is_over() {
             return;
         }
+        let Watched {
+            runs,
+            mut talks,
+            resting,
+            asks,
+        } = watched;
+        let found = whose.look(&runs, processes::open_files, Instant::now());
+        // The window hears of them only now.
+        talks.extend(found.values().flatten().cloned());
+        talks.sort_unstable();
+        talks.dedup();
+        let resting: Vec<_> = { resting.into_iter() }
+            .filter(|talk| !talks.contains(talk))
+            .collect();
         read.retain(|talk, _| talks.contains(talk) || resting.contains(talk));
         for talk in &talks {
             look(&mut read, talk, true);
@@ -171,26 +198,32 @@ fn work(shared: &Shared, asker: Option<Asker>, file: PathBuf) {
             look(&mut read, talk, false);
         }
         for (talk, read) in &read {
-            rooms.remember(&talk.0, &read.shortenings.last);
+            rooms.remember(&talk.home, &read.shortenings.last);
         }
         let full = |rooms: &Rooms| {
-            let share = |(talk, read): (&Talk, &Read)| {
+            let share = |(talk, read): (&Name, &Read)| {
+                if let Some(full) = read.full {
+                    return Some((talk.clone(), full));
+                }
                 let held = read.held.as_ref()?;
-                let room = rooms.of(&talk.0, &held.model);
+                let room = rooms.of(&talk.home, &held.model);
                 // Its own past counts first, then that of the others.
                 let own = usual(&read.shortenings.last, &held.model);
-                let usual = own.or_else(|| rooms.usual(&talk.0, &held.model));
+                let usual = own.or_else(|| rooms.usual(&talk.home, &held.model));
                 Some((talk.clone(), Room::share_of(room, usual, held.tokens)?))
             };
             read.iter().filter_map(share).collect()
         };
-        let first = |(talk, read): (&Talk, &Read)| Some((talk.clone(), read.first.clone()?));
-        let last = |(talk, read): (&Talk, &Read)| {
+        let first = |(talk, read): (&Name, &Read)| Some((talk.clone(), read.first.clone()?));
+        let last = |(talk, read): (&Name, &Read)| {
             let at = read.changed.unwrap_or(SystemTime::UNIX_EPOCH);
             (talk.clone(), (read.latest.clone(), at))
         };
+        let titled = titles_of(read.keys());
         {
             let mut known = lock(&shared.known);
+            known.runs = found;
+            known.titles = titled;
             known.full = full(&rooms);
             known.first = read.iter().filter_map(first).collect();
             known.latest = read.iter().map(last).collect();
@@ -198,13 +231,14 @@ fn work(shared: &Shared, asker: Option<Asker>, file: PathBuf) {
         let Some(asker) = asker.as_ref().filter(|_| asks) else {
             continue;
         };
+        talks.retain(|talk| talk.assistant == Assistant::Claude);
         for (talk, read) in read.iter().filter(|(talk, _)| talks.contains(talk)) {
             if let Some(held) = &read.held {
-                rooms.learn(asker, &talk.0, &held.model, goes_on);
+                rooms.learn(asker, &talk.home, &held.model, goes_on);
                 lock(&shared.known).full = full(&rooms);
             }
         }
-        for (account, _) in &talks {
+        for account in talks.iter().map(|talk| &talk.home) {
             let last = asked.get(account).copied();
             if last.is_some_and(|(asked, _)| asked.elapsed() < LIMITS && !fresh) {
                 continue;
@@ -228,12 +262,26 @@ fn work(shared: &Shared, asker: Option<Asker>, file: PathBuf) {
     }
 }
 
+/// What conversations are called, as far as their programs list that.
+fn titles_of<'a>(talks: impl Iterator<Item = &'a Name>) -> HashMap<Name, String> {
+    let mut lists: HashMap<(Assistant, &Path), HashMap<String, String>> = HashMap::new();
+    let mut found = HashMap::new();
+    for talk in talks {
+        let list = lists.entry((talk.assistant, &talk.home));
+        let list = list.or_insert_with(|| titles(talk.assistant, &talk.home));
+        if let Some(title) = list.get(&talk.id) {
+            found.insert(talk.clone(), title.clone());
+        }
+    }
+    found
+}
+
 /// Reads how much a conversation holds, if its file has changed. The whole file is
 /// read only for one that runs.
-fn look(read: &mut HashMap<Talk, Read>, talk: &Talk, runs: bool) {
+fn look(read: &mut HashMap<Name, Read>, talk: &Name, runs: bool) {
     let file = match read.get(talk) {
         Some(known) => known.file.clone(),
-        None => match file_of(&talk.0, &talk.1) {
+        None => match talk.file() {
             Some(file) => file,
             // Before its first message, it has none.
             None => return,
@@ -247,6 +295,30 @@ fn look(read: &mut HashMap<Talk, Read>, talk: &Talk, runs: bool) {
     let same =
         |known: &Read| known.size == size && known.changed == changed && (known.whole || !runs);
     if read.get(talk).is_some_and(same) {
+        return;
+    }
+    if talk.assistant != Assistant::Claude {
+        let reader = read.get_mut(talk).and_then(|known| known.reader.take());
+        let mut reader = reader.unwrap_or_else(|| Reader::open(talk, file.clone()));
+        if reader.look().is_err() {
+            return;
+        }
+        let said = reader.talk();
+        let first = Some(said.question()).filter(|first| !first.is_empty());
+        let new = Read {
+            size,
+            changed,
+            held: None,
+            first: first.map(str::to_owned),
+            latest: said.latest(),
+            shortenings: Shortenings::default(),
+            full: said.full,
+            file,
+            // The whole conversation stands in there.
+            reader: runs.then_some(reader),
+            whole: runs,
+        };
+        read.insert(talk.clone(), new);
         return;
     }
     let held = held(&file).ok().flatten();
@@ -268,6 +340,8 @@ fn look(read: &mut HashMap<Talk, Read>, talk: &Talk, runs: bool) {
         first,
         latest,
         shortenings,
+        full: None,
+        reader: None,
         whole: runs,
     };
     read.insert(talk.clone(), new);

@@ -350,7 +350,7 @@ public:
     Q_INVOKABLE void wentLong(Workspace::Way way);
     void wentShort(Act act);
     /// Goes on with a conversation, or shows it where it runs.
-    Q_INVOKABLE void resume(const QString &account, const QString &conversation, const QString &folder);
+    Q_INVOKABLE void resume(const Talk &talk);
     /// Puts a command at a prompt. The person runs it, or not.
     /// At the prompt of a session, or of the focused one, which is then shown.
     Q_INVOKABLE void putCommand(const QString &line, int session = 0);
@@ -441,6 +441,10 @@ public:
     QString stillNeedsYou(int session) const;
     QString finishedReply(int session) const;
     bool runsClaude(int session) const;
+    /// An AI is in it whose conversations can be read.
+    bool talks(int session) const;
+    /// Why there is nothing to read of a conversation there, in words.
+    Q_INVOKABLE QString whyNoTalk(int session) const;
     /// How the AI of a session is called in a sentence.
     QString speakerIn(int session) const;
     /// The word for a state, or empty for an idle session.
@@ -454,7 +458,7 @@ public:
     /// Opens a conversation that was called in a session of its own and puts the
     /// command for it at the prompt: in its folder, or in another one if that is
     /// gone. Returns whether it could.
-    bool goOn(const core::CallName &call, const QString &folder, const QString &instead);
+    bool goOn(const core::TalkName &call, const QString &folder, const QString &instead);
 
     // For the views.
     core::Desk &desk() { return *m_desk; }

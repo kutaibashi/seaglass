@@ -36,7 +36,7 @@ constexpr quint32 KeyComma = 51;
 constexpr quint32 KeyPlus = 13;
 constexpr quint32 KeyZero = 11;
 constexpr const char *Settings = "config/seaglass/settings.toml";
-constexpr const char *Talk = "home/.claude-work/projects/x/3f2b8c1e-0000-4000-8000-123456789abc.jsonl";
+constexpr const char *Record = "home/.claude-work/projects/x/3f2b8c1e-0000-4000-8000-123456789abc.jsonl";
 
 /// Arabic letters as they stand on the screen from left to right.
 QString seen(QString text)
@@ -808,7 +808,7 @@ private Q_SLOTS:
 
     void claudeLimits()
     {
-        m_home->write(Talk, "{\"type\":\"assistant\",\"message\":{\"model\":\"opus\",\"content\":[],"
+        m_home->write(Record, "{\"type\":\"assistant\",\"message\":{\"model\":\"opus\",\"content\":[],"
                             "\"usage\":{\"input_tokens\":330000}}}\n");
         QTRY_VERIFY(partOf(m_claude, "full"));
         QTRY_COMPARE(textOf(partOf(m_claude, "meterNumber")), QStringLiteral("89%"));
@@ -838,7 +838,7 @@ private Q_SLOTS:
 
     void replyAsAPage()
     {
-        m_home->write(Talk, line("user", "first?") + line("assistant", "الرد الأول") + line("user", "second?")
+        m_home->write(Record, line("user", "first?") + line("assistant", "الرد الأول") + line("user", "second?")
                           + line("assistant", "## النتيجة\\n\\nأصلحت الملف `app.ts` ونجحت الاختبارات.\\n\\n| الملف | الحال |\\n|---|---|\\n"
                                               "| app.ts | تم |\\n\\n```sh\\nnpm run build\\n```\\n\\nplain English end"));
         keys(KeyL);

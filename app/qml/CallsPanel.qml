@@ -49,7 +49,7 @@ FocusScope {
         else if (belongs || openFor(session))
             takeFocus();
         else
-            workspace.advise(qsTr("There are no calls to show. Claude Code has not run in this session yet."));
+            workspace.advise(workspace.whyNoTalk(session));
     }
     /// Lists the calls of a session.
     function showFor(session: int) {
@@ -62,8 +62,8 @@ FocusScope {
         return calls.openFor(session, workspace.apart.indexOf(session) >= 0 ? workspace.focused : session);
     }
     /// Lists those of a conversation that is not open.
-    function showTalk(account: string, conversation: string) {
-        calls.openTalk(workspace.focused, account, conversation);
+    function showTalk(talk: talk) {
+        calls.openTalk(workspace.focused, talk);
         takeFocus();
     }
     function close() {

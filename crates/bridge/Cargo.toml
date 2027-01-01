@@ -19,6 +19,7 @@ explain.workspace = true
 find.workspace = true
 grid.workspace = true
 private.workspace = true
+processes.workspace = true
 projects.workspace = true
 pulldown-cmark.workspace = true
 settings.workspace = true

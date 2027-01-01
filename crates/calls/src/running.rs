@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use assistants::{Assistant, folder_in};
@@ -143,7 +143,7 @@ impl Lookout {
                         continue;
                     };
                     let told = match by {
-                        By::Person { .. } => self.told(process, assistant),
+                        By::Person { .. } => went_on_with(assistant, process, &self.home),
                         _ => None,
                     };
                     let one = Known {
@@ -250,7 +250,7 @@ impl Lookout {
             });
         }
         if let Some((assistant, above, id)) = nearest(above, &told) {
-            let home = self.home_of(assistant, above)?;
+            let home = home_of(assistant, above, &self.home)?;
             let caller = id.to_str().and_then(|id| Name::new(assistant, home, id));
             return Some(caller.map_or(By::Unknown, |caller| By::Chat { caller, serves }));
         }
@@ -261,7 +261,7 @@ impl Lookout {
         // It was started apart, and what started it may be gone.
         let told = told.iter();
         let named = told.filter_map(|(assistant, id)| {
-            let own = self.home_of(*assistant, process);
+            let own = home_of(*assistant, process, &self.home);
             self.named(*assistant, own, id.to_str()?)
         });
         let named: Vec<_> = named.collect();
@@ -269,19 +269,6 @@ impl Lookout {
             caller,
             serves: true,
         })
-    }
-
-    /// The conversation that a program was told to go on with as it was started.
-    fn told(&self, process: u32, assistant: Assistant) -> Option<Name> {
-        let words = processes::arguments(process)?;
-        let mut words = { words.iter() }
-            .flat_map(|word| word.split('='))
-            .skip_while(|word| !GOES_ON.contains(word));
-        let id = words.find(|word| {
-            word.len() == 36 && word.bytes().filter(|byte| *byte == b'-').count() == 4
-        })?;
-        let home = self.as_known(assistant, self.home_of(assistant, process)?);
-        Name::new(assistant, home, id).filter(|name| name.file().is_some())
     }
 
     /// The conversation of this name, in the place where it really is. Only for a
@@ -301,57 +288,21 @@ impl Lookout {
         )
     }
 
-    /// Where a program keeps its things, as it was told.
-    fn home_of(&self, assistant: Assistant, process: u32) -> Option<PathBuf> {
-        let variable = match assistant {
-            Assistant::Claude => "CLAUDE_CONFIG_DIR",
-            Assistant::Codex => "CODEX_HOME",
-            _ => return usual_home(assistant, &self.home),
-        };
-        let told = folder_in(process, variable)?;
-        if told.as_os_str().is_empty() {
-            return usual_home(assistant, &self.home);
-        }
-        // The window knows each chat of Claude Code under the name its program
-        // was told.
-        Some(match assistant {
-            Assistant::Claude => told,
-            _ => self.as_known(assistant, told),
-        })
-    }
-
-    /// A folder under the name where the person has it. A program may have been
-    /// told where a link leads.
-    fn as_known(&self, assistant: Assistant, told: PathBuf) -> PathBuf {
-        let known = match assistant {
-            Assistant::Claude => claude::accounts(&self.home),
-            _ => usual_home(assistant, &self.home).into_iter().collect(),
-        };
-        if known.contains(&told) {
-            return told;
-        }
-        let Ok(real) = told.canonicalize() else {
-            return told;
-        };
-        let same = |one: &PathBuf| one.canonicalize().is_ok_and(|one| one == real);
-        known.into_iter().find(same).unwrap_or(told)
-    }
-
     /// The conversations that a program holds now. Mostly that is one.
     fn conversations(&self, process: u32, assistant: Assistant) -> Vec<Name> {
         if assistant == Assistant::Claude {
-            let Some(account) = self.home_of(assistant, process) else {
+            let Some(account) = home_of(assistant, process, &self.home) else {
                 return Vec::new();
             };
             let running = claude::running(&account, process);
             let id = running.and_then(|running| running.conversation);
             let name = id.and_then(|id| {
-                let account = self.as_known(assistant, account);
+                let account = as_known(assistant, account, &self.home);
                 Name::new(assistant, account, &id)
             });
             return name.into_iter().collect();
         }
-        let own = self.home_of(assistant, process);
+        let own = home_of(assistant, process, &self.home);
         // A file is known by the place where it really is. The program may have
         // been told a link.
         let real = own.as_ref().and_then(|own| own.canonicalize().ok());
@@ -385,13 +336,65 @@ impl Lookout {
             let own = processes::variable(one, sign).flatten();
             let given = processes::variable(process, sign).flatten();
             if let Some(id) = own.filter(|own| Some(own) != given.as_ref()) {
-                let home = self.home_of(assistant, process)?;
+                let home = home_of(assistant, process, &self.home)?;
                 return Name::new(assistant, home, id.to_str()?);
             }
             below.extend(processes::below(one));
         }
         None
     }
+}
+
+/// The conversation that a program was told to go on with as it was started. `home` is
+/// the person's own folder.
+#[must_use]
+pub fn went_on_with(assistant: Assistant, process: u32, home: &Path) -> Option<Name> {
+    let words = processes::arguments(process)?;
+    let mut words = { words.iter() }
+        .flat_map(|word| word.split('='))
+        .skip_while(|word| !GOES_ON.contains(word));
+    let id = words
+        .find(|word| word.len() == 36 && word.bytes().filter(|byte| *byte == b'-').count() == 4)?;
+    let own = as_known(assistant, home_of(assistant, process, home)?, home);
+    Name::new(assistant, own, id).filter(|name| name.file().is_some())
+}
+
+/// Where a program keeps its things, as it was told. `home` is the person's own
+/// folder. Nothing while that can't be told yet.
+#[must_use]
+pub fn home_of(assistant: Assistant, process: u32, home: &Path) -> Option<PathBuf> {
+    let variable = match assistant {
+        Assistant::Claude => "CLAUDE_CONFIG_DIR",
+        Assistant::Codex => "CODEX_HOME",
+        _ => return usual_home(assistant, home),
+    };
+    let told = folder_in(process, variable)?;
+    if told.as_os_str().is_empty() {
+        return usual_home(assistant, home);
+    }
+    // The window knows each chat of Claude Code under the name its program was
+    // told.
+    Some(match assistant {
+        Assistant::Claude => told,
+        _ => as_known(assistant, told, home),
+    })
+}
+
+/// A folder under the name where the person has it. A program may have been told
+/// where a link leads.
+fn as_known(assistant: Assistant, told: PathBuf, home: &Path) -> PathBuf {
+    let known = match assistant {
+        Assistant::Claude => claude::accounts(home),
+        _ => usual_home(assistant, home).into_iter().collect(),
+    };
+    if known.contains(&told) {
+        return told;
+    }
+    let Ok(real) = told.canonicalize() else {
+        return told;
+    };
+    let same = |one: &PathBuf| one.canonicalize().is_ok_and(|one| one == real);
+    known.into_iter().find(same).unwrap_or(told)
 }
 
 fn now() -> i64 {

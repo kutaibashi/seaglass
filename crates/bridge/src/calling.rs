@@ -132,6 +132,10 @@ fn work(shared: &Shared, home: &Path, file: &Path) {
         if runs || watch.has_running() {
             watch.look();
         }
+        // It was switched off in the meantime, and nothing of this may be kept.
+        if !lock(&shared.wishes).on {
+            continue;
+        }
         shared.tell(Calls {
             counts: watch.book.counts(),
             called: (watch.book.calls().iter())

@@ -88,8 +88,8 @@ For programs in a session, if the settings allow it:
 <context>
     <name>Awake</name>
     <message>
-        <source>Claude is working</source>
-        <translation>Claude يعمل الآن</translation>
+        <source>An AI is working</source>
+        <translation>أحد برامج الذكاء يعمل</translation>
     </message>
 </context>
 <context>
@@ -465,10 +465,6 @@ For programs in a session, if the settings allow it:
 <context>
     <name>CallsPanel</name>
     <message>
-        <source>There are no calls to show. Claude Code has not run in this session yet.</source>
-        <translation>لا توجد استدعاءات لعرضها. لم يعمل Claude Code في هذه الجلسة بعد.</translation>
-    </message>
-    <message>
         <source>Calls</source>
         <translation>الاستدعاءات</translation>
     </message>
@@ -595,8 +591,8 @@ For programs in a session, if the settings allow it:
         <translation>لم يستطع Git معرفة ما تغيّر.</translation>
     </message>
     <message>
-        <source>Claude Code has not saved anything of this conversation yet.</source>
-        <translation>لم يحفظ Claude Code شيئًا من هذه المحادثة بعد.</translation>
+        <source>%1 has not saved anything of this conversation yet.</source>
+        <translation>لم يحفظ %1 شيئًا من هذه المحادثة بعد.</translation>
     </message>
 </context>
 <context>
@@ -1087,10 +1083,6 @@ For programs in a session, if the settings allow it:
         <translation>بالعربية أو الإنجليزية. اضغط مفاتيحها مرة أخرى حين تنتهي.</translation>
     </message>
     <message>
-        <source>Read Claude&apos;s reply as a page</source>
-        <translation>قراءة رد Claude في صفحة</translation>
-    </message>
-    <message>
         <source>Opens the newest reply beside the session, with real tables and code you can copy.</source>
         <translation>تفتح آخر رد بجانب الجلسة، بجداول حقيقية وشيفرة يمكنك نسخها.</translation>
     </message>
@@ -1113,10 +1105,6 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Show the calls to other AIs</source>
         <translation>عرض استدعاءات برامج الذكاء الأخرى</translation>
-    </message>
-    <message>
-        <source>Whom Claude asked in this conversation, and what they said to each other.</source>
-        <translation>البرامج التي سألها Claude في هذه المحادثة، وما دار بينها.</translation>
     </message>
     <message>
         <source>Your messages in this conversation</source>
@@ -1165,10 +1153,6 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Ask the helper</source>
         <translation>اسأل المساعد</translation>
-    </message>
-    <message>
-        <source>With Claude, its last reply. Otherwise what the last command printed.</source>
-        <translation>مع Claude: آخر رد له. وفي غيره: ما طبعه آخر أمر.</translation>
     </message>
     <message>
         <source>Save the text of this session in a file</source>
@@ -1301,10 +1285,6 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Saved</source>
         <translation>المحفوظات</translation>
-    </message>
-    <message>
-        <source>Conversations with Claude</source>
-        <translation>المحادثات مع Claude</translation>
     </message>
     <message>
         <source>Commands from before</source>
@@ -1467,12 +1447,24 @@ For programs in a session, if the settings allow it:
         <translation>انتقال إلى جلسة تنتظرك أو انتهى عملها</translation>
     </message>
     <message>
+        <source>Read the last reply as a page</source>
+        <translation>قراءة آخر رد في صفحة</translation>
+    </message>
+    <message>
+        <source>Who was asked in this conversation, and what they said to each other.</source>
+        <translation>البرامج التي سُئلت في هذه المحادثة، وما دار بينها.</translation>
+    </message>
+    <message>
         <source>Bring back the closed session</source>
         <translation>استعادة الجلسة المغلقة</translation>
     </message>
     <message>
         <source>Copy the last output or reply</source>
         <translation>نسخ آخر المخرجات أو آخر رد</translation>
+    </message>
+    <message>
+        <source>With an AI, its last reply. Otherwise what the last command printed.</source>
+        <translation>مع برامج الذكاء: آخر رد منها. وفي غيرها: ما طبعه آخر أمر.</translation>
     </message>
     <message>
         <source>Go up to the command before</source>
@@ -1895,10 +1887,6 @@ For programs in a session, if the settings allow it:
 <context>
     <name>ReadingPanel</name>
     <message>
-        <source>There is no reply to read. Claude Code has not run in this session yet.</source>
-        <translation>لا يوجد رد لقراءته. لم يعمل Claude Code في هذه الجلسة بعد.</translation>
-    </message>
-    <message>
         <source>Earlier reply</source>
         <translation>الرد السابق</translation>
     </message>
@@ -1919,8 +1907,16 @@ For programs in a session, if the settings allow it:
         <translation>إغلاق الصفحة</translation>
     </message>
     <message>
-        <source>Claude&apos;s reply</source>
-        <translation>رد Claude</translation>
+        <source>%1&apos;s reply</source>
+        <translation>رد %1</translation>
+    </message>
+    <message>
+        <source>%1 has not saved anything of this conversation yet.</source>
+        <translation>لم يحفظ %1 شيئًا من هذه المحادثة بعد.</translation>
+    </message>
+    <message>
+        <source>%1 has not replied yet.</source>
+        <translation>لم يرد %1 بعد.</translation>
     </message>
     <message>
         <source>Copy the code</source>
@@ -1941,14 +1937,6 @@ For programs in a session, if the settings allow it:
     <message>
         <source>%1 is empty.</source>
         <translation>الملف %1 فارغ.</translation>
-    </message>
-    <message>
-        <source>Claude Code has not saved anything of this conversation yet.</source>
-        <translation>لم يحفظ Claude Code شيئًا من هذه المحادثة بعد.</translation>
-    </message>
-    <message>
-        <source>Claude has not replied yet.</source>
-        <translation>لم يرد Claude بعد.</translation>
     </message>
     <message>
         <source>New reply</source>
@@ -2151,10 +2139,6 @@ For programs in a session, if the settings allow it:
         <translation>مربّع الكتابة مخصّص للجلسات التي يعمل فيها Claude Code.</translation>
     </message>
     <message>
-        <source>Your messages are listed in sessions with Claude Code.</source>
-        <translation>تُعرض رسائلك في الجلسات التي يعمل فيها Claude Code.</translation>
-    </message>
-    <message>
         <source>Context</source>
         <translation>السياق</translation>
     </message>
@@ -2177,6 +2161,14 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Menu</source>
         <translation>القائمة</translation>
+    </message>
+    <message>
+        <source>At 100%, %1 shortens the conversation by itself, and details get lost. /compact does it now, at a moment you choose. %2 begins a new one.</source>
+        <translation>عند 100% يختصر %1 المحادثة من تلقاء نفسه فتضيع منها تفاصيل. الأمر /compact يختصرها الآن في وقت تختاره أنت، والأمر %2 يبدأ محادثة جديدة.</translation>
+    </message>
+    <message>
+        <source>Copy %1&apos;s last reply</source>
+        <translation>نسخ آخر رد من %1</translation>
     </message>
     <message>
         <source>Enter starts it again.</source>
@@ -2227,10 +2219,6 @@ For programs in a session, if the settings allow it:
         <translation>الكتابة بالكلام. اضغط مرة لتبدأ ومرة لتنتهي، أو أبقه مضغوطًا وأنت تتكلم.</translation>
     </message>
     <message>
-        <source>At 100%, Claude Code shortens the conversation by itself, and details get lost. /compact does it now, at a moment you choose. /clear begins a new one.</source>
-        <translation>عند 100% يختصر Claude Code المحادثة من تلقاء نفسه فتضيع منها تفاصيل. الأمر /compact يختصرها الآن في وقت تختاره أنت، والأمر /clear يبدأ محادثة جديدة.</translation>
-    </message>
-    <message>
         <source>Open the link</source>
         <translation>فتح الرابط</translation>
     </message>
@@ -2245,10 +2233,6 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Paste</source>
         <translation>لصق</translation>
-    </message>
-    <message>
-        <source>Copy Claude&apos;s last reply</source>
-        <translation>نسخ آخر رد من Claude</translation>
     </message>
     <message>
         <source>Copy the last output</source>
@@ -2661,6 +2645,10 @@ For programs in a session, if the settings allow it:
         <translation>صوت الرسائل الجديدة في سطح المكتب</translation>
     </message>
     <message>
+        <source>The search forgets all commands. Conversations stay, because the AIs keep them themselves.</source>
+        <translation>تُمحى كل الأوامر من سجل البحث، وتبقى المحادثات لأن برامج الذكاء تحفظها بنفسها.</translation>
+    </message>
+    <message>
         <source>Show which AIs are called</source>
         <translation>إظهار برامج الذكاء التي يستدعيها Claude</translation>
     </message>
@@ -2675,6 +2663,10 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Without the margin and the broken lines. Tables go into a spreadsheet. With Alt held, you copy exactly what you see.</source>
         <translation>بلا هامش ولا أسطر مقطوعة، والجداول تُلصق في جدول بيانات. ومع إبقاء Alt مضغوطًا تنسخ ما تراه تمامًا.</translation>
+    </message>
+    <message>
+        <source>Stay awake while an AI works</source>
+        <translation>منع السكون أثناء عمل برامج الذكاء</translation>
     </message>
     <message>
         <source>Tell me of shorter ways</source>
@@ -2977,10 +2969,6 @@ For programs in a session, if the settings allow it:
         <translation>اضغط على الإجابة بدل كتابة رقمها</translation>
     </message>
     <message>
-        <source>Stay awake while Claude works</source>
-        <translation>منع السكون أثناء عمل Claude</translation>
-    </message>
-    <message>
         <source>The computer does not go to sleep by itself during a reply</source>
         <translation>لا يدخل الحاسوب في وضع السكون من تلقاء نفسه أثناء الرد</translation>
     </message>
@@ -3095,10 +3083,6 @@ For programs in a session, if the settings allow it:
     <message>
         <source>Clear the search…</source>
         <translation>مسح سجل البحث…</translation>
-    </message>
-    <message>
-        <source>The search forgets all commands. Conversations stay, because Claude Code keeps them itself.</source>
-        <translation>تُمحى كل الأوامر من سجل البحث، وتبقى المحادثات لأن Claude Code يحفظها بنفسه.</translation>
     </message>
     <message>
         <source>Forget the commands</source>
@@ -3359,16 +3343,16 @@ For programs in a session, if the settings allow it:
         <translation>تعذّر حفظ الصورة، فلا يمكن إرسالها إلى Claude.</translation>
     </message>
     <message>
-        <source>Claude has not replied here yet.</source>
-        <translation>لم يرد Claude هنا بعد.</translation>
-    </message>
-    <message>
         <source>The reply can&apos;t be read at the moment.</source>
         <translation>تتعذّر قراءة الرد الآن.</translation>
     </message>
     <message>
-        <source>Claude&apos;s last reply is copied.</source>
-        <translation>نُسخ آخر رد من Claude.</translation>
+        <source>%1 has not replied here yet.</source>
+        <translation>لم يرد %1 هنا بعد.</translation>
+    </message>
+    <message>
+        <source>%1&apos;s last reply is copied.</source>
+        <translation>نُسخ آخر رد من %1.</translation>
     </message>
     <message>
         <source>There is no path or link in sight.</source>
@@ -3610,6 +3594,18 @@ For programs in a session, if the settings allow it:
     <message>
         <source>%1 finished its reply in %2</source>
         <translation>أنهى %1 الرد في %2</translation>
+    </message>
+    <message>
+        <source>Claude has not replied here yet.</source>
+        <translation>لم يرد Claude هنا بعد.</translation>
+    </message>
+    <message>
+        <source>The conversation with %1 is known once you have sent a message.</source>
+        <translation>تُعرف المحادثة مع %1 بعد أن ترسل رسالة.</translation>
+    </message>
+    <message>
+        <source>This works for Claude Code, Codex and Antigravity. None of them has run in this session yet.</source>
+        <translation>هذا متاح مع Claude Code وCodex وAntigravity، ولم يعمل أي منها في هذه الجلسة بعد.</translation>
     </message>
     <message>
         <source>The program</source>

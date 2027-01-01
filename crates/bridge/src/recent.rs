@@ -2,14 +2,17 @@
 //! from outside, for what happened while the person was away, and for a picture
 //! they sent.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::mpsc;
 
-use claude::{done_since, file_of, last_words, messages, picture};
+use assistants::Assistant;
+use claude::picture;
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+use talks::{Name, done_since, last_words, messages};
 
+use crate::called::name_of;
 use crate::desk::plain;
-use crate::ffi::{MessageData, RecentData};
+use crate::ffi::{MessageData, RecentData, TalkName};
 use crate::post::{Receiver, Sender, post};
 
 /// Of a message of the person.
@@ -28,8 +31,7 @@ enum What {
 
 struct Wish {
     turn: u32,
-    account: PathBuf,
-    conversation: String,
+    name: Option<Name>,
     what: What,
 }
 
@@ -52,28 +54,31 @@ fn work(wished: &mpsc::Receiver<Wish>, answers: &Sender<RecentData>) {
     while let Ok(wish) = wished.recv() {
         // Only the newest wish counts.
         let wish = wished.try_iter().last().unwrap_or(wish);
-        let file = file_of(&wish.account, &wish.conversation);
-        let mut answer = file
-            .and_then(|file| answer(&file, &wish.what))
-            .unwrap_or_default();
+        let found = wish.name.and_then(|name| {
+            let file = name.file()?;
+            answer(&name, &file, &wish.what)
+        });
+        let mut answer = found.unwrap_or_default();
         answer.fresh = true;
         answer.turn = wish.turn;
         answers.send(answer);
     }
 }
 
-fn answer(file: &Path, what: &What) -> Option<RecentData> {
+fn answer(name: &Name, file: &Path, what: &What) -> Option<RecentData> {
     let mut answer = RecentData {
         known: true,
         ..RecentData::default()
     };
     if let What::Picture(number) = what {
-        let found = picture(file, *number).ok()??;
+        // The others name their pictures otherwise.
+        let found =
+            (name.assistant == Assistant::Claude).then(|| picture(file, *number).ok()?)??;
         answer.picture = format!("data:{};base64,{}", found.kind, found.data);
         return Some(answer);
     }
     if let What::Messages = what {
-        let said = messages(file).ok()?.into_iter();
+        let said = messages(name, file).ok()?.into_iter();
         answer.messages = said
             .map(|message| MessageData {
                 place: message.place,
@@ -83,11 +88,11 @@ fn answer(file: &Path, what: &What) -> Option<RecentData> {
             .collect();
         return Some(answer);
     }
-    let words = last_words(file).ok()?;
+    let words = last_words(name, file).ok()?;
     answer.asked = plain(&words.asked, LONGEST_MESSAGE);
     answer.said = end_of(&words.said, LONGEST_REPLY);
     if let What::Since(begin) = what {
-        let done = done_since(file, *begin).ok()?;
+        let done = done_since(name, file, *begin).ok()?;
         answer.files = u32::try_from(done.files.len()).unwrap_or(u32::MAX);
         answer.commands = done.commands;
     }
@@ -140,30 +145,29 @@ pub(crate) fn end_of(text: &str, most: usize) -> String {
 
 impl Recent {
     /// Asks for what was said last.
-    pub(crate) fn words(&self, turn: u32, account: &str, conversation: &str) {
-        self.wish(turn, account, conversation, What::Words);
+    pub(crate) fn words(&self, turn: u32, name: &TalkName) {
+        self.wish(turn, name, What::Words);
     }
 
     /// The same with what was done from a place in the file on.
-    pub(crate) fn since(&self, turn: u32, account: &str, conversation: &str, begin: u64) {
-        self.wish(turn, account, conversation, What::Since(begin));
+    pub(crate) fn since(&self, turn: u32, name: &TalkName, begin: u64) {
+        self.wish(turn, name, What::Since(begin));
     }
 
     /// Asks for `[Image #number]`.
-    pub(crate) fn picture(&self, turn: u32, account: &str, conversation: &str, number: u32) {
-        self.wish(turn, account, conversation, What::Picture(number));
+    pub(crate) fn picture(&self, turn: u32, name: &TalkName, number: u32) {
+        self.wish(turn, name, What::Picture(number));
     }
 
     /// Asks for everything the person said.
-    pub(crate) fn messages(&self, turn: u32, account: &str, conversation: &str) {
-        self.wish(turn, account, conversation, What::Messages);
+    pub(crate) fn messages(&self, turn: u32, name: &TalkName) {
+        self.wish(turn, name, What::Messages);
     }
 
-    fn wish(&self, turn: u32, account: &str, conversation: &str, what: What) {
+    fn wish(&self, turn: u32, name: &TalkName, what: What) {
         let wish = Wish {
             turn,
-            account: account.into(),
-            conversation: conversation.to_owned(),
+            name: name_of(name),
             what,
         };
         // Without its thread, nothing is ever read.
@@ -216,7 +220,11 @@ mod tests {
             + r#"{"type":"assistant","message":{"content":[{"type":"text","text":"**تم**."}]}}"#
             + "\n";
         std::fs::write(folder.join(format!("{ID}.jsonl")), &talk).expect("written");
-        let at = account.path().to_string_lossy();
+        let named = |id: &str| TalkName {
+            assistant: "claude".into(),
+            home: account.path().to_string_lossy().into(),
+            id: id.into(),
+        };
         let mut recent = open_recent().expect("it opens");
         let answer = |recent: &mut Recent| {
             let begin = Instant::now();
@@ -228,17 +236,17 @@ mod tests {
                 std::thread::sleep(Duration::from_millis(2));
             }
         };
-        recent.since(3, &at, ID, first.len() as u64);
+        recent.since(3, &named(ID), first.len() as u64);
         let told = answer(&mut recent);
         assert_eq!((told.turn, told.known), (3, true));
         assert_eq!((&*told.asked, &*told.said), ("أصلح الملف", "تم."));
         assert_eq!((told.files, told.commands), (1, 0));
-        recent.words(4, &at, "00000000-0000-4000-8000-000000000000");
+        recent.words(4, &named("00000000-0000-4000-8000-000000000000"));
         let told = answer(&mut recent);
         assert_eq!((told.turn, told.known), (4, false));
-        recent.picture(5, &at, ID, 1);
+        recent.picture(5, &named(ID), 1);
         assert_eq!(answer(&mut recent).picture, "");
-        recent.messages(6, &at, ID);
+        recent.messages(6, &named(ID));
         let told = answer(&mut recent);
         assert_eq!(told.messages.len(), 1);
         // The reading page knows its reply by the same place.

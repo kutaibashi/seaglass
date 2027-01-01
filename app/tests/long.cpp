@@ -227,8 +227,9 @@ int main(int argc, char *argv[])
         letters(QStringLiteral("رسالة رقم %1").arg(minute));
         live(700);
         escape();
-        QMetaObject::invokeMethod(desk.item("reading"), "showTalk", 0, home.path("home/.claude"),
-                                  QStringLiteral("00000000-0000-4000-8000-000000000001"), home.path("home"));
+        QMetaObject::invokeMethod(desk.item("reading"), "showTalk", 0,
+                                  Talk{QStringLiteral("claude"), home.path("home/.claude"),
+                                       QStringLiteral("00000000-0000-4000-8000-000000000001"), home.path("home")});
         live(1500);
         QMetaObject::invokeMethod(desk.item("reading"), "close");
         live(100);

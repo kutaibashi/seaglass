@@ -21,8 +21,11 @@ Rectangle {
     required property string word
     required property bool offersProject
     required property bool claude
+    /// An AI is in it whose conversations can be read.
+    required property bool talks
     /// The AI in it, by the command that starts it, or empty.
     required property string assistant
+    required property string assistantName
     required property string profile
     required property string account
     required property int full
@@ -66,10 +69,10 @@ Rectangle {
 
     /// Lists what the person asked here, or puts the list away.
     function toggleMessages() {
-        if (claude)
+        if (talks)
             messages.toggle();
         else
-            workspace.advise(qsTr("Your messages are listed in sessions with Claude Code."));
+            workspace.advise(workspace.whyNoTalk(itemId));
     }
     function findHere(words: string, pattern: bool) {
         find.openWith(words, pattern);
@@ -114,23 +117,23 @@ Rectangle {
     /// The sidebar tells them all the time. Here they come when they are nearly used
     /// up, or when nobody else tells them.
     readonly property bool tellsLimits: limits !== null && width >= 860 && (workspace.sidebarHidden || apart || Math.max(limits.session, limits.week) >= 75)
+    /// How the AI is called in a sentence.
+    readonly property string speaker: claude ? "Claude" : assistantName
     /// There is room for the buttons. Otherwise the menu has them.
     readonly property bool wide: width >= 640
 
     // It was opened with words for Claude, which wait in the writing box.
-    onClaudeChanged: {
-        if (!claude)
-            messages.close();
-        else if (workspace.beganWithWords(itemId))
-            writing.open();
-    }
+    onClaudeChanged: if (claude && workspace.beganWithWords(itemId))
+        writing.open()
+    onTalksChanged: if (!talks)
+        messages.close()
 
     Tally {
         id: tally
 
         workspace: panel.workspace
         session: panel.itemId
-        active: panel.claude && panel.visible && panel.Window.active
+        active: panel.talks && panel.visible && panel.Window.active
         busy: panel.state_ === Workspace.State.Working
     }
 
@@ -318,7 +321,7 @@ Rectangle {
 
                 objectName: "full"
                 anchors.verticalCenter: parent.verticalCenter
-                visible: panel.claude && panel.full > 0 && panel.width > 420
+                visible: panel.talks && panel.full > 0 && panel.width > 420
                 width: held.width + 8
                 height: 28
                 Accessible.role: Accessible.StaticText
@@ -441,7 +444,7 @@ Rectangle {
                 }
                 Tool {
                     objectName: "pageMessages"
-                    visible: panel.claude && panel.wide
+                    visible: panel.talks && panel.wide
                     ink: messages.visible ? Look.text : Look.dim
                     sign: "M2 3h10M2 7h6M2 11h8"
                     text: qsTr("Your messages in this conversation")
@@ -449,7 +452,7 @@ Rectangle {
                 }
                 Tool {
                     objectName: "pageRead"
-                    visible: panel.claude && panel.wide
+                    visible: panel.talks && panel.wide
                     sign: "M7 3.5C5.5 2.3 3.5 2 1.5 2.3v9C3.5 11 5.5 11.3 7 12.5c1.5-1.2 3.5-1.5 5.5-1.2v-9C10.5 2 8.5 2.3 7 3.5zM7 3.5v9"
                     text: qsTr("Read the reply as a page")
                     onClicked: {
@@ -462,7 +465,7 @@ Rectangle {
 
                     objectName: "pageChanges"
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: panel.claude && tally.files > 0 && panel.wide
+                    visible: panel.talks && tally.files > 0 && panel.wide
                     width: counted.width + 18
                     height: 30
                     over: overChanged.hovered
@@ -913,7 +916,7 @@ Rectangle {
         anchors.rightMargin: 12
         anchors.top: header.bottom
         longest: Math.min(420, panel.width - 24)
-        text: qsTr("At 100%, Claude Code shortens the conversation by itself, and details get lost. /compact does it now, at a moment you choose. /clear begins a new one.")
+        text: qsTr("At 100%, %1 shortens the conversation by itself, and details get lost. /compact does it now, at a moment you choose. %2 begins a new one.").arg(panel.claude ? "Claude Code" : panel.speaker).arg(panel.claude ? "/clear" : "/new")
     }
     Tip {
         objectName: "pageLimitsTip"
@@ -987,7 +990,7 @@ Rectangle {
         function below(button: Item) {
             address = "";
             selected = false;
-            whole = panel.claude && !panel.wide;
+            whole = panel.talks && !panel.wide;
             popup(button, panel.fromRight ? 0 : button.width - width, button.height + 4);
         }
 
@@ -1040,7 +1043,7 @@ Rectangle {
             }
         }
         PopItem {
-            text: panel.claude ? qsTr("Copy Claude's last reply") : qsTr("Copy the last output")
+            text: panel.talks ? qsTr("Copy %1's last reply").arg(panel.speaker) : qsTr("Copy the last output")
             onTriggered: view.perform(Workspace.Act.CopyOutput)
         }
         PopItem {
@@ -1140,7 +1143,7 @@ Rectangle {
         y: hides ? parent.height - height - 14 - panel.raised : header.height + 6
         view: view
         corner: Qt.point(holder.x, holder.y + view.y)
-        claude: panel.claude
+        talks: panel.talks
         onHasKeyboardChanged: if (hasKeyboard)
             panel.workspace.show(panel.itemId)
         onEverywhereRequested: words => panel.everywhereRequested(words)

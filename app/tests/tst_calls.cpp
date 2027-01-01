@@ -26,26 +26,26 @@ QByteArray lineOf(const QJsonObject &object) { return QJsonDocument(object).toJs
 QString timeAt(qint64 seconds) { return QDateTime::fromSecsSinceEpoch(seconds, QTimeZone::UTC).toString(Qt::ISODateWithMs); }
 
 /// What a Codex writes down, piece by piece.
-class Talk
+class Record
 {
 public:
-    explicit Talk(qint64 begin)
+    explicit Record(qint64 begin)
         : m_now(begin)
     {
     }
-    Talk &asked(const QString &text)
+    Record &asked(const QString &text)
     {
         event({{"type", "task_started"}});
         return item({{"type", "UserMessage"}, {"content", words(text)}});
     }
-    Talk &said(const QString &text) { return item({{"type", "AgentMessage"}, {"content", words(text)}}); }
-    Talk &ran(const QString &command, bool works = true)
+    Record &said(const QString &text) { return item({{"type", "AgentMessage"}, {"content", words(text)}}); }
+    Record &ran(const QString &command, bool works = true)
     {
         return item({{"type", "CommandExecution"},
                      {"command", QJsonArray{"bash", "-lc", command}},
                      {"status", works ? "completed" : "failed"}});
     }
-    Talk &over(qint64 after = 1)
+    Record &over(qint64 after = 1)
     {
         m_now += after;
         event({{"type", "task_complete"}, {"last_agent_message", "x"}});
@@ -55,7 +55,7 @@ public:
 
 private:
     static QJsonArray words(const QString &text) { return {QJsonObject{{"type", "text"}, {"text", text}}}; }
-    Talk &item(const QJsonObject &item)
+    Record &item(const QJsonObject &item)
     {
         event({{"type", "item_completed"}, {"item", item}});
         return *this;
@@ -212,12 +212,12 @@ void fill(const Room &room)
     const qint64 first = room.now - 3600;
     room.wrote(first, QStringLiteral("صمّم الغلاف"));
     room.called(1, first + 10,
-                Talk(first + 10).asked(QStringLiteral("Look at the cover. Is it clear?")).said(QStringLiteral("**Yes**, it is.")).over(85).text());
+                Record(first + 10).asked(QStringLiteral("Look at the cover. Is it clear?")).said(QStringLiteral("**Yes**, it is.")).over(85).text());
     room.calledAnother(2, first + 20);
     const qint64 second = room.now - 600;
     room.wrote(second, QStringLiteral("Now the background"));
     room.called(3, second + 10,
-                Talk(second + 10)
+                Record(second + 10)
                     .asked(QStringLiteral("Which colour?"))
                     .said(QStringLiteral("I will look."))
                     .ran(QStringLiteral("ls covers"))
@@ -225,7 +225,7 @@ void fill(const Room &room)
                     .said(QStringLiteral("## Blue\n\nIt is **calm**."))
                     .over(24)
                     .text());
-    room.called(4, second + 20, Talk(second + 20).asked(QStringLiteral("And the title?")).text(), "failed");
+    room.called(4, second + 20, Record(second + 20).asked(QStringLiteral("And the title?")).text(), "failed");
 }
 
 double placeOf(const Desk &desk) { return part(desk, "callTalk")->property("contentY").toDouble(); }
@@ -405,8 +405,8 @@ private Q_SLOTS:
         const qint64 later = room.now - 300;
         room.wrote(first, QStringLiteral("Ask somebody"));
         room.called(1, first + 10,
-                    Talk(first + 10).asked(QStringLiteral("Which colour?")).said(QStringLiteral("Blue.")).over(5).text()
-                        + Talk(later).asked(QStringLiteral("And why?")).said(QStringLiteral("It is calm.")).over(5).text());
+                    Record(first + 10).asked(QStringLiteral("Which colour?")).said(QStringLiteral("Blue.")).over(5).text()
+                        + Record(later).asked(QStringLiteral("And why?")).said(QStringLiteral("It is calm.")).over(5).text());
         const QJsonArray name{"codex", room.home.path("home/.codex"), idOf(1)};
         room.append(QStringLiteral("data/seaglass/calls"), lineOf({{"turns", QJsonArray{name, QJsonArray{QJsonArray{later - 10, true}}}}}));
         const Desk desk;
@@ -427,8 +427,8 @@ private Q_SLOTS:
         const qint64 later = room.now - 300;
         room.wrote(first, QStringLiteral("Ask somebody"));
         room.called(1, first + 10,
-                    Talk(first + 10).asked(QStringLiteral("Which colour?")).said(QStringLiteral("I will look.")).text()
-                        + Talk(later).asked(QStringLiteral("And now?")).said(QStringLiteral("Blue.")).over(5).text(),
+                    Record(first + 10).asked(QStringLiteral("Which colour?")).said(QStringLiteral("I will look.")).text()
+                        + Record(later).asked(QStringLiteral("And now?")).said(QStringLiteral("Blue.")).over(5).text(),
                     "failed");
         const QJsonArray name{"codex", room.home.path("home/.codex"), idOf(1)};
         room.append(QStringLiteral("data/seaglass/calls"), lineOf({{"turns", QJsonArray{name, QJsonArray{QJsonArray{later - 10, true}}}}}));
@@ -532,7 +532,7 @@ private Q_SLOTS:
         for (int line = 0; line < 30; ++line)
             question += QStringLiteral("Look at part %1 of the page and say what is wrong there.\n\n").arg(line);
         room.wrote(room.now - 100, QStringLiteral("Ask somebody"));
-        room.called(1, room.now - 90, Talk(room.now - 90).asked(question).said(QStringLiteral("Nothing.")).over().text());
+        room.called(1, room.now - 90, Record(room.now - 90).asked(question).said(QStringLiteral("Nothing.")).over().text());
         const Desk desk;
         open(desk);
         QTRY_COMPARE(parts(desk, "callRow").size(), 1);
@@ -578,7 +578,7 @@ private Q_SLOTS:
         const QString name = QDir(room.home.path("home/.codex/sessions/2027/01/01")).entryList({QStringLiteral("rollout-*")}).value(0);
         QVERIFY(!name.isEmpty());
         const auto more = [&](int from, int count) {
-            Talk talk(QDateTime::currentSecsSinceEpoch());
+            Record talk(QDateTime::currentSecsSinceEpoch());
             for (int line = from; line < from + count; ++line) {
                 talk.said(QStringLiteral("Thought %1.\n\nIt goes on.\n\nAnd on.").arg(line));
                 talk.ran(QStringLiteral("look %1").arg(line));
@@ -633,7 +633,7 @@ private Q_SLOTS:
         const Room room;
         const QString folder = room.home.folder("home/site");
         room.wrote(room.now - 100, QStringLiteral("Ask somebody"));
-        const QByteArray talk = Talk(room.now - 90).asked(QStringLiteral("One?")).said(QStringLiteral("Yes.")).over().text();
+        const QByteArray talk = Record(room.now - 90).asked(QStringLiteral("One?")).said(QStringLiteral("Yes.")).over().text();
         room.called(1, room.now - 90, talk, "answered", 0, folder);
         room.called(2, room.now - 95, talk, "answered", 0, room.home.path("home/gone"));
         const Desk desk;
@@ -675,8 +675,8 @@ private Q_SLOTS:
         const Room room;
         const qint64 began = room.now - 90;
         room.wrote(room.now - 100, QStringLiteral("Ask somebody"));
-        room.called(1, began, Talk(began).asked(QStringLiteral("One?")).said(QStringLiteral("I ask.")).over(30).text());
-        room.called(2, began + 5, Talk(began + 5).asked(QStringLiteral("Two?")).said(QStringLiteral("Yes.")).over().text(), "answered", 1);
+        room.called(1, began, Record(began).asked(QStringLiteral("One?")).said(QStringLiteral("I ask.")).over(30).text());
+        room.called(2, began + 5, Record(began + 5).asked(QStringLiteral("Two?")).said(QStringLiteral("Yes.")).over().text(), "answered", 1);
         const Desk desk;
         open(desk);
         // It counts only for the one that made it.
@@ -699,7 +699,7 @@ private Q_SLOTS:
         const Room room;
         room.wrote(room.now - 100, QStringLiteral("Ask somebody"));
         const QString said = QStringLiteral("<b>x</b> [https://good.example](https://evil.example/x) \u202e\u001b]2;y\u0007z ") + QString(20000, u'w');
-        room.called(1, room.now - 90, Talk(room.now - 90).asked(QStringLiteral("<img src='/x.png'> Look?")).said(said).over().text());
+        room.called(1, room.now - 90, Record(room.now - 90).asked(QStringLiteral("<img src='/x.png'> Look?")).said(said).over().text());
         const Desk desk;
         open(desk);
         QTRY_COMPARE(texts(desk, "callTitle"), QStringList{QStringLiteral("Look?")});
@@ -797,7 +797,7 @@ private Q_SLOTS:
         room.wrote(room.now - 7000, QStringLiteral("Ask many"));
         for (int call = 1; call <= 300; ++call) {
             const qint64 began = room.now - 6000 + call * 10;
-            room.called(call, began, Talk(began).asked(QStringLiteral("Question %1?").arg(call)).said(QStringLiteral("Yes.")).over().text());
+            room.called(call, began, Record(began).asked(QStringLiteral("Question %1?").arg(call)).said(QStringLiteral("Yes.")).over().text());
         }
         const Desk desk;
         open(desk);

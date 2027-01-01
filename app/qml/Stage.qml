@@ -42,7 +42,7 @@ Item {
     // From the page that stands here without a session.
     signal typed(string words)
     signal projectWanted
-    signal readingAsked(int session, string account, string conversation, string folder)
+    signal readingAsked(int session, talk talk)
 
     /// A session shows in this window from now on, and no longer here.
     function adopt(session: int, window: OwnWindow) {
@@ -236,6 +236,6 @@ Item {
         border.color: Look.edge
         onTyped: words => stage.typed(words)
         onProjectWanted: stage.projectWanted()
-        onReadingAsked: (session, account, conversation, folder) => stage.readingAsked(session, account, conversation, folder)
+        onReadingAsked: (session, talk) => stage.readingAsked(session, talk)
     }
 }

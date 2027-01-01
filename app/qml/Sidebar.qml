@@ -23,7 +23,7 @@ Rectangle {
     signal conversationsWanted
     /// Whom a session called, or a conversation that is not open.
     signal callsWanted(int session)
-    signal earlierCallsWanted(string account, string conversation)
+    signal earlierCallsWanted(talk talk)
     signal restartAsked
     signal newsAsked
     signal versionAsked
@@ -737,9 +737,9 @@ Rectangle {
                 since: modelData.since
                 calls: modelData.calls
                 font.pixelSize: 15
-                onCallsPressed: side.earlierCallsWanted(modelData.account, modelData.conversation)
+                onCallsPressed: side.earlierCallsWanted(modelData.talk)
                 onClicked: {
-                    side.workspace.resume(modelData.account, modelData.conversation, modelData.folder);
+                    side.workspace.resume(modelData.talk);
                     side.chosen();
                     side.stage.takeFocus();
                 }

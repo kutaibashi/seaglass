@@ -341,6 +341,7 @@ fn a_flood_is_folded_and_stays_the_same() {
         "printf '\\033]7501;state=working:app=claude-code:msg=2YXYsdit2KjYpw==\\033\\\\\\033[8l\\033[31mred'; read -r x\n",
     );
     until("it works", || session.status().is_some());
+    assert!(session.worked().is_some());
     let before = wait_for(&session, |screen| {
         screen.lines.iter().any(|line| line.text.starts_with("red"))
     });
@@ -355,6 +356,8 @@ fn a_flood_is_folded_and_stays_the_same() {
     assert_eq!(after.cursor, before.cursor);
     assert_eq!(after.as_received, before.as_received);
     assert_eq!(after.status, before.status);
+    // That was before this window came.
+    assert_eq!(session.worked(), None);
     assert_eq!(
         after.status.map(|status| status.message).as_deref(),
         Some("مرحبا")

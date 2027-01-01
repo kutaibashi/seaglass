@@ -1,25 +1,35 @@
 //! Looks what changed in the files of a project, on a thread of its own.
 
 use std::ops::Range;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use assistants::Assistant;
 use changes::code::{Token, tokens};
 use changes::{Against, Change, Changes, Kind, Line, Mark, Problem, changes, numbers};
-use claude::{began, file_of};
+use talks::Name;
 
+use crate::called::name_of;
 use crate::ffi::{
-    ChangeData, ChangeKind, ChangesData, ChangesState, LineData, LineKind, TokenData, TokenKind,
+    ChangeData, ChangeKind, ChangesData, ChangesState, LineData, LineKind, TalkName, TokenData,
+    TokenKind,
 };
 use crate::post::{Receiver, Sender, post};
+
+#[derive(PartialEq, Eq)]
+enum Since {
+    Commit,
+    Talk(Name),
+    /// A conversation that can't be found.
+    Nothing,
+}
 
 #[derive(PartialEq, Eq)]
 struct Wish {
     turn: u32,
     folder: PathBuf,
-    /// The account and the name of a conversation.
-    since: Option<(PathBuf, String)>,
+    since: Since,
     /// How many lines there are, and not which.
     only_numbers: bool,
 }
@@ -68,14 +78,13 @@ fn answer(wish: &Wish) -> ChangesData {
         ..ChangesData::default()
     };
     let against = match &wish.since {
-        None => Against::Commit,
-        Some((account, conversation)) => match beginning(account, conversation) {
-            Some(time) => Against::Then(time),
-            None => {
-                answer.state = ChangesState::NoTalk;
-                return answer;
-            }
-        },
+        Since::Commit => Some(Against::Commit),
+        Since::Talk(name) => beginning(name).map(Against::Then),
+        Since::Nothing => None,
+    };
+    let Some(against) = against else {
+        answer.state = ChangesState::NoTalk;
+        return answer;
     };
     let found = if wish.only_numbers {
         numbers(&wish.folder)
@@ -100,8 +109,12 @@ fn answer(wish: &Wish) -> ChangesData {
     answer
 }
 
-fn beginning(account: &Path, conversation: &str) -> Option<SystemTime> {
-    let seconds = began(&file_of(account, conversation)?)?;
+fn beginning(name: &Name) -> Option<SystemTime> {
+    let file = name.file()?;
+    let seconds = match name.assistant {
+        Assistant::Claude => claude::began(&file)?,
+        _ => Some(talks::began(name, &file)).filter(|began| *began > 0)?,
+    };
     UNIX_EPOCH.checked_add(Duration::from_secs(seconds.try_into().ok()?))
 }
 
@@ -182,8 +195,12 @@ fn data(change: Change) -> ChangeData {
 }
 
 impl Differ {
-    pub(crate) fn look(&self, turn: u32, folder: &str, account: &str, conversation: &str) {
-        let since = (!conversation.is_empty()).then(|| (account.into(), conversation.to_owned()));
+    pub(crate) fn look(&self, turn: u32, folder: &str, name: &TalkName) {
+        let since = if name.id.is_empty() {
+            Since::Commit
+        } else {
+            name_of(name).map_or(Since::Nothing, Since::Talk)
+        };
         self.wish(Wish {
             turn,
             folder: folder.into(),
@@ -196,7 +213,7 @@ impl Differ {
         self.wish(Wish {
             turn,
             folder: folder.into(),
-            since: None,
+            since: Since::Commit,
             only_numbers: true,
         });
     }
@@ -235,6 +252,14 @@ mod tests {
         None
     }
 
+    fn named(home: &str, id: &str) -> TalkName {
+        TalkName {
+            assistant: "claude".into(),
+            home: home.into(),
+            id: id.into(),
+        }
+    }
+
     #[test]
     fn parts_of_code_are_counted_as_the_window_counts() {
         // Two units, and four bytes. Then one unit each, and two bytes.
@@ -264,14 +289,14 @@ mod tests {
         let folder = disk.path().to_string_lossy().into_owned();
         let mut differ = open_differ().expect("it opens");
         assert!(differ.wake_fd() >= 0);
-        differ.look(1, &folder, "", "");
+        differ.look(1, &folder, &named("", ""));
         let first = answer(&mut differ, 5000).expect("an answer");
         assert_eq!((first.turn, first.state), (1, ChangesState::NotKept));
 
         let made = Command::new("git").args(["init", "-q", &folder]).status();
         assert!(made.expect("git runs").success());
         std::fs::write(disk.path().join("a.txt"), "one\ntwo\n").expect("written");
-        differ.look(2, &folder, "", "");
+        differ.look(2, &folder, &named("", ""));
         let new = answer(&mut differ, 5000).expect("an answer");
         assert_eq!((&new.state, new.files.len()), (&ChangesState::Shown, 1));
         assert_eq!(new.files[0].kind, ChangeKind::New);
@@ -280,7 +305,7 @@ mod tests {
         assert_eq!(kinds, [&LineKind::Added, &LineKind::Added]);
         // The same again is no news.
         std::thread::sleep(Duration::from_millis(400));
-        differ.look(2, &folder, "", "");
+        differ.look(2, &folder, &named("", ""));
         assert!(answer(&mut differ, 300).is_none());
         // Only counted, it has no lines.
         differ.count(5, &folder);
@@ -290,7 +315,7 @@ mod tests {
         std::fs::write(disk.path().join("a.txt"), "one\n").expect("written");
         let begin = Instant::now();
         let news = loop {
-            differ.look(2, &folder, "", "");
+            differ.look(2, &folder, &named("", ""));
             if let Some(news) = answer(&mut differ, 100) {
                 break news;
             }
@@ -298,14 +323,14 @@ mod tests {
         };
         assert_eq!(news.files[0].added, 1);
         // A conversation that nobody saved has no beginning.
-        differ.look(3, &folder, &folder, ID);
+        differ.look(3, &folder, &named(&folder, ID));
         let none = answer(&mut differ, 5000).expect("an answer");
         assert_eq!(none.state, ChangesState::NoTalk);
         let talks = disk.path().join("projects/x");
         std::fs::create_dir_all(&talks).expect("made");
         let begin = "{\"timestamp\":\"2026-12-29T00:59:30.250Z\"}\n";
         std::fs::write(talks.join(format!("{ID}.jsonl")), begin).expect("written");
-        differ.look(4, &folder, &folder, ID);
+        differ.look(4, &folder, &named(&folder, ID));
         let since = answer(&mut differ, 5000).expect("an answer");
         assert_eq!(since.state, ChangesState::Shown);
     }

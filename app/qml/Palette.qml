@@ -30,7 +30,7 @@ Item {
     signal keepingAsked(string line)
     signal messageAsked(string words)
     /// A conversation was chosen to be read.
-    signal readingAsked(int session, string account, string conversation, string folder)
+    signal readingAsked(int session, talk talk)
     /// Claude is to begin with these words.
     signal startAsked(string words)
 
@@ -80,7 +80,7 @@ Item {
         onKeepingAsked: line => finder.keepingAsked(line)
         onMessageAsked: words => finder.messageAsked(words)
         onDone: finder.close()
-        onReadingAsked: (session, account, conversation, folder) => finder.readingAsked(session, account, conversation, folder)
+        onReadingAsked: (session, talk) => finder.readingAsked(session, talk)
         onStartAsked: words => finder.startAsked(words)
         onSettingPressed: key => finder.settings.press(key)
         onSettingAsked: key => finder.settings.show(key)

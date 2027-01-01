@@ -9,9 +9,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use assistants::{Assistant, Told, told_by};
-use claude::{
-    Activity, Asker, Latest, Running, accounts, file_of, find_program, is_saved, resume_line,
-};
+use calls::{home_of, went_on_with};
+use claude::{Activity, Asker, Latest, Running, accounts, find_program};
 use explain::line::Tongue;
 use explain::tasks::Source;
 use find::{Ran, TalkFound};
@@ -22,24 +21,24 @@ use projects::{
 use settings::{
     Act, ArabicFont, Beginning, Extra, Glass, Held, Keys, Language, Settings, Speech, Theme,
 };
-use talks::{Name, go_on_line};
+use talks::{Name, go_on_line, is_read};
 use term::{
     Command, Ending, FoundSession, Keep, Lasting, Program, SessionError, SessionOptions,
     end_lasting, find_lasting, is_below,
 };
 
 use crate::amount::{LONGEST, amount, paths};
-use crate::called::name_of;
+use crate::called::{data_of, name_of};
 use crate::calling::{Calling, Calls};
 use crate::chores::chores;
 use crate::chosen::Chosen;
 use crate::errand::line_of;
 use crate::ffi::{
-    ActKind, AlertData, AlertKind, AwayData, CallName, ChosenData, ConversationData, CountData,
-    DeskView, EarlierData, Elsewhere, FileData, FoundData, GuessData, GuessesData, GuideData,
-    HeldCommand, InTheBox, LimitData, LongWay, MaySend, News, NoticeData, NoticeKind, Offer,
-    OfferKind, ProjectData, RanData, Sending, SendingState, ServerData, SessionData, SettingsData,
-    StateKind, TalkData, TaskData, TextData, Tint, WaitingData, Weight, WishData, WishKind,
+    ActKind, AlertData, AlertKind, AwayData, ChosenData, ConversationData, CountData, DeskView,
+    EarlierData, Elsewhere, FileData, FoundData, GuessData, GuessesData, GuideData, HeldCommand,
+    InTheBox, LimitData, LongWay, MaySend, News, NoticeData, NoticeKind, Offer, OfferKind,
+    ProjectData, RanData, Sending, SendingState, ServerData, SessionData, SettingsData, StateKind,
+    TalkData, TalkName, TaskData, TextData, Tint, WaitingData, Weight, WishData, WishKind,
     WordsKind,
 };
 use crate::fixes::{Fix, FixKind, fix_for};
@@ -50,8 +49,9 @@ use crate::message::{InputBox, Message, Next, Why};
 use crate::moving::{Places, sockets};
 use crate::rows::words;
 use crate::servers::{Server, server_of, servers};
-use crate::watcher::{Known, Talk, Watcher};
+use crate::watcher::{Known, Watched, Watcher};
 use crate::ways::Ways;
+use crate::whose::Runs;
 use crate::{Session, usual_shell};
 
 /// A shell that ends sooner than this never worked, and its words matter.
@@ -211,6 +211,9 @@ struct Live {
     busy: bool,
     claude: Option<Claude>,
     assistant: Option<Front>,
+    /// Codex or Antigravity in front, and the conversation in it, if that is known.
+    runs: Option<Runs>,
+    found: Option<Name>,
     /// The last conversation that was held here.
     talk: Option<Conversation>,
     /// What it ran last.
@@ -485,8 +488,7 @@ impl Desk {
         let offers = plan.is_none() && self.offer_of(id).kind != OfferKind::None;
         let place = self.layout.session(id);
         let waits = place.is_some_and(|place| {
-            nearest(&place.folder, &self.home) != place.folder
-                || (!offers && place.claude.is_some())
+            nearest(&place.folder, &self.home) != place.folder || (!offers && place.talk.is_some())
         });
         let now = Instant::now();
         Live {
@@ -501,6 +503,8 @@ impl Desk {
             command: String::new(),
             ended_at: None,
             address: (String::new(), 0),
+            runs: None,
+            found: None,
             talk: None,
             offers,
             waits,
@@ -868,7 +872,7 @@ impl Desk {
         let all: Vec<_> = self.live.keys().copied().collect();
         for id in all {
             if let Some(live) = self.live.get_mut(&id) {
-                live.look_at_programs();
+                live.look_at_programs(&self.home);
                 live.session.send(Command::Glance);
             }
             self.look(id, active, &mut news);
@@ -912,7 +916,13 @@ impl Desk {
                 return;
             }
             live.back = true;
-            live.look_at_programs();
+            live.look_at_programs(&self.home);
+            // What runs in it is still the same.
+            let saved = self
+                .layout
+                .session(id)
+                .and_then(|place| place.talk.as_ref());
+            live.goes_on_with(saved.and_then(name_of_saved));
         }
         let shell = live.session.shell();
         let running = shell.running.is_some() || (!shell.marked && live.busy);
@@ -1075,15 +1085,10 @@ impl Desk {
             let took = worked.map_or(shell.took, |since| since.elapsed());
             live.happened = Some(Happened { alert, took });
         }
-        let conversation = claude.and_then(|claude| {
-            Some(Conversation {
-                account: claude.account.clone()?,
-                folder: claude.running.as_ref()?.folder.clone()?,
-                id: claude.running.as_ref()?.conversation.clone()?,
-                topic: live.topic(&self.known),
-            })
-        });
-        if conversation.is_some() {
+        let conversation = running.then(|| live.conversation(&self.known)).flatten();
+        // The others say nothing of a new one until it has a message. Then the old one
+        // is no longer what is held here.
+        if conversation.is_some() || live.runs.is_some() {
             live.talk.clone_from(&conversation);
         }
         let is_claude = claude.is_some();
@@ -1117,7 +1122,7 @@ impl Desk {
             }
             if !undecided {
                 place.running = shell.running;
-                place.claude = conversation;
+                place.talk = conversation;
             }
         }
         if let Some(alert) = alert.filter(|_| self.settings.alerts) {
@@ -1354,6 +1359,7 @@ impl Desk {
             done: live.is_some_and(|live| live.tracker.done()),
             away: live.is_some_and(|live| live.away.is_some()),
             claude: live.is_some_and(Live::speaks_as_claude),
+            talks: live.is_some_and(|live| live.speaks_as_claude() || live.shows_talk()),
             account: live
                 .filter(|live| self.accounts.len() > 1 && live.shows_claude())
                 .and_then(|live| live.claude.as_ref()?.account.as_ref())
@@ -1388,17 +1394,16 @@ impl Desk {
     }
 
     /// The conversation that a session shows, or could go on with.
-    fn talk_in(&self, place: &Place, live: Option<&Live>) -> Option<Talk> {
+    fn talk_in(&self, place: &Place, live: Option<&Live>) -> Option<Name> {
         match live.filter(|live| !live.offers) {
-            Some(live) => live.talk().filter(|_| live.shows_claude()),
-            None => talk_of(place),
+            Some(live) => live.talk().filter(|_| live.shows_talk()),
+            None => place.talk.as_ref().and_then(name_of_saved),
         }
     }
 
-    /// The AIs that a conversation of Claude Code called.
-    fn calls_of(&self, (account, conversation): &Talk) -> Vec<CountData> {
-        let name = Name::new(Assistant::Claude, account.clone(), conversation);
-        let counts = name.and_then(|name| self.calls.counts.get(&name));
+    /// The AIs that a conversation called.
+    fn calls_of(&self, name: &Name) -> Vec<CountData> {
+        let counts = self.calls.counts.get(name);
         let data = |count: &calls::Count| CountData {
             assistant: count.assistant.command().to_owned(),
             name: count.assistant.name().to_owned(),
@@ -1428,32 +1433,23 @@ impl Desk {
     /// The last conversations that are not open.
     fn earlier(&self) -> Vec<EarlierData> {
         let text = |path: &Path| path.to_string_lossy().into_owned();
-        let closed = self.newest.iter().filter(|talk| {
-            let source = &talk.source;
-            let name = Name::new(
-                Assistant::Claude,
-                source.account.clone(),
-                &source.conversation,
-            );
+        let named = self.newest.iter();
+        let named = named.filter_map(|talk| Some((name_of_source(&talk.source)?, talk)));
+        let closed = named.filter(|(name, _)| {
             // One that a chat called is not the person's.
-            !name.is_some_and(|name| self.calls.called.contains(&name))
-                && (self.where_it_runs(&source.account, &source.conversation)).is_none()
+            !self.calls.called.contains(name) && self.where_it_runs(name).is_none()
         });
-        let told = closed.filter_map(|talk| {
+        let told = closed.filter_map(|(name, talk)| {
             let title = plain(&talk.title.text, 100);
             let at = UNIX_EPOCH + Duration::from_secs(u64::try_from(talk.at).ok()?);
             let project = self.layout.project_for(&talk.folder);
             (!title.is_empty()).then(|| EarlierData {
-                account: text(&talk.source.account),
-                conversation: talk.source.conversation.clone(),
                 folder: text(&talk.folder),
                 title,
                 project: project.map_or(0, |project| project.0),
                 minutes: i32::try_from(age(at)).unwrap_or(i32::MAX),
-                calls: self.calls_of(&(
-                    talk.source.account.clone(),
-                    talk.source.conversation.clone(),
-                )),
+                calls: self.calls_of(&name),
+                name: data_of(&name),
             })
         });
         told.take(EARLIER).collect()
@@ -1464,11 +1460,16 @@ impl Desk {
         let several = self.accounts.len() > 1;
         let Some(live) = live.filter(|live| !live.offers) else {
             // The one that was here the last time.
-            let Some(claude) = &place.claude else {
+            let Some(name) = place.talk.as_ref().and_then(name_of_saved) else {
                 return (None, None);
             };
-            let profile = several.then(|| Assistant::Claude.named(&claude.account));
-            return (Some(Assistant::Claude), profile);
+            let profile = name.assistant.named(&name.home);
+            let tells = match name.assistant {
+                Assistant::Claude => several,
+                Assistant::Codex => !profile.is_empty(),
+                _ => false,
+            };
+            return (Some(name.assistant), tells.then_some(profile));
         };
         match live.shown_assistant() {
             Some(front) => {
@@ -1486,11 +1487,12 @@ impl Desk {
         }
         let Some(live) = live.filter(|live| !live.offers) else {
             // As it was the last time.
-            let topic = place.claude.as_ref().map(|claude| claude.topic.as_str());
+            let topic = place.talk.as_ref().map(|talk| talk.topic.as_str());
             return plain(topic.unwrap_or_default(), 100);
         };
         match live.shown_assistant().map(|front| front.assistant) {
             Some(Assistant::Claude) => live.topic(&self.known),
+            Some(_) if live.runs.is_some() => live.topic(&self.known),
             Some(assistant) => {
                 // Some tell what the talk is about when they say how it stands.
                 let title = live
@@ -1729,7 +1731,7 @@ impl Desk {
         let id = SessionId(id);
         // What runs there now is what could go on.
         if let Some(live) = self.live.get_mut(&id) {
-            live.look_at_programs();
+            live.look_at_programs(&self.home);
             self.look(id, true, &mut News::default());
         }
         if let Some(live) = self.live.remove(&id) {
@@ -1832,12 +1834,12 @@ impl Desk {
         let Some(place) = self.layout.session(id) else {
             return nothing;
         };
-        if let Some(claude) = &place.claude {
-            let is_there = is_saved(&claude.account, &claude.id) && claude.folder.is_dir();
-            return if is_there {
+        if let Some(talk) = &place.talk {
+            let file = name_of_saved(talk).and_then(|name| name.file());
+            return if file.is_some() && talk.folder.is_dir() {
                 Offer {
-                    kind: OfferKind::Claude,
-                    text: claude.topic.clone(),
+                    kind: OfferKind::Talk,
+                    text: talk.topic.clone(),
                 }
             } else {
                 nothing
@@ -2167,13 +2169,12 @@ impl Desk {
     /// What would let a session go on.
     fn line_of(&self, id: SessionId) -> Option<String> {
         let place = self.layout.session(id)?;
-        match &place.claude {
-            Some(known) => resume_line(
-                &known.account,
+        match &place.talk {
+            Some(known) => go_on_line(
+                &name_of_saved(known)?,
                 &self.home,
                 &known.folder,
                 &nearest(&place.folder, &self.home),
-                &known.id,
             ),
             None => place.running.clone(),
         }
@@ -2293,12 +2294,11 @@ impl Desk {
         };
         let text = |path: &Path| path.to_string_lossy().into_owned();
         let many = |many: usize| u32::try_from(many).unwrap_or(u32::MAX);
-        let talks = found.talks.into_iter().map(|talk| TalkData {
-            session: self
-                .where_it_runs(&talk.source.account, &talk.source.conversation)
-                .map_or(0, |id| id.0),
-            account: text(&talk.source.account),
-            conversation: talk.source.conversation,
+        let named = found.talks.into_iter();
+        let named = named.filter_map(|talk| Some((name_of_source(&talk.source)?, talk)));
+        let talks = named.map(|(name, talk)| TalkData {
+            session: self.where_it_runs(&name).map_or(0, |id| id.0),
+            name: data_of(&name),
             folder: text(&talk.folder),
             title: spans(&talk.title.text, &talk.title.marks),
             line: spans(&talk.line.text, &talk.line.marks),
@@ -2334,20 +2334,23 @@ impl Desk {
     }
 
     /// The session that runs a conversation, or offers to go on with it.
-    fn where_it_runs(&self, account: &Path, conversation: &str) -> Option<SessionId> {
+    fn where_it_runs(&self, name: &Name) -> Option<SessionId> {
         let mut places = self.layout.sessions();
-        let place = places.find(|place| {
-            (place.claude.as_ref())
-                .is_some_and(|known| known.id == conversation && known.account == account)
-        });
-        place.map(|place| place.id)
+        let is_it = |place: &&Place| {
+            let known = place.talk.as_ref().and_then(name_of_saved);
+            known.as_ref() == Some(name)
+        };
+        places.find(is_it).map(|place| place.id)
     }
 
     /// Goes on with a conversation in a new session, or shows it where it runs.
-    /// Returns the session.
-    pub(crate) fn resume(&mut self, account: &str, conversation: &str, folder: &str) -> u32 {
-        let (account, folder) = (Path::new(account), Path::new(folder));
-        if let Some(id) = self.where_it_runs(account, conversation) {
+    /// Returns the session, or 0 for one that can't be named safely.
+    pub(crate) fn resume(&mut self, name: &TalkName, folder: &str) -> u32 {
+        let Some(name) = name_of(name) else {
+            return 0;
+        };
+        let folder = Path::new(folder);
+        if let Some(id) = self.where_it_runs(&name) {
             self.change(|layout| layout.show(id));
             if self.live.contains_key(&id) {
                 // Nothing happens when it runs already.
@@ -2359,14 +2362,14 @@ impl Desk {
             return id.0;
         }
         let here = nearest(folder, &self.home);
-        let line = resume_line(account, &self.home, folder, &here, conversation);
+        let line = go_on_line(&name, &self.home, folder, &here);
         let id = self.change(|layout| layout.open(&here, None, None));
         self.plans.extend(line.map(|line| (id, Typing::Run(line))));
         id.0
     }
 
     /// Opens a session in which a call can go on. The person presses Enter.
-    pub(crate) fn go_on(&mut self, name: &CallName, folder: &str, instead: &str) -> u32 {
+    pub(crate) fn go_on(&mut self, name: &TalkName, folder: &str, instead: &str) -> u32 {
         let folder = Path::new(folder);
         let here = if folder.is_dir() {
             folder.to_owned()
@@ -2458,15 +2461,14 @@ impl Desk {
     pub(crate) fn conversation(&self, id: u32) -> ConversationData {
         let id = SessionId(id);
         let live = self.live.get(&id).and_then(|live| live.talk.as_ref());
-        let saved = || self.layout.session(id)?.claude.as_ref();
-        let text = |path: &Path| path.to_string_lossy().into_owned();
-        live.or_else(saved)
-            .map_or_else(ConversationData::default, |talk| ConversationData {
-                known: true,
-                account: text(&talk.account),
-                conversation: talk.id.clone(),
-                folder: text(&talk.folder),
-            })
+        let saved = || self.layout.session(id)?.talk.as_ref();
+        let talk = live.or_else(saved);
+        let named = talk.and_then(|talk| Some((name_of_saved(talk)?, talk)));
+        named.map_or_else(ConversationData::default, |(name, talk)| ConversationData {
+            known: true,
+            name: data_of(&name),
+            folder: talk.folder.to_string_lossy().into_owned(),
+        })
     }
 
     // Messages to Claude.
@@ -2601,21 +2603,45 @@ impl Desk {
             return false;
         };
         let shown = self.settings.claude_limits;
-        let live = self.live.values().filter(|live| live.shows_claude());
-        let mut talks: Vec<Talk> = live.filter_map(Live::talk).collect();
+        let mut known = watcher.known();
+        for live in self.live.values_mut() {
+            let found = live
+                .runs
+                .as_ref()
+                .and_then(|runs| known.runs.get(&runs.process));
+            if let Some(found) = found {
+                live.found.clone_from(found);
+            }
+        }
+        let live = self.live.values().filter(|live| live.shows_talk());
+        let mut talks: Vec<Name> = live.filter_map(Live::talk).collect();
         talks.sort_unstable();
         talks.dedup();
-        let resting = self.layout.sessions().filter_map(talk_of);
-        let mut resting: Vec<Talk> = resting.filter(|talk| !talks.contains(talk)).collect();
+        let resting = self.layout.sessions();
+        let resting = resting.filter_map(|place| name_of_saved(place.talk.as_ref()?));
+        let mut resting: Vec<Name> = resting.filter(|talk| !talks.contains(talk)).collect();
         resting.sort_unstable();
         resting.dedup();
-        let mut known = watcher.known();
         known.full.retain(|talk, _| shown && talks.contains(talk));
         known.first.retain(|talk, _| talks.contains(talk));
+        known.titles.retain(|talk, _| talks.contains(talk));
         (known.latest).retain(|talk, _| talks.contains(talk) || resting.contains(talk));
-        let used = |account: &PathBuf| talks.iter().any(|(known, _)| known == account);
+        let used = |account: &PathBuf| {
+            let mut claude = talks
+                .iter()
+                .filter(|talk| talk.assistant == Assistant::Claude);
+            claude.any(|talk| talk.home == *account)
+        };
         known.limits.retain(|account, _| shown && used(account));
-        watcher.watch(talks, resting, shown);
+        let runs = self.live.values().filter(|live| live.back);
+        let mut runs: Vec<Runs> = runs.filter_map(|live| live.runs.clone()).collect();
+        runs.sort_unstable_by_key(|one| one.process);
+        watcher.watch(Watched {
+            runs,
+            talks,
+            resting,
+            asks: shown,
+        });
         let changed = known != self.known;
         self.known = known;
         changed
@@ -2779,10 +2805,9 @@ impl Live {
             if self.left.is_none() {
                 self.away = None;
                 self.happened = None;
-                let size = self.talk.as_ref().and_then(|talk| {
-                    let file = file_of(&talk.account, &talk.id)?;
-                    Some(std::fs::metadata(file).ok()?.len())
-                });
+                let file = self.talk.as_ref().and_then(name_of_saved);
+                let file = file.and_then(|name| name.file());
+                let size = file.and_then(|file| Some(std::fs::metadata(file).ok()?.len()));
                 self.left = Some(Left {
                     at: Instant::now(),
                     size: size.unwrap_or_default(),
@@ -2802,7 +2827,8 @@ impl Live {
         });
     }
 
-    fn look_at_programs(&mut self) {
+    /// `home` is the person's own folder.
+    fn look_at_programs(&mut self, home: &Path) {
         self.front = self.session.foreground();
         self.busy = !self.session.shell().marked && !self.session.programs().is_empty();
         let front = self.front.as_ref();
@@ -2819,6 +2845,12 @@ impl Live {
             front.profile = front.profile.or_else(|| assistant.profile(process));
             front
         });
+        let other = front.filter(|(one, _)| *one != Assistant::Claude && is_read(*one));
+        let runs = other.and_then(|(assistant, process)| self.runs_in(assistant, process, home));
+        if runs.is_none() {
+            self.found = None;
+        }
+        self.runs = runs;
         let process = front
             .filter(|(assistant, _)| *assistant == Assistant::Claude)
             .map(|(_, process)| process);
@@ -2835,6 +2867,66 @@ impl Live {
                 running: running.or(before),
             }
         });
+    }
+
+    /// What there is to know about Codex or Antigravity, to find its conversation by.
+    fn runs_in(&mut self, assistant: Assistant, process: u32, home: &Path) -> Option<Runs> {
+        let known = self.runs.take().filter(|known| known.process == process);
+        let mut runs = match known {
+            Some(known) => known,
+            None => {
+                self.found = went_on_with(assistant, process, home);
+                Runs {
+                    process,
+                    assistant,
+                    home: home_of(assistant, process, home)?,
+                    folder: processes::folder(process),
+                    told: self.found.as_ref().map(|name| name.id.clone()),
+                    before: None,
+                    worked: None,
+                    title: String::new(),
+                }
+            }
+        };
+        // Another one may have said it, which ran here before.
+        let began = processes::started(process).unwrap_or(i64::MAX);
+        runs.worked = self.session.worked().filter(|at| seconds_of(*at) >= began);
+        runs.title = if assistant == Assistant::Codex {
+            topic(&self.session.title())
+        } else {
+            let report = self.session.status();
+            report.map_or_else(String::new, |report| plain(&report.title, 100))
+        };
+        Some(runs)
+    }
+
+    /// The window comes back to a session, and knows from the last time what was held
+    /// there.
+    fn goes_on_with(&mut self, saved: Option<Name>) {
+        let Some((runs, saved)) = self.runs.as_mut().zip(saved) else {
+            return;
+        };
+        let is_its = (runs.assistant, &runs.home) == (saved.assistant, &saved.home);
+        if self.found.is_none() && is_its && saved.file().is_some() {
+            runs.before = Some(saved.id.clone());
+            self.found = Some(saved);
+        }
+    }
+
+    /// The conversation that is held here now, as it is saved.
+    fn conversation(&self, known: &Known) -> Option<Conversation> {
+        let name = self.talk()?;
+        let (assistant, folder) = match &self.runs {
+            Some(runs) => (name.assistant.command(), runs.folder.clone()?),
+            None => ("", self.claude.as_ref()?.running.as_ref()?.folder.clone()?),
+        };
+        Some(Conversation {
+            assistant: assistant.to_owned(),
+            account: name.home,
+            folder,
+            id: name.id,
+            topic: self.topic(known),
+        })
     }
 
     /// Whether what ran the last time could go on now. Behind other text at the
@@ -2873,23 +2965,39 @@ impl Live {
         self.session.shell().running.is_some().then_some(front)
     }
 
-    /// What its conversation is about. Until Claude Code gives it a topic, that
-    /// is what the person wrote first.
+    /// What its conversation is about. Until its program gives it a topic, that is
+    /// what the person wrote first.
     fn topic(&self, known: &Known) -> String {
-        const NONE: &str = "Claude Code";
-        let topic = topic(&self.session.title());
-        if !topic.is_empty() && topic != NONE {
+        let talk = self.talk();
+        let (none, topic) = match &self.runs {
+            Some(runs) if runs.assistant == Assistant::Codex => {
+                // People can choose what stands in its title, so its list counts.
+                let title = talk.as_ref().and_then(|talk| known.titles.get(talk));
+                (runs.assistant.name(), title.map(|title| plain(title, 100)))
+            }
+            Some(runs) => (runs.assistant.name(), Some(runs.title.clone())),
+            None => (Assistant::Claude.name(), Some(topic(&self.session.title()))),
+        };
+        if let Some(topic) = topic.filter(|topic| !topic.is_empty() && topic != none) {
             return topic;
         }
-        let first = self.talk().and_then(|talk| known.first.get(&talk));
-        first.map_or_else(|| NONE.to_owned(), |first| plain(first, 100))
+        let first = talk.and_then(|talk| known.first.get(&talk));
+        first.map_or_else(|| none.to_owned(), |first| plain(first, 100))
     }
 
     /// The conversation that runs here now.
-    fn talk(&self) -> Option<Talk> {
+    fn talk(&self) -> Option<Name> {
+        if self.runs.is_some() {
+            return self.found.clone();
+        }
         let claude = self.claude.as_ref()?;
-        let conversation = claude.running.as_ref()?.conversation.clone()?;
-        Some((claude.account.clone()?, conversation))
+        let conversation = claude.running.as_ref()?.conversation.as_deref()?;
+        Name::new(Assistant::Claude, claude.account.clone()?, conversation)
+    }
+
+    /// An AI is in front whose conversations can be read, or was a moment ago.
+    fn shows_talk(&self) -> bool {
+        self.shows_claude() || (self.runs.is_some() && self.session.shell().running.is_some())
     }
 
     /// Claude Code is in front, or was a moment ago.
@@ -2898,15 +3006,13 @@ impl Live {
     }
 
     fn stops(&self) -> Vec<String> {
-        let resting = self.resting_claude();
+        let resting = self.resting();
         let front = self.session.foreground();
         let command = self.session.shell().running.unwrap_or_default();
         let programs = self.session.programs().into_iter();
         programs
             .filter(|program| {
-                resting.is_none_or(|claude| {
-                    program.process != claude && !is_below(program.process, claude)
-                })
+                resting.is_none_or(|one| program.process != one && !is_below(program.process, one))
             })
             .map(|program| {
                 let is_front =
@@ -2947,13 +3053,16 @@ impl Live {
         }
     }
 
-    /// The process of a Claude Code that waits for the next message.
-    fn resting_claude(&self) -> Option<u32> {
+    /// The process of an AI that waits for the next message, and can go on later.
+    fn resting(&self) -> Option<u32> {
+        let rests = self.tracker.assistant_known()
+            && matches!(self.tracker.state(), State::Idle | State::Finished);
+        if let Some(runs) = &self.runs {
+            return (rests && self.found.is_some()).then_some(runs.process);
+        }
         let claude = self.claude.as_ref()?;
         let activity = claude.running.as_ref().and_then(|running| running.activity);
-        let rests = self.tracker.assistant_known()
-            && matches!(self.tracker.state(), State::Idle | State::Finished)
-            && !matches!(activity, Some(Activity::Shell | Activity::Busy));
+        let rests = rests && !matches!(activity, Some(Activity::Shell | Activity::Busy));
         rests.then_some(claude.process)
     }
 }
@@ -3062,8 +3171,12 @@ fn nearest(folder: &Path, home: &Path) -> PathBuf {
 
 /// In seconds since 1970.
 fn now() -> i64 {
-    let since = SystemTime::now().duration_since(UNIX_EPOCH);
-    i64::try_from(since.unwrap_or_default().as_secs()).unwrap_or_default()
+    seconds_of(SystemTime::now())
+}
+
+fn seconds_of(at: SystemTime) -> i64 {
+    let since = at.duration_since(UNIX_EPOCH).unwrap_or_default();
+    i64::try_from(since.as_secs()).unwrap_or_default()
 }
 
 fn minutes(since: Instant) -> u32 {
@@ -3077,9 +3190,21 @@ fn age(at: SystemTime) -> u32 {
 }
 
 /// The conversation that is saved with a session.
-fn talk_of(place: &Place) -> Option<Talk> {
-    let claude = place.claude.as_ref()?;
-    Some((claude.account.clone(), claude.id.clone()))
+fn name_of_saved(talk: &Conversation) -> Option<Name> {
+    let assistant = match &*talk.assistant {
+        "" => Assistant::Claude,
+        command => Assistant::of_command(command)?,
+    };
+    Name::new(assistant, talk.account.clone(), &talk.id)
+}
+
+/// One that the search knows.
+fn name_of_source(source: &find::Source) -> Option<Name> {
+    Name::new(
+        Assistant::Claude,
+        source.account.clone(),
+        &source.conversation,
+    )
 }
 
 /// Writes a file whole or not at all. A link stays a link, and who may read it
@@ -4213,7 +4338,7 @@ mod tests {
             room.data(id).state == StateKind::NeedsYou
         });
         assert_eq!(told.len(), 0, "{told:?}");
-        assert_eq!(room.desk.conversation(id).conversation, ID);
+        assert_eq!(room.desk.conversation(id).name.id, ID);
         assert_eq!(room.claude_does(id, "busy", StateKind::Working).len(), 0);
     }
 
@@ -4561,7 +4686,7 @@ mod tests {
         let mut room = room.again();
         let names = |room: &Room| -> Vec<String> {
             let earlier = room.desk.view().earlier.into_iter();
-            earlier.map(|talk| talk.conversation).collect()
+            earlier.map(|talk| talk.name.id).collect()
         };
         room.until("both", |room| names(room) == [other, ID]);
         let first = room.desk.view().earlier.remove(1);
@@ -4570,13 +4695,151 @@ mod tests {
             ("الألوان", project, 300)
         );
         // One press goes on with it, and it is open then.
-        let id = room
-            .desk
-            .resume(&first.account, &first.conversation, &first.folder);
+        let id = room.desk.resume(&first.name, &first.folder);
         room.start(id);
         room.until("it runs", |room| names(room) == [other]);
         room.desk.set_earlier_folded(true);
         assert!(room.again().desk.view().earlier_folded);
+    }
+
+    /// A Codex or an Antigravity that the person talks to.
+    const CHAT: &str = include_str!("../tests/chat.sh");
+
+    impl Room {
+        /// A session with one of them.
+        fn with_chat(command: &str) -> (Self, u32) {
+            let mut room = Self::new();
+            for name in ["codex", "agy"] {
+                let path = room.home().join("bin").join(name);
+                std::fs::write(&path, CHAT).expect("written");
+                std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
+                    .expect("allowed");
+            }
+            let id = room.open("موقعي");
+            room.type_in(id, &format!("{command}\n"));
+            room.until("it is there", |room| room.data(id).talks);
+            (room, id)
+        }
+
+        /// The conversation that is held in a session.
+        fn held(&self, id: u32) -> Option<(String, String)> {
+            let talk = self.desk.conversation(id);
+            talk.known.then_some((talk.name.assistant, talk.name.id))
+        }
+    }
+
+    fn held(command: &str, number: usize) -> Option<(String, String)> {
+        Some((command.into(), CALLED[number - 1].into()))
+    }
+
+    #[test]
+    fn a_session_with_codex_or_antigravity_is_a_chat_too() {
+        for (command, name) in [("codex", "Codex"), ("agy", "Antigravity")] {
+            let (mut room, id) = Room::with_chat(command);
+            assert_eq!((room.held(id), &*room.data(id).name), (None, name));
+            assert!(!room.data(id).claude);
+            room.type_in(id, "ask Mend the gate\n");
+            room.until("its conversation", |room| room.held(id) == held(command, 1));
+            room.until("what it is about", |room| {
+                room.data(id).name == "Mend the gate"
+            });
+            room.type_in(id, "title The garden gate\n");
+            room.until("its title", |room| room.data(id).name == "The garden gate");
+            room.type_in(id, "answer It is mended.\n");
+            room.until("its last words", |room| {
+                room.data(id).words == "It is mended."
+            });
+            let talk = room.desk.conversation(id);
+            assert_eq!(Path::new(&talk.folder), room.home().join("موقعي"));
+            // Another one begins, and is known once it has a message.
+            room.type_in(id, "new\n");
+            room.until("none", |room| room.held(id).is_none());
+            assert_eq!(room.data(id).name, name);
+            room.type_in(id, "ask And the fence\n");
+            room.until("the other one", |room| room.held(id) == held(command, 2));
+            // It can still be read after the program ended.
+            room.type_in(id, "quit\n");
+            room.until("a prompt", |room| room.live(id).session.shell().at_prompt);
+            assert!(!room.data(id).talks);
+            assert_eq!(room.held(id), held(command, 2));
+        }
+    }
+
+    #[test]
+    fn codex_and_antigravity_are_offered_again() {
+        for (command, line) in [
+            ("codex", "env -u CODEX_HOME codex resume"),
+            ("agy", "agy --conversation"),
+        ] {
+            let (mut room, id) = Room::with_chat(command);
+            room.type_in(id, "ask Mend the gate\n");
+            room.until("what it is about", |room| {
+                room.held(id) == held(command, 1) && room.data(id).name == "Mend the gate"
+            });
+            let mut room = room.again();
+            assert_eq!(room.data(id).name, "Mend the gate");
+            assert_eq!(room.data(id).assistant, command);
+            assert_eq!(room.held(id), held(command, 1));
+            room.start(id);
+            let offer = room.desk.offer(id);
+            assert_eq!(
+                (offer.kind, &*offer.text),
+                (OfferKind::Talk, "Mend the gate")
+            );
+            room.desk.accept(id);
+            let line = format!("{line} {}", CALLED[0]);
+            room.until("it runs", |room| {
+                room.live(id).session.shell().running.as_deref() == Some(&line)
+            });
+            // It is known from its beginning on.
+            room.until("the same one", |room| {
+                room.data(id).talks && room.held(id) == held(command, 1)
+            });
+            // Its record is gone: then nothing is offered.
+            let mut room = room.again();
+            for folder in [".codex/sessions", ".gemini/antigravity-cli/brain"] {
+                let _none = std::fs::remove_dir_all(room.home().join(folder));
+            }
+            room.start(id);
+            assert_eq!(room.desk.offer(id).kind, OfferKind::None);
+        }
+    }
+
+    #[test]
+    fn a_window_that_comes_back_knows_what_codex_holds() {
+        let mut room = Room::lasting();
+        let path = room.home().join("bin/codex");
+        std::fs::write(&path, CHAT).expect("written");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("allowed");
+        let id = room.open("موقعي");
+        room.type_in(id, "codex\n");
+        room.type_in(id, "ask Mend the gate\n");
+        room.until("its conversation", |room| room.held(id) == held("codex", 1));
+        room.type_in(id, "answer It is mended.\n");
+        room.until("it is done", |room| room.data(id).words == "It is mended.");
+        let mut room = room.again();
+        room.until("the same one", |room| {
+            room.data(id).talks && room.data(id).words == "It is mended."
+        });
+        assert_eq!(room.held(id), held("codex", 1));
+    }
+
+    #[test]
+    fn two_sessions_with_codex_are_told_apart() {
+        let (mut room, one) = Room::with_chat("codex");
+        let other = room.open("موقعي");
+        room.type_in(other, "codex\n");
+        room.until("the other", |room| room.data(other).talks);
+        room.type_in(other, "ask About the fence\n");
+        room.until("its conversation", |room| {
+            room.held(other) == held("codex", 1)
+        });
+        assert_eq!(room.held(one), None);
+        // Nobody types faster in two sessions.
+        std::thread::sleep(Duration::from_millis(500));
+        room.type_in(one, "ask About the gate\n");
+        room.until("the second", |room| room.held(one) == held("codex", 2));
+        assert_eq!(room.held(other), held("codex", 1));
     }
 
     /// A Codex that is called, and answers when it is told to.
@@ -4718,6 +4981,7 @@ mod tests {
     fn without_the_setting_no_calls_are_looked_for() {
         let (mut room, id) = Room::with_codex();
         assert!(room.desk.change_setting("calls", "false"));
+        room.desk.tick(true);
         room.type_in(id, &format!("calls {}\n", CALLED[0]));
         let go = room.home().join(format!("go-{}", CALLED[0]));
         room.until("it runs", |_| go.exists());
@@ -4765,7 +5029,7 @@ mod tests {
         let mut room = room.again();
         room.until("only the chat", |room| {
             let earlier = room.desk.view().earlier;
-            matches!(&*earlier, [one] if one.conversation == ID
+            matches!(&*earlier, [one] if one.name.id == ID
                 && told(&one.calls) == [("claude", 1, 0, 0)])
         });
     }
@@ -4773,7 +5037,7 @@ mod tests {
     #[test]
     fn a_call_goes_on_where_it_was_made_when_the_person_presses_enter() {
         let mut room = Room::new();
-        let name = CallName {
+        let name = TalkName {
             assistant: "codex".into(),
             home: room.home().join(".codex").display().to_string(),
             id: CALLED[0].into(),
@@ -4791,7 +5055,7 @@ mod tests {
             .desk
             .go_on(&name, &text(&here.join("gone")), &text(&here));
         assert_eq!(room.data(id).folder, text(&here));
-        let bad = CallName {
+        let bad = TalkName {
             id: "x; rm -rf y".into(),
             ..name
         };
@@ -4826,7 +5090,7 @@ mod tests {
         assert_eq!(room.data(id).name, "إصلاح الموقع");
         room.start(id);
         let offer = room.desk.offer(id);
-        assert_eq!(offer.kind, OfferKind::Claude);
+        assert_eq!(offer.kind, OfferKind::Talk);
         assert_eq!(offer.text, "إصلاح الموقع");
         room.desk.accept(id);
         assert_eq!(room.desk.offer(id).kind, OfferKind::None);
@@ -4864,7 +5128,7 @@ mod tests {
             .into_owned();
         let is_known = |room: &Room| {
             let talk = room.desk.conversation(id);
-            talk.known && talk.conversation == ID && talk.account == account
+            talk.known && talk.name.id == ID && talk.name.home == account
         };
         room.until("a conversation", is_known);
         // It can still be read after it ended, and when the window is opened again.
@@ -4893,7 +5157,7 @@ mod tests {
         let mut room = room.again();
         std::fs::create_dir(&folder).expect("made");
         room.start(id);
-        assert_eq!(room.desk.offer(id).kind, OfferKind::Claude);
+        assert_eq!(room.desk.offer(id).kind, OfferKind::Talk);
         assert_eq!(room.data(id).folder, folder.to_string_lossy());
     }
 
@@ -4970,7 +5234,7 @@ mod tests {
         }
         room.desk.tick(true);
         let place = room.desk.layout.session(SessionId(id)).cloned();
-        let conversation = place.and_then(|place| place.claude);
+        let conversation = place.and_then(|place| place.talk);
         assert_eq!(conversation.map(|known| known.id).as_deref(), Some(ID));
     }
 
@@ -5153,9 +5417,9 @@ mod tests {
         std::fs::write(file, said + "\n").expect("written");
         let found = room.found("احمد", |found| !found.talks.is_empty());
         let talk = &found.talks[0];
-        assert_eq!((&*talk.conversation, talk.session), (ID, 0));
+        assert_eq!((&*talk.name.id, talk.session), (ID, 0));
         assert_eq!(talk.folder, folder.to_string_lossy());
-        let id = room.desk.resume(&talk.account, ID, &talk.folder);
+        let id = room.desk.resume(&talk.name, &talk.folder);
         room.start(id);
         room.until("Claude is known", |room| {
             room.live(id).tracker.assistant_known()
@@ -5165,18 +5429,12 @@ mod tests {
         room.open("");
         let found = room.found("احمد", |found| !found.talks.is_empty());
         assert_eq!(found.talks[0].session, id);
-        assert_eq!(
-            room.desk.resume(&found.talks[0].account, ID, &talk.folder),
-            id
-        );
+        assert_eq!(room.desk.resume(&found.talks[0].name, &talk.folder), id);
         assert_eq!(room.desk.view().focused, id);
         assert_eq!(room.desk.view().sessions.len(), 2);
         // After a restart it waits there, and the same way leads to it.
         let mut room = room.again();
-        assert_eq!(
-            room.desk.resume(&found.talks[0].account, ID, &talk.folder),
-            id
-        );
+        assert_eq!(room.desk.resume(&found.talks[0].name, &talk.folder), id);
         room.start(id);
         room.until("Claude is known", |room| {
             room.live(id).tracker.assistant_known()
@@ -5428,7 +5686,7 @@ mod tests {
         room.desk.close(id);
         assert_eq!(room.desk.reopen(), id);
         room.start(id);
-        assert_eq!(room.desk.offer(id).kind, OfferKind::Claude);
+        assert_eq!(room.desk.offer(id).kind, OfferKind::Talk);
     }
 
     #[test]

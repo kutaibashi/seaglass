@@ -8,7 +8,7 @@ Rectangle {
     required property Workspace workspace
     required property TerminalView view
     /// Claude Code runs here, whose older messages left the screen.
-    required property bool claude
+    required property bool talks
     readonly property bool hasKeyboard: field.activeFocus || asPattern.activeFocus || inAll.activeFocus || places.activeFocus
     /// Where the text begins.
     required property point corner
@@ -298,7 +298,7 @@ Rectangle {
         Item {
             width: parent.width
             height: 46
-            visible: bar.claude
+            visible: bar.talks
 
             Choice {
                 objectName: "findOlder"

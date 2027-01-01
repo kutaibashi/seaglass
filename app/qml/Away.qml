@@ -157,7 +157,7 @@ Rectangle {
         Choice {
             objectName: "awayRead"
             anchors.verticalCenter: parent.verticalCenter
-            visible: recent.claude && recent.said !== "" && away.width > 420
+            visible: recent.talks && recent.said !== "" && away.width > 420
             implicitHeight: 30
             focusPolicy: Qt.NoFocus
             text: qsTr("Read the reply")

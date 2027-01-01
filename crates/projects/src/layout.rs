@@ -48,10 +48,14 @@ pub struct Project {
 /// How many colours there are to choose from.
 pub const COLOURS: u8 = 6;
 
-/// A conversation with Claude Code that can go on.
+/// A conversation with an AI that can go on.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Conversation {
-    /// The folder of the account it belongs to.
+    /// The command of its program. Empty for Claude Code.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub assistant: String,
+    /// The folder where that keeps its things: with Claude Code, the one of the
+    /// account it belongs to.
     #[serde(with = "path")]
     pub account: PathBuf,
     /// The folder it is about.
@@ -84,8 +88,8 @@ pub struct Place {
     #[serde(default)]
     pub running: Option<String>,
     /// The conversation that runs, for the next time.
-    #[serde(default)]
-    pub claude: Option<Conversation>,
+    #[serde(default, rename = "claude")]
+    pub talk: Option<Conversation>,
 }
 
 /// How the window looked last.
@@ -459,7 +463,7 @@ impl Layout {
             start: folder.to_owned(),
             folder: folder.to_owned(),
             running: None,
-            claude: None,
+            talk: None,
         });
         match beside {
             Some(other) if self.session(other).is_some() => self.show_beside(id, other),
@@ -484,7 +488,7 @@ impl Layout {
             start: folder.to_owned(),
             folder: folder.to_owned(),
             running: None,
-            claude: None,
+            talk: None,
         });
         if self.focused.is_none() {
             self.show(id);
@@ -506,7 +510,7 @@ impl Layout {
             start: folder.to_owned(),
             folder: folder.to_owned(),
             running: None,
-            claude: None,
+            talk: None,
         });
         if self.focused.is_none() {
             self.show(id);
@@ -891,6 +895,24 @@ mod tests {
     }
 
     #[test]
+    fn a_conversation_from_before_is_one_with_claude() {
+        let saved = r#"{"account":"/home/me/.claude","folder":"/home/me","id":"x","topic":"y"}"#;
+        let talk: Conversation = serde_json::from_str(saved).expect("read");
+        assert_eq!(talk.assistant, "");
+        // An older version can read it, too.
+        assert_eq!(serde_json::to_string(&talk).expect("written"), saved);
+        let codex = Conversation {
+            assistant: "codex".into(),
+            ..talk
+        };
+        let written = serde_json::to_string(&codex).expect("written");
+        assert_eq!(
+            serde_json::from_str::<Conversation>(&written).expect("read"),
+            codex
+        );
+    }
+
+    #[test]
     fn a_folder_is_one_project_only() {
         let mut layout = Layout::default();
         let site = layout.add_project(Path::new("/w/موقعي"));
@@ -1177,7 +1199,7 @@ mod tests {
             start: "/".into(),
             folder: "/".into(),
             running: None,
-            claude: None,
+            talk: None,
         };
         let ids = |ids: &[u32]| ids.iter().copied().map(SessionId).collect::<Vec<_>>();
         let mut layout = Layout {

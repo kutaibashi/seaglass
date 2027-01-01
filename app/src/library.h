@@ -17,7 +17,7 @@
 #include "workspace.h"
 
 /// What the search finds: sessions and projects, actions, settings, what was saved,
-/// conversations of Claude Code, commands of earlier, and files of the project.
+/// conversations with AIs, commands of earlier, and files of the project.
 class Library : public QAbstractListModel
 {
     Q_OBJECT
@@ -119,7 +119,7 @@ Q_SIGNALS:
     /// The person wants to save a command.
     void keepingAsked(const QString &command);
     /// A conversation was chosen to be read. The session is 0 when none holds it.
-    void readingAsked(int session, const QString &account, const QString &conversation, const QString &folder);
+    void readingAsked(int session, const Talk &talk);
     /// A setting is to be changed, or to be shown among the others.
     void settingPressed(const QString &key);
     void settingAsked(const QString &key);
@@ -143,7 +143,7 @@ private:
         QString keys;
         /// As in `core::StateKind`, or -1.
         int state = -1;
-        /// The AI in a session.
+        /// The AI in a session or of a conversation.
         QString assistant;
         /// A server, or a session on one.
         bool onServer = false;
@@ -152,13 +152,15 @@ private:
         /// Of a session, a project or an act. Of a conversation, the session
         /// that holds it.
         int id = 0;
-        /// Of a conversation. Of something saved, its text.
+        /// Of a conversation, where its program keeps it. Of something saved, its text.
         QString account;
         /// Of a conversation or a project.
         QString folder;
         /// Of a command, how it ended: its code, or -1, and how many seconds it took.
         int code = -1;
         int took = 0;
+
+        Talk talk() const { return {assistant, account, key, folder}; }
 
         bool operator==(const Row &) const = default;
     };

@@ -184,7 +184,12 @@ impl Room {
     }
 
     fn list(&mut self) -> Option<CalledData> {
-        self.called.list(self.turn, &self.account(), CHAT);
+        let chat = TalkName {
+            assistant: "claude".into(),
+            home: self.account(),
+            id: CHAT.into(),
+        };
+        self.called.list(self.turn, &chat);
         self.answer()
     }
 
@@ -330,7 +335,7 @@ fn what_is_not_known_is_said_and_nothing_else_is_opened() {
     std::fs::write(room.file(7), asked(1, "x")).expect("written");
     assert!(!room.read(7).expect("an answer").known);
     room.turn = 2;
-    let name = CallName {
+    let name = TalkName {
         assistant: "codex".into(),
         home: "/".into(),
         id: "../../etc/passwd".into(),

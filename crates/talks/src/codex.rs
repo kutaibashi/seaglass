@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use claude::{Deed, seconds};
+use claude::{Deed, millis, seconds};
 use memchr::memmem;
 use serde_json::Value;
 
@@ -60,6 +60,14 @@ pub(crate) fn held_in(file: &Path) -> Option<(PathBuf, String)> {
     let mut above = file.ancestors();
     let sessions = above.find(|above| above.file_name().is_some_and(|name| name == "sessions"))?;
     Some((sessions.parent()?.to_owned(), id))
+}
+
+/// When the turn began that a line begins, in milliseconds.
+pub(crate) fn turn(line: &[u8]) -> Option<i64> {
+    memmem::find(line, br#""task_started""#)?;
+    let line: Value = serde_json::from_slice(line).ok()?;
+    let is_turn = line["type"] == "event_msg" && line["payload"]["type"] == "task_started";
+    millis(line["timestamp"].as_str().filter(|_| is_turn)?)
 }
 
 /// It lists them with the title it shows, by now. The last line about one counts.

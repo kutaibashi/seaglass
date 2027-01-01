@@ -548,6 +548,20 @@ bool Workspace::runsClaude(int session) const
     return row != m_panes.rows().end() && row->claude;
 }
 
+bool Workspace::talks(int session) const
+{
+    const auto row = std::ranges::find(m_panes.rows(), session, &RowsModel::Row::id);
+    return row != m_panes.rows().end() && row->talks;
+}
+
+QString Workspace::whyNoTalk(int session) const
+{
+    if (runsClaude(session))
+        return tr("Claude has not replied here yet.");
+    return talks(session) ? tr("The conversation with %1 is known once you have sent a message.").arg(speakerIn(session))
+                          : tr("This works for Claude Code, Codex and Antigravity. None of them has run in this session yet.");
+}
+
 QString Workspace::speakerIn(int session) const
 {
     const auto row = std::ranges::find(m_panes.rows(), session, &RowsModel::Row::id);
@@ -726,6 +740,7 @@ void Workspace::look()
             row.folder = pathOf(session.folder);
             row.name = toQt(session.name);
             row.claude = session.claude;
+            row.talks = session.talks;
             row.assistant = toQt(session.assistant);
             row.assistantName = toQt(session.assistant_name);
             if (session.has_profile)
@@ -817,7 +832,7 @@ void Workspace::look()
     QList<Earlier> earlier;
     for (const core::EarlierData &talk : view.earlier) {
         const auto project = std::ranges::find(view.projects, talk.project, &core::ProjectData::id);
-        earlier += {toQt(talk.account), toQt(talk.conversation), toQt(talk.folder), fromItsSide(toQt(talk.title)), sinceWords(talk.minutes),
+        earlier += {Talk::of(talk.name, talk.folder), fromItsSide(toQt(talk.title)), sinceWords(talk.minutes),
                     project == view.projects.end() ? 0 : project->colour, callCountsOf(talk.calls)};
     }
     if (earlier != m_earlier) {
@@ -971,16 +986,14 @@ bool Workspace::animates()
     return file.isEmpty() || desktop.value(QStringLiteral("KDE/AnimationDurationFactor"), 1.0).toDouble() > 0;
 }
 
-void Workspace::resume(const QString &account, const QString &conversation, const QString &folder)
+void Workspace::resume(const Talk &talk)
 {
-    const QByteArray from = account.toUtf8();
-    const QByteArray which = conversation.toUtf8();
-    const QByteArray where = folder.toUtf8();
-    m_desk->resume(toRust(from), toRust(which), toRust(where));
+    const QByteArray where = talk.folder.toUtf8();
+    m_desk->resume(talk.name(), toRust(where));
     look();
 }
 
-bool Workspace::goOn(const core::CallName &call, const QString &folder, const QString &instead)
+bool Workspace::goOn(const core::TalkName &call, const QString &folder, const QString &instead)
 {
     const quint32 session = m_desk->go_on(call, toRust(folder.toUtf8()), toRust(instead.toUtf8()));
     look();
@@ -1280,7 +1293,7 @@ QString Workspace::workFolder(int session) const
     if (pane == panes.end())
         return {};
     const core::ConversationData talk = m_desk->conversation(number(session));
-    return pane->claude && !talk.folder.empty() ? pathOf(talk.folder) : pane->folder;
+    return pane->talks && !talk.folder.empty() ? pathOf(talk.folder) : pane->folder;
 }
 
 QStringList Workspace::accounts()

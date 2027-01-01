@@ -23,20 +23,20 @@ class Recent : public QObject
     Q_PROPERTY(Workspace *workspace MEMBER m_workspace NOTIFY workspaceChanged REQUIRED)
     /// The one it is about now, or 0.
     Q_PROPERTY(int session READ session NOTIFY changed)
-    /// What the person said last, and the end of what Claude said.
+    /// What the person said last, and the end of what the AI said.
     Q_PROPERTY(QString asked READ asked NOTIFY changed)
     Q_PROPERTY(QString said READ said NOTIFY changed)
     /// The last lines, where there is no conversation.
     Q_PROPERTY(QStringList lines READ lines NOTIFY changed)
-    /// Since the person left: how long that was, what happened, how many files
-    /// Claude wrote to and how many commands it ran.
+    /// Since the person left: how long that was, what happened, how many files the AI
+    /// wrote to and how many commands it ran.
     Q_PROPERTY(QString away READ away NOTIFY changed)
     Q_PROPERTY(QString event READ event NOTIFY changed)
     /// It asks something, or it failed.
     Q_PROPERTY(bool asks READ asks NOTIFY changed)
     Q_PROPERTY(bool failed READ failed NOTIFY changed)
-    /// It was Claude, not a command.
-    Q_PROPERTY(bool claude READ claude NOTIFY changed)
+    /// It was an AI whose words can be read, not a command.
+    Q_PROPERTY(bool talks READ talks NOTIFY changed)
     Q_PROPERTY(int files READ files NOTIFY changed)
     Q_PROPERTY(int commands READ commands NOTIFY changed)
     /// An address that holds all of the picture, or empty.
@@ -58,7 +58,7 @@ public:
     QString event() const { return m_event; }
     bool asks() const { return m_asks; }
     bool failed() const { return m_failed; }
-    bool claude() const { return m_claude; }
+    bool talks() const { return m_talks; }
     int files() const { return m_files; }
     int commands() const { return m_commands; }
     QString picture() const { return m_picture; }
@@ -68,7 +68,7 @@ public:
     /// Tells what a session is about.
     Q_INVOKABLE void look(int session);
     /// Tells what a conversation is about that no session holds.
-    Q_INVOKABLE void read(const QString &account, const QString &conversation);
+    Q_INVOKABLE void read(const Talk &talk);
     /// Lists what the person said in the conversation there. What is known of it
     /// stays until the answer comes.
     Q_INVOKABLE void list(int session);
@@ -113,5 +113,5 @@ private:
     int m_commands = 0;
     bool m_asks = false;
     bool m_failed = false;
-    bool m_claude = false;
+    bool m_talks = false;
 };

@@ -25,7 +25,7 @@ void Awake::setWorkspace(Workspace *workspace)
 void Awake::look()
 {
     const auto works = [](const RowsModel::Row &row) {
-        return row.claude && row.state == static_cast<int>(core::StateKind::Working);
+        return (row.claude || !row.assistant.isEmpty()) && row.state == static_cast<int>(core::StateKind::Working);
     };
     m_wanted = m_workspace && m_workspace->stayAwake() && std::ranges::any_of(m_workspace->panes()->rows(), works);
     if (!m_wanted)

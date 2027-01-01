@@ -56,11 +56,11 @@ Window {
         calls.showFor(session);
     }
     /// The same for a conversation that is not open. It stays closed.
-    function showEarlierCalls(account: string, conversation: string) {
+    function showEarlierCalls(talk: talk) {
         settings.close();
         peeking = false;
         clearFor(calls);
-        calls.showTalk(account, conversation);
+        calls.showTalk(talk);
     }
     /// Does what neither the workspace nor a session does alone.
     function perform(act: int) {
@@ -626,9 +626,9 @@ Window {
                 searching: palette.visible
                 onTyped: words => palette.look(words)
                 onProjectWanted: folders.open()
-                onReadingAsked: (session, account, conversation, folder) => {
+                onReadingAsked: (session, talk) => {
                     window.clearFor(reading);
-                    reading.showTalk(session, account, conversation, folder);
+                    reading.showTalk(session, talk);
                 }
                 asked: question.visible || claudeStart.visible || command.visible || helper.visible || palette.visible || settings.opened || (side.visible && !side.beside)
                 onCloseRequested: session => window.closeSession(session)
@@ -726,7 +726,7 @@ Window {
                 onCloseRequested: session => window.closeSession(session)
                 onFolderWanted: folders.open()
                 onCallsWanted: session => window.showCalls(session)
-                onEarlierCallsWanted: (account, conversation) => window.showEarlierCalls(account, conversation)
+                onEarlierCallsWanted: talk => window.showEarlierCalls(talk)
                 onConversationsWanted: {
                     window.peeking = false;
                     settings.close();
@@ -818,9 +818,9 @@ Window {
             onBlanksAsked: line => command.fill(line)
             onKeepingAsked: line => command.keep(line)
             onMessageAsked: words => stage.write(workspace.focused, words)
-            onReadingAsked: (session, account, conversation, folder) => {
+            onReadingAsked: (session, talk) => {
                 window.clearFor(reading);
-                reading.showTalk(session, account, conversation, folder);
+                reading.showTalk(session, talk);
             }
             onAsked: act => {
                 // Some acts are those of the session, the others of the window.

@@ -44,6 +44,8 @@ public:
         bool folded = false;
         int count = 0;
         bool claude = false;
+        /// An AI whose conversations can be read.
+        bool talks = false;
         /// The AI in it: the command that starts it, how it is called, and its
         /// profile in words, or empty.
         QString assistant;

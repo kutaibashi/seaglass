@@ -18,7 +18,7 @@ pub use claude::{Deed, Done, LastWords, Latest, Message, Reply, Saved, Step};
 
 pub use claude_code::who_wrote;
 pub use reader::{Part, Reader, began, read_from, there};
-pub use told::{done_since, last_words, messages, replies};
+pub use told::{done_since, first_asked, last_words, messages, replies, turns};
 
 /// Which conversation: whose, where that program keeps its things, and its name.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -142,6 +142,16 @@ pub fn held_in(assistant: Assistant, file: &Path) -> Option<(PathBuf, String)> {
     match assistant {
         Assistant::Codex => codex::held_in(file),
         Assistant::Antigravity => antigravity::held_in(file),
+        _ => None,
+    }
+}
+
+/// The conversation that is in front in a program, by the files it holds open. It may
+/// keep others open from before. Only Antigravity tells it like this.
+#[must_use]
+pub fn in_front(assistant: Assistant, held: &[PathBuf]) -> Option<(PathBuf, String)> {
+    match assistant {
+        Assistant::Antigravity => held.iter().find_map(|file| antigravity::in_front(file)),
         _ => None,
     }
 }

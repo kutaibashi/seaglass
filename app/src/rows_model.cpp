@@ -15,6 +15,7 @@ enum Role {
     StateRole,
     WordRole,
     ClaudeRole,
+    TalksRole,
     AssistantRole,
     AssistantNameRole,
     ProfileRole,
@@ -78,6 +79,8 @@ QVariant RowsModel::data(const QModelIndex &index, int role) const
         return row.word;
     case ClaudeRole:
         return row.claude;
+    case TalksRole:
+        return row.talks;
     case AssistantRole:
         return row.assistant;
     case AssistantNameRole:
@@ -145,6 +148,7 @@ QHash<int, QByteArray> RowsModel::roleNames() const
         {StateRole, "state_"},
         {WordRole, "word"},
         {ClaudeRole, "claude"},
+        {TalksRole, "talks"},
         {AssistantRole, "assistant"},
         {AssistantNameRole, "assistantName"},
         {ProfileRole, "profile"},

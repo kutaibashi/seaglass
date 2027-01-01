@@ -362,6 +362,7 @@ struct News {
     /// Since when one runs.
     running_since: Option<Instant>,
     status: Option<Report>,
+    worked: Option<SystemTime>,
     title: String,
     /// Everything that happened before is on the screen.
     back: bool,
@@ -737,6 +738,13 @@ impl Session {
     #[must_use]
     pub fn status(&self) -> Option<Report> {
         self.shared.news().status.clone()
+    }
+
+    /// When the program last said that it begins to work. Nothing when that was
+    /// before this window came.
+    #[must_use]
+    pub fn worked(&self) -> Option<SystemTime> {
+        self.shared.news().worked
     }
 
     /// What the program calls itself, on one line. Never trust or run it.
@@ -1810,7 +1818,13 @@ impl<'a> Engine<'a> {
         let (time, now) = self.now();
         let on_screen = self.past.is_none_or(|past| !past.marks);
         let mut frames = self.frames.borrow_mut();
+        let worked = frames.records.works();
         frames.records.apply(signal);
+        if matches!(signal, Signal::Reset | Signal::CommandStarted(_)) {
+            self.shared.news().worked = None;
+        } else if !worked && frames.records.works() && self.past.is_none() {
+            self.shared.news().worked = Some(time);
+        }
         match signal {
             Signal::StatusQuery if self.past.is_some() => {}
             Signal::StatusQuery => self.device.type_in(STATUS_ANSWER.to_vec()),

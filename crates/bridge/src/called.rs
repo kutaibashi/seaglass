@@ -15,7 +15,7 @@ use talks::{Did, Name, Piece, Reader, Talk, Words};
 
 use crate::desk::plain;
 use crate::ffi::{
-    CallData, CallName, CallState, CalledData, CountData, GroupData, PieceData, PieceKind,
+    CallData, CallState, CalledData, CountData, GroupData, PieceData, PieceKind, TalkName,
     WordsKind,
 };
 use crate::post::{Receiver, Sender, post};
@@ -65,15 +65,14 @@ pub(crate) fn open_called(data: &str) -> std::io::Result<Box<Called>> {
 }
 
 impl Called {
-    /// Asks for the calls of a chat of Claude Code. Nothing comes back when the
-    /// last answer still holds.
-    pub(crate) fn list(&self, turn: u32, account: &str, conversation: &str) {
-        let name = Name::new(Assistant::Claude, account.into(), conversation);
-        self.wish(turn, name.map(What::List));
+    /// Asks for the calls of a chat. Nothing comes back when the last answer still
+    /// holds.
+    pub(crate) fn list(&self, turn: u32, name: &TalkName) {
+        self.wish(turn, name_of(name).map(What::List));
     }
 
     /// The same for one conversation that was called.
-    pub(crate) fn read(&self, turn: u32, name: &CallName) {
+    pub(crate) fn read(&self, turn: u32, name: &TalkName) {
         self.wish(turn, name_of(name).map(What::Talk));
     }
 
@@ -92,13 +91,13 @@ impl Called {
 }
 
 /// The conversation that the window means.
-pub(crate) fn name_of(name: &CallName) -> Option<Name> {
+pub(crate) fn name_of(name: &TalkName) -> Option<Name> {
     let assistant = Assistant::of_command(&name.assistant)?;
     Name::new(assistant, PathBuf::from(&name.home), &name.id)
 }
 
-fn data_of(name: &Name) -> CallName {
-    CallName {
+pub(crate) fn data_of(name: &Name) -> TalkName {
+    TalkName {
         assistant: name.assistant.command().to_owned(),
         home: name.home.to_string_lossy().into_owned(),
         id: name.id.clone(),

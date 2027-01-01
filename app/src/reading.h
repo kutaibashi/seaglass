@@ -42,6 +42,8 @@ class Reading : public QObject
     Q_PROPERTY(double start MEMBER m_start NOTIFY turned)
     /// The file on the page, or empty for replies.
     Q_PROPERTY(QString file READ file NOTIFY opened)
+    /// What is read, unless that is a file.
+    Q_PROPERTY(Talk talk MEMBER m_talk NOTIFY opened)
     Q_PROPERTY(Reading::State state READ state NOTIFY changed)
     Q_PROPERTY(QString question READ question NOTIFY changed)
     Q_PROPERTY(QString time READ time NOTIFY changed)
@@ -109,8 +111,7 @@ public:
     Q_INVOKABLE bool openAt(int session, double place);
     /// Opens any conversation beside a session. `session` is the one that holds
     /// the conversation, or 0.
-    Q_INVOKABLE void openTalk(int host, int session, const QString &account, const QString &conversation,
-                              const QString &folder);
+    Q_INVOKABLE void openTalk(int host, int session, const Talk &talk);
     /// Opens a Markdown file beside a session.
     Q_INVOKABLE void openFile(int host, const QUrl &file);
     /// Opens the file on the page in the editor.
@@ -163,7 +164,7 @@ private:
     struct Before
     {
         int session = 0;
-        core::ConversationData talk;
+        Talk talk;
         QString file;
         quint64 place = 0;
         quint32 most = 2;
@@ -172,7 +173,7 @@ private:
 
     QTextDocument *text() const;
     bool holdsSelection() const { return m_from < m_to; }
-    void begin(int host, int session, const core::ConversationData &talk, const QString &file = {});
+    void begin(int host, int session, const Talk &talk, const QString &file = {});
     void back();
     void open(const QUrl &address, int line);
     void forget();
@@ -202,8 +203,7 @@ private:
     int m_host = 0;
     /// The session whose conversation it follows, or 0.
     int m_session = 0;
-    QString m_account;
-    QString m_conversation;
+    Talk m_talk;
     QString m_folder;
     QString m_file;
     std::vector<Before> m_before;

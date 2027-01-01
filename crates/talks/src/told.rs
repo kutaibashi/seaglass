@@ -1,13 +1,20 @@
 //! What is asked about a conversation, whatever program holds it.
 
-use std::io;
+use std::fs::File;
+use std::io::{self, BufReader, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use assistants::Assistant;
-use claude::{Deed, Done, LastWords, Latest, Message, Reply, Step};
+use claude::{Deed, Done, LastWords, Latest, Message, Reply, Step, lines_in};
 
-use crate::reader::{after, there};
-use crate::{Did, Name, Piece, Reader, Talk};
+use crate::reader::{after, is_packed, read_from, there};
+use crate::{Did, Name, Piece, Reader, Talk, antigravity, codex};
+
+/// How much of the end of a record is looked at first for its last turns.
+const FIRST_LOOK: u64 = 256 * 1024;
+/// So much of a record is read at once for what stands near its beginning, and so
+/// often at most.
+const BEGINNING: (u64, usize) = (256 * 1024, 32);
 
 /// The last replies, the newest first.
 ///
@@ -68,6 +75,67 @@ pub fn done_since(name: &Name, file: &Path, begin: u64) -> io::Result<Done> {
     }
     let file = there(file).ok_or(io::ErrorKind::NotFound)?;
     Ok(after(name.assistant, &file, begin, u64::MAX)?.0.done())
+}
+
+/// What it was asked first.
+///
+/// # Errors
+///
+/// When the record can't be read.
+pub fn first_asked(name: &Name, file: &Path) -> io::Result<Option<String>> {
+    if name.assistant == Assistant::Claude {
+        return claude::first_message(file);
+    }
+    let (part, often) = BEGINNING;
+    let mut read = 0;
+    for _ in 0..often {
+        let more = read_from(name, file, read, part)?;
+        let asked = more.pieces.into_iter().find_map(|piece| match piece {
+            Piece::Asked(words) => Some(words.text),
+            _ => None,
+        });
+        if asked.is_some() || more.read == read {
+            return Ok(asked);
+        }
+        read = more.read;
+    }
+    Ok(None)
+}
+
+/// When turns began in a conversation that goes on, in milliseconds since 1970, not
+/// older than `since`. Claude Code tells otherwise which one it has.
+///
+/// # Errors
+///
+/// When the record can't be read.
+pub fn turns(name: &Name, file: &Path, since: i64) -> io::Result<Vec<i64>> {
+    let turn = match name.assistant {
+        Assistant::Codex => codex::turn,
+        Assistant::Antigravity => antigravity::turn,
+        _ => return Ok(Vec::new()),
+    };
+    if is_packed(file) {
+        // Nobody writes there any more.
+        return Ok(Vec::new());
+    }
+    let size = std::fs::metadata(file)?.len();
+    let mut look = FIRST_LOOK;
+    loop {
+        let begin = size.saturating_sub(look);
+        let mut opened = File::open(file)?;
+        opened.seek(SeekFrom::Start(begin))?;
+        let mut found = Vec::new();
+        // A line that has lost its beginning can't be read, and is passed over.
+        lines_in(BufReader::new(opened), begin, |line, _| {
+            found.extend(turn(line));
+            true
+        })?;
+        if begin == 0 || found.iter().any(|at| *at < since) {
+            found.retain(|at| *at >= since);
+            return Ok(found);
+        }
+        look *= 8;
+    }
 }
 
 fn whole(name: &Name, file: &Path) -> io::Result<Talk> {
@@ -290,7 +358,7 @@ mod tests {
         room.ask("Yes");
         room.run("npm test");
         let first = pair("Why is it slow?", "It reads twice.\n\nShall I change it?");
-        assert_eq!(room.replies(5), [first.clone()]);
+        assert_eq!(room.replies(5), std::slice::from_ref(&first));
         room.say("It is done.");
         let second = pair("Yes", "It is done.");
         assert_eq!(room.replies(5), [second.clone(), first]);
@@ -387,6 +455,30 @@ mod tests {
         // Without numbers, the last ones hold.
         room.line("event_msg", r#"{"type":"token_count","info":null}"#);
         assert_eq!(full(&room), Some(100));
+    }
+
+    #[test]
+    fn turns_are_told_by_the_moment_they_began() {
+        let mut room = Room::new();
+        room.line("event_msg", r#"{"type":"task_started"}"#);
+        room.ask(r#"It says \"task_started\""#);
+        // So much comes between that one look at the end is not enough.
+        let much = format!(r#"{{"output":"{}"}}"#, "x".repeat(300_000));
+        room.line("response_item", &much);
+        room.line("event_msg", r#"{"type":"task_started"}"#);
+        room.line("response_item", &much);
+        let turns = |since: i64| turns(&room.name(), &room.file(), since).expect("read");
+        let (one, two) = (1_798_797_601_000, 1_798_797_604_000);
+        assert_eq!(turns(0), [one, two]);
+        assert_eq!(turns(one + 1), [two]);
+        assert!(turns(two + 1).is_empty());
+        let first = first_asked(&room.name(), &room.file()).expect("read");
+        assert_eq!(first.as_deref(), Some(r#"It says "task_started""#));
+        let empty = Room::new();
+        assert_eq!(
+            first_asked(&empty.name(), &empty.file()).expect("read"),
+            None
+        );
     }
 
     #[test]

@@ -104,7 +104,7 @@ bool Reading::openFor(int session)
     if (!talk.known)
         return false;
     m_before.clear();
-    begin(session, session, talk);
+    begin(session, session, Talk::of(talk.name, talk.folder));
     return true;
 }
 
@@ -116,10 +116,10 @@ bool Reading::openAt(int session, double place)
     return true;
 }
 
-void Reading::openTalk(int host, int session, const QString &account, const QString &conversation, const QString &folder)
+void Reading::openTalk(int host, int session, const Talk &talk)
 {
     m_before.clear();
-    begin(host, session, {true, account.toStdString(), conversation.toStdString(), folder.toStdString()});
+    begin(host, session, talk);
 }
 
 void Reading::openFile(int host, const QUrl &file)
@@ -127,9 +127,7 @@ void Reading::openFile(int host, const QUrl &file)
     if (!m_open)
         m_before.clear();
     else if (m_file != file.toLocalFile())
-        m_before.push_back({m_session,
-                            {true, m_account.toStdString(), m_conversation.toStdString(), m_folder.toStdString()},
-                            m_file, m_place, m_most, m_position});
+        m_before.push_back({m_session, m_talk, m_file, m_place, m_most, m_position});
     begin(host, 0, {}, file.toLocalFile());
 }
 
@@ -155,7 +153,7 @@ void Reading::edit() const
         openPlace(QUrl::fromLocalFile(m_file), 0, m_workspace->editor());
 }
 
-void Reading::begin(int host, int session, const core::ConversationData &talk, const QString &file)
+void Reading::begin(int host, int session, const Talk &talk, const QString &file)
 {
     if (!m_reader) {
         try {
@@ -172,9 +170,8 @@ void Reading::begin(int host, int session, const core::ConversationData &talk, c
     ++m_turn;
     m_host = host;
     m_session = session;
-    m_account = toQt(talk.account);
-    m_conversation = toQt(talk.conversation);
-    m_folder = file.isEmpty() ? pathOf(talk.folder) : QFileInfo(file).absolutePath();
+    m_talk = talk;
+    m_folder = file.isEmpty() ? talk.folder : QFileInfo(file).absolutePath();
     m_file = file;
     m_open = true;
     ask();
@@ -223,8 +220,8 @@ void Reading::look()
     if (m_session > 0) {
         // Another conversation may have begun there.
         const core::ConversationData talk = m_workspace->desk().conversation(static_cast<quint32>(m_session));
-        if (talk.known && toQt(talk.conversation) != m_conversation)
-            return begin(m_host, m_session, talk);
+        if (const Talk now = Talk::of(talk.name, talk.folder); talk.known && !now.is(m_talk))
+            return begin(m_host, m_session, now);
     }
     ask();
 }
@@ -234,7 +231,7 @@ void Reading::ask()
     if (!m_open || !m_reader)
         return;
     if (m_file.isEmpty())
-        (*m_reader)->read(m_turn, toRust(m_account.toUtf8()), toRust(m_conversation.toUtf8()), m_most);
+        (*m_reader)->read(m_turn, m_talk.name(), m_most);
     else
         (*m_reader)->read_file(m_turn, toRust(m_file.toUtf8()));
 }

@@ -8,10 +8,11 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use claude::{Reply, file_of, replies};
+use talks::{Name, Reply, replies};
 
+use crate::called::name_of;
 use crate::desk::plain;
-use crate::ffi::{ReadData, ReplyData};
+use crate::ffi::{ReadData, ReplyData, TalkName};
 use crate::post::{Receiver, Sender, post};
 
 /// Of the message above a reply.
@@ -22,11 +23,7 @@ const LONGEST_FILE: u64 = 1_000_000;
 
 #[derive(PartialEq, Eq)]
 enum What {
-    Talk {
-        account: PathBuf,
-        conversation: String,
-        most: usize,
-    },
+    Talk { name: Option<Name>, most: usize },
     File(PathBuf),
 }
 
@@ -68,10 +65,16 @@ fn work(wished: &mpsc::Receiver<Wish>, answers: &Sender<ReadData>) {
         let begin = Instant::now();
         let file = stamp.as_ref().map(|(file, ..)| &**file);
         let (read, most) = match &wish.what {
-            What::Talk { most, .. } => (file.and_then(|file| replies(file, *most).ok()), *most),
+            What::Talk { name, most } => {
+                let read = name.as_ref().zip(file);
+                (
+                    read.and_then(|(name, file)| replies(name, file, *most).ok()),
+                    *most,
+                )
+            }
             What::File(_) => (file.and_then(whole), usize::MAX),
         };
-        // While Claude works in a long conversation, it must not read all the time.
+        // While an AI works in a long conversation, it must not read all the time.
         rests_until = Instant::now() + begin.elapsed() * 9;
         answers.send(ReadData {
             fresh: true,
@@ -86,11 +89,7 @@ fn work(wished: &mpsc::Receiver<Wish>, answers: &Sender<ReadData>) {
 
 fn stamp(wish: &Wish) -> Option<Stamp> {
     let file = match &wish.what {
-        What::Talk {
-            account,
-            conversation,
-            ..
-        } => file_of(account, conversation)?,
+        What::Talk { name, .. } => name.as_ref()?.file()?,
         What::File(file) => file.clone(),
     };
     let facts = std::fs::metadata(&file).ok()?;
@@ -138,10 +137,9 @@ fn data(reply: Reply) -> ReplyData {
 impl Reader {
     /// Asks for the newest replies. Nothing comes back when the last answer
     /// still holds.
-    pub(crate) fn read(&self, turn: u32, account: &str, conversation: &str, most: u32) {
+    pub(crate) fn read(&self, turn: u32, name: &TalkName, most: u32) {
         let what = What::Talk {
-            account: account.into(),
-            conversation: conversation.to_owned(),
+            name: name_of(name),
             most: most as usize,
         };
         self.wish(Wish { turn, what });
@@ -216,8 +214,12 @@ mod tests {
         }
 
         fn ask(&self, most: u32) {
-            let account = self.account.path().to_string_lossy();
-            self.reader.read(self.turn, &account, ID, most);
+            let name = TalkName {
+                assistant: "claude".into(),
+                home: self.account.path().to_string_lossy().into(),
+                id: ID.into(),
+            };
+            self.reader.read(self.turn, &name, most);
         }
 
         /// The answer, if one comes soon.

@@ -116,9 +116,9 @@ bool wasSaved(const Desk &desk, int id, const QString &message)
     const core::ConversationData talk = desk.workspace->desk().conversation(static_cast<quint32>(id));
     const auto text = [](const rust::String &of) { return QString::fromUtf8(of.data(), static_cast<qsizetype>(of.size())); };
     const QString saved = u' ' + message;
-    QDir projects(text(talk.account) + QStringLiteral("/projects"));
+    QDir projects(text(talk.name.home) + QStringLiteral("/projects"));
     for (const QString &project : projects.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
-        QFile file(projects.filePath(project) + u'/' + text(talk.conversation) + QStringLiteral(".jsonl"));
+        QFile file(projects.filePath(project) + u'/' + text(talk.name.id) + QStringLiteral(".jsonl"));
         if (!file.open(QFile::ReadOnly))
             continue;
         while (!file.atEnd()) {

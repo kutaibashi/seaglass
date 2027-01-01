@@ -5,7 +5,7 @@ use std::fs::{File, OpenOptions, TryLockError};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
@@ -15,6 +15,8 @@ use crate::layout::{Layout, SessionId};
 const VERSION: u32 = 1;
 /// Output is kept this long.
 const KEPT: Duration = Duration::from_secs(14 * 24 * 60 * 60);
+/// The longest that a program takes to let go of what it had from us as it began.
+const STARTING: Duration = Duration::from_millis(50);
 /// No session shows more old output than this many bytes.
 const MOST: u64 = 512 * 1024;
 
@@ -439,7 +441,21 @@ impl Store {
 #[must_use]
 pub fn is_open(folder: &Path) -> bool {
     let lock = File::open(folder.join("lock"));
-    lock.is_ok_and(|lock| matches!(lock.try_lock(), Err(TryLockError::WouldBlock)))
+    lock.is_ok_and(|lock| matches!(taken(&lock), Err(TryLockError::WouldBlock)))
+}
+
+/// Takes the lock. A program that is being started holds it too, for some
+/// milliseconds, until it has begun. So another one counts only if it stays.
+fn taken(lock: &File) -> Result<(), TryLockError> {
+    let begin = Instant::now();
+    loop {
+        match lock.try_lock() {
+            Err(TryLockError::WouldBlock) if begin.elapsed() < STARTING => {
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            taken => return taken,
+        }
+    }
 }
 
 /// The lock on a folder, or `None` when another program holds it.
@@ -449,7 +465,7 @@ fn lock(folder: &Path) -> std::io::Result<Option<File>> {
     #[cfg(unix)]
     std::fs::set_permissions(folder, std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
     let lock = private_file().open(folder.join("lock"))?;
-    match lock.try_lock() {
+    match taken(&lock) {
         Ok(()) => Ok(Some(lock)),
         Err(TryLockError::WouldBlock) => Ok(None),
         Err(TryLockError::Error(error)) => Err(error),

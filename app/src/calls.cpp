@@ -176,16 +176,16 @@ bool Calls::openFor(int session, int host)
     const core::ConversationData talk = m_workspace->desk().conversation(static_cast<quint32>(session));
     if (!talk.known)
         return false;
-    begin(host, session, toQt(talk.account), toQt(talk.conversation));
+    begin(host, session, Talk::of(talk.name, talk.folder));
     return true;
 }
 
-void Calls::openTalk(int host, const QString &account, const QString &conversation)
+void Calls::openTalk(int host, const Talk &talk)
 {
-    begin(host, 0, account, conversation);
+    begin(host, 0, talk);
 }
 
-void Calls::begin(int host, int session, const QString &account, const QString &conversation)
+void Calls::begin(int host, int session, const Talk &talk)
 {
     if (!m_called) {
         const QString data = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/seaglass");
@@ -198,11 +198,10 @@ void Calls::begin(int host, int session, const QString &account, const QString &
             return;
         }
     }
-    if (account != m_account || conversation != m_conversation) {
-        m_account = account;
-        m_conversation = conversation;
+    const bool isOther = !talk.is(m_of);
+    m_of = talk;
+    if (isOther)
         forget();
-    }
     m_host = host;
     m_session = session;
     m_path.clear();
@@ -269,8 +268,8 @@ void Calls::look()
     if (m_session > 0 && m_path.empty()) {
         // Another conversation may have begun there.
         const core::ConversationData talk = m_workspace->desk().conversation(static_cast<quint32>(m_session));
-        if (talk.known && toQt(talk.conversation) != m_conversation)
-            return begin(m_host, m_session, toQt(talk.account), toQt(talk.conversation));
+        if (const Talk now = Talk::of(talk.name, talk.folder); talk.known && !now.is(m_of))
+            return begin(m_host, m_session, now);
     }
     ask();
     // A clock runs on without news.
@@ -285,7 +284,7 @@ void Calls::ask()
     if (!m_open || !m_called || !m_follows)
         return;
     if (m_path.empty())
-        (*m_called)->list(m_turn, toRust(m_account.toUtf8()), toRust(m_conversation.toUtf8()));
+        (*m_called)->list(m_turn, m_of.name());
     else
         (*m_called)->read(m_turn, m_path.back().call);
 }

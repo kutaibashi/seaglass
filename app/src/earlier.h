@@ -5,15 +5,14 @@
 #include <QtQml/qqmlregistration.h>
 
 #include "call_count.h"
+#include "talk.h"
 
 /// A conversation that is not open now.
 struct Earlier
 {
     Q_GADGET
     QML_VALUE_TYPE(earlier)
-    Q_PROPERTY(QString account MEMBER account)
-    Q_PROPERTY(QString conversation MEMBER conversation)
-    Q_PROPERTY(QString folder MEMBER folder)
+    Q_PROPERTY(Talk talk MEMBER talk)
     Q_PROPERTY(QString title MEMBER title)
     /// How long ago somebody said something there, in words.
     Q_PROPERTY(QString since MEMBER since)
@@ -23,9 +22,7 @@ struct Earlier
     Q_PROPERTY(QList<CallCount> calls MEMBER calls)
 
 public:
-    QString account;
-    QString conversation;
-    QString folder;
+    Talk talk;
     QString title;
     QString since;
     int colour = 0;

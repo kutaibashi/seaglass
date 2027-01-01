@@ -17,7 +17,7 @@ Rectangle {
     /// The person types, which is a search here.
     signal typed(string words)
     signal projectWanted
-    signal readingAsked(int session, string account, string conversation, string folder)
+    signal readingAsked(int session, talk talk)
 
     /// Everything the keyboard reaches, in order.
     function stops(): var {
@@ -55,7 +55,7 @@ Rectangle {
         begins: true
         open: first.visible && !first.covered
         accent: Look.text
-        onReadingAsked: (session, account, conversation, folder) => first.readingAsked(session, account, conversation, folder)
+        onReadingAsked: (session, talk) => first.readingAsked(session, talk)
     }
 
     /// The rows of one kind below their heading.

@@ -1360,7 +1360,7 @@ Item {
                             activeFocusOnTab: false
                             text: qsTr("Clear…")
                             Accessible.name: qsTr("Clear the search…")
-                            onClicked: panel.asked(() => qsTr("The search forgets all commands. Conversations stay, because Claude Code keeps them itself."), () => qsTr("Forget the commands"), () => panel.workspace.clearSearch())
+                            onClicked: panel.asked(() => qsTr("The search forgets all commands. Conversations stay, because the AIs keep them themselves."), () => qsTr("Forget the commands"), () => panel.workspace.clearSearch())
                         }
                     }
                 }
@@ -1408,7 +1408,7 @@ Item {
                     Toggle {
                         key: "awake"
                         picture: "awake"
-                        text: qsTr("Stay awake while Claude works")
+                        text: qsTr("Stay awake while an AI works")
                         note: qsTr("The computer does not go to sleep by itself during a reply")
                         on: panel.workspace.stayAwake
                         onTurned: panel.change("stay_awake", !on)

@@ -330,7 +330,8 @@ int main(int argc, char *argv[])
         const QByteArray reply = told(Reply).replace('"', "\\\"").replace('\n', "\\n");
         const char *id = "00000000-0000-4000-8000-000000000009";
         saveTalk(home, ".claude", id, home.path("home").toUtf8(), told("أسماء الملفات تظهر مقلوبة داخل الفقرات العربية. أصلحها من فضلك."), reply);
-        QMetaObject::invokeMethod(desk.item("reading"), "showTalk", 0, home.path("home/.claude"), QString::fromLatin1(id), home.path("home"));
+        QMetaObject::invokeMethod(desk.item("reading"), "showTalk", 0,
+                                  Talk{QStringLiteral("claude"), home.path("home/.claude"), QString::fromLatin1(id), home.path("home")});
     }
     if (wishes.contains(QStringLiteral("calls")) || wishes.contains(QStringLiteral("call"))) {
         desk.press(30, Both);

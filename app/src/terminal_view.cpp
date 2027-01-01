@@ -328,7 +328,7 @@ void TerminalView::lookForOffer()
     if (m_workspace) {
         const core::Offer known = m_workspace->desk().offer(static_cast<quint32>(m_id));
         switch (known.kind) {
-        case core::OfferKind::Claude:
+        case core::OfferKind::Talk:
             offer = Offer::Conversation;
             break;
         case core::OfferKind::Command:
@@ -875,7 +875,7 @@ bool TerminalView::act(core::ActKind act, const core::KeyPress &press)
             (*m_session)->go_to_command(act == core::ActKind::CommandBefore ? -1 : 1);
         return true;
     case core::ActKind::CopyOutput:
-        if (m_claude)
+        if (m_claude || (m_workspace && m_workspace->talks(m_id)))
             askForReply();
         else if (m_session)
             (*m_session)->copy_output();
@@ -926,7 +926,7 @@ void TerminalView::askForReply()
         return;
     const core::ConversationData talk = m_workspace->desk().conversation(static_cast<quint32>(m_id));
     if (!talk.known) {
-        Q_EMIT told(tr("Claude has not replied here yet."));
+        Q_EMIT told(m_workspace->whyNoTalk(m_id));
         return;
     }
     if (!m_reader) {
@@ -939,7 +939,7 @@ void TerminalView::askForReply()
         m_readerWake = std::make_unique<QSocketNotifier>((*m_reader)->wake_fd(), QSocketNotifier::Read);
         connect(m_readerWake.get(), &QSocketNotifier::activated, this, &TerminalView::takeReply);
     }
-    (*m_reader)->read(++m_turn, talk.account, talk.conversation, 1);
+    (*m_reader)->read(++m_turn, talk.name, 1);
 }
 
 void TerminalView::takeReply()
@@ -948,11 +948,11 @@ void TerminalView::takeReply()
     if (!read.fresh || read.turn != m_turn)
         return;
     if (read.replies.empty()) {
-        Q_EMIT told(tr("Claude has not replied here yet."));
+        Q_EMIT told(tr("%1 has not replied here yet.").arg(m_workspace->speakerIn(m_id)));
         return;
     }
     putOnClipboard(toQt(read.replies.front().text));
-    Q_EMIT told(tr("Claude's last reply is copied."));
+    Q_EMIT told(tr("%1's last reply is copied.").arg(m_workspace->speakerIn(m_id)));
 }
 
 void TerminalView::scrollTo(int row)

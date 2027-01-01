@@ -54,6 +54,20 @@ pub(crate) fn typed_first(home: &Path) -> Vec<i64> {
         .collect()
 }
 
+/// The same for what is in front now.
+pub(crate) fn in_front(file: &Path) -> Option<(PathBuf, String)> {
+    (file.extension()? == "lock").then(|| held_in(file))?
+}
+
+/// When the turn began that a line begins, in milliseconds. It writes down whole
+/// seconds, so this is the middle of one.
+pub(crate) fn turn(line: &[u8]) -> Option<i64> {
+    let line: Value = serde_json::from_slice(line).ok()?;
+    let is_turn = line["type"] == "USER_INPUT";
+    let at = seconds(line["created_at"].as_str().filter(|_| is_turn)?)?;
+    Some(at * 1000 + 500)
+}
+
 /// Its home and its name.
 pub(crate) fn held_in(file: &Path) -> Option<(PathBuf, String)> {
     let id = file.file_stem()?.to_str()?;
@@ -374,5 +388,14 @@ mod tests {
             None
         );
         assert_eq!(held_in(Path::new("/x/some.db")), None);
+        // It keeps those from before open.
+        let held = [
+            "conversations/x.db".to_owned(),
+            format!("presence/{ID}.lock"),
+        ];
+        let held = held.map(|file| home.join(file));
+        assert_eq!(crate::in_front(Assistant::Antigravity, &held), wanted);
+        assert_eq!(crate::in_front(Assistant::Antigravity, &held[..1]), None);
+        assert_eq!(crate::in_front(Assistant::Codex, &held), None);
     }
 }

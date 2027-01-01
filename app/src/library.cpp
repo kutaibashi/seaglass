@@ -58,14 +58,14 @@ constexpr std::array Actions{
            QT_TRANSLATE_NOOP("Library", "A box with room for many lines and for pictures. You send it when it is ready.")},
     Action{Workspace::Act::Speak, QT_TRANSLATE_NOOP("Library", "Type by speaking"),
            QT_TRANSLATE_NOOP("Library", "English or Arabic. Press its keys again when you are done.")},
-    Action{Workspace::Act::Read, QT_TRANSLATE_NOOP("Library", "Read Claude's reply as a page"),
+    Action{Workspace::Act::Read, QT_TRANSLATE_NOOP("Library", "Read the last reply as a page"),
            QT_TRANSLATE_NOOP("Library", "Opens the newest reply beside the session, with real tables and code you can copy.")},
     Action{Workspace::Act::ReadFile, QT_TRANSLATE_NOOP("Library", "Read a Markdown file as a page"),
            QT_TRANSLATE_NOOP("Library", "You choose the file. It opens beside the session.")},
     Action{Workspace::Act::Changes, QT_TRANSLATE_NOOP("Library", "Show what changed in the files"),
            QT_TRANSLATE_NOOP("Library", "Everything since the last commit. You can write notes on lines and give them to Claude.")},
     Action{Workspace::Act::Calls, QT_TRANSLATE_NOOP("Library", "Show the calls to other AIs"),
-           QT_TRANSLATE_NOOP("Library", "Whom Claude asked in this conversation, and what they said to each other.")},
+           QT_TRANSLATE_NOOP("Library", "Who was asked in this conversation, and what they said to each other.")},
     Action{Workspace::Act::Messages, QT_TRANSLATE_NOOP("Library", "Your messages in this conversation"),
            QT_TRANSLATE_NOOP("Library", "Everything you asked here. A press opens that place in the reading page.")},
     Action{Workspace::Act::Find, QT_TRANSLATE_NOOP("Library", "Find in this session")},
@@ -81,7 +81,7 @@ constexpr std::array Actions{
            QT_TRANSLATE_NOOP("Library", "It offers the last one. A command can have blanks to fill in later.")},
     Action{Workspace::Act::Ask, QT_TRANSLATE_NOOP("Library", "Ask the helper")},
     Action{Workspace::Act::CopyOutput, QT_TRANSLATE_NOOP("Library", "Copy the last output or reply"),
-           QT_TRANSLATE_NOOP("Library", "With Claude, its last reply. Otherwise what the last command printed.")},
+           QT_TRANSLATE_NOOP("Library", "With an AI, its last reply. Otherwise what the last command printed.")},
     Action{Workspace::Act::SaveText, QT_TRANSLATE_NOOP("Library", "Save the text of this session in a file")},
     Action{Workspace::Act::EditText, QT_TRANSLATE_NOOP("Library", "Open the text of this session in the editor")},
     Action{Workspace::Act::Fold, QT_TRANSLATE_NOOP("Library", "Show the commands with their output folded"),
@@ -472,7 +472,7 @@ void Library::choose(const Row &row, bool other)
             Q_EMIT blanksAsked(line);
     };
     const auto read = [&](int session, const core::ConversationData &talk) {
-        Q_EMIT readingAsked(session, toQt(talk.account), toQt(talk.conversation), pathOf(talk.folder));
+        Q_EMIT readingAsked(session, Talk::of(talk.name, talk.folder));
     };
     Q_EMIT done();
     note(row);
@@ -503,9 +503,9 @@ void Library::choose(const Row &row, bool other)
         if (other) {
             if (row.id > 0)
                 m_workspace->show(row.id);
-            Q_EMIT readingAsked(row.id, row.account, row.key, row.folder);
+            Q_EMIT readingAsked(row.id, row.talk());
         } else {
-            m_workspace->resume(row.account, row.key, row.folder);
+            m_workspace->resume(row.talk());
         }
         break;
     case Group::Commands:
@@ -559,8 +559,8 @@ void Library::takeFound()
     for (const core::TalkData &talk : found.talks) {
         Row row;
         row.group = Group::Talks;
-        row.key = toQt(talk.conversation);
-        row.account = toQt(talk.account);
+        row.key = toQt(talk.name.id);
+        row.account = toQt(talk.name.home);
         row.folder = pathOf(talk.folder);
         row.title = marked(talk.title, false);
         row.line = marked(talk.line, false);
@@ -569,7 +569,7 @@ void Library::takeFound()
         row.place = nameOf(row.folder);
         row.when = timeOf(talk.at);
         row.id = static_cast<int>(talk.session);
-        row.assistant = QStringLiteral("claude");
+        row.assistant = toQt(talk.name.assistant);
         if (talk.session > 0)
             row.note = tr("open here");
         m_talks.push_back(row);
@@ -899,7 +899,7 @@ QString Library::headingOf(Group group)
     case Group::Saved:
         return tr("Saved");
     case Group::Talks:
-        return tr("Conversations with Claude");
+        return tr("Conversations");
     case Group::Commands:
         return tr("Commands from before");
     case Group::Files:
@@ -1039,7 +1039,7 @@ QVariantMap Library::preview() const
         if (known == panes.end())
             break;
         all[QStringLiteral("session")] = row->id;
-        all[QStringLiteral("claude")] = known->claude;
+        all[QStringLiteral("talks")] = known->talks;
         all[QStringLiteral("colour")] = known->colour;
         all[QStringLiteral("note")] = known->word;
         if (known->state == static_cast<int>(Workspace::State::Working))
@@ -1049,7 +1049,7 @@ QVariantMap Library::preview() const
         fact(tr("Account"), known->profile);
         fact(tr("Folder"), shortened(known->folder), true);
         deed(Deed::Take, tr("Go there"));
-        if (known->claude)
+        if (known->talks)
             deed(Deed::Other, tr("Read the reply"));
         break;
     }
@@ -1086,8 +1086,7 @@ QVariantMap Library::preview() const
         deed(Deed::Take, tr("Put it at the prompt"));
         break;
     case Group::Talks:
-        all[QStringLiteral("account")] = row->account;
-        all[QStringLiteral("conversation")] = row->key;
+        all[QStringLiteral("talk")] = QVariant::fromValue(row->talk());
         all[QStringLiteral("line")] = row->line;
         all[QStringLiteral("colour")] = colourOf(row->folder);
         fact(tr("Account"), Workspace::accountName(row->account));

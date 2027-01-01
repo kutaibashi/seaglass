@@ -224,7 +224,7 @@ fn unpacked(file: File) -> io::Result<impl BufRead> {
     Ok(BufReader::with_capacity(256 * 1024, unpacked))
 }
 
-fn is_packed(file: &Path) -> bool {
+pub(crate) fn is_packed(file: &Path) -> bool {
     file.to_string_lossy().ends_with(PACKED)
 }
 

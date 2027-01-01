@@ -21,7 +21,7 @@ Flickable {
     readonly property var setting: about.setting ?? null
     /// What was asked for last.
     property string followed
-    readonly property bool isTalk: (about.session ?? 0) > 0 || (about.conversation ?? "") !== ""
+    readonly property bool isTalk: (about.session ?? 0) > 0 || about.talk !== undefined
 
     /// Asks for the words of another conversation or session.
     function follow() {
@@ -34,10 +34,10 @@ Flickable {
         tally.session = 0;
         if ((about.session ?? 0) > 0) {
             recent.look(about.session);
-            if (about.claude)
+            if (about.talks)
                 later.restart();
-        } else if (about.conversation) {
-            recent.read(about.account, about.conversation);
+        } else if (about.talk) {
+            recent.read(about.talk);
         } else {
             recent.forget();
         }

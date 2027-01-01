@@ -43,7 +43,7 @@ public:
     bool open = false;
     QStringList details;
     /// Of a call: the conversation behind it.
-    core::CallName call;
+    core::TalkName call;
     /// Of a message: where it stands.
     quint64 place = 0;
 

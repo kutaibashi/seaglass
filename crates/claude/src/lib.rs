@@ -19,7 +19,7 @@ pub use asking::{Asker, find_program};
 pub use choices::{Choice, choices};
 pub use conversation::{
     Message, Part, Piece, Reply, Saved, Speaker, accounts, began, conversations, first_message,
-    lines_in, messages, read_from, replies, seconds,
+    lines_in, messages, millis, read_from, replies, seconds,
 };
 pub use fullness::{Held, Room, Shortened, Shortenings, held, remember, usual};
 pub use limits::{Limit, limits};

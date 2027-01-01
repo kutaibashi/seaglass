@@ -225,6 +225,32 @@ fn a_report_alone_wakes_the_window() {
     );
     assert_eq!(line(&screen, 0), "ready");
     wait_for(&session, |screen| screen.status.is_none());
+    assert_eq!(session.worked(), None);
+}
+
+#[test]
+fn when_a_program_began_to_work_is_known() {
+    let says =
+        |state: &str| format!("printf '\\033]7501;state={state}:app=codex\\033\\\\'; read -r x; ");
+    let script = ["working", "working", "done", "working"].map(says).concat();
+    let session = start(&["/bin/sh", "-c", &script]);
+    let now = |state| {
+        wait_for(&session, |screen| {
+            (screen.status.as_ref()).is_some_and(|status| status.state == state)
+        });
+        session.worked().expect("a time")
+    };
+    let begin = std::time::SystemTime::now();
+    let first = now(State::Working);
+    assert!(first.duration_since(begin).is_ok_and(|later| later < LIMIT) || first <= begin);
+    std::thread::sleep(Duration::from_millis(20));
+    // It says the same again, and then that it is done.
+    session.send(Command::Input("\n".into()));
+    std::thread::sleep(Duration::from_millis(20));
+    session.send(Command::Input("\n".into()));
+    assert_eq!(now(State::Done), first);
+    session.send(Command::Input("\n".into()));
+    assert!(now(State::Working) > first);
 }
 
 #[test]

@@ -29,6 +29,7 @@ qt_add_qml_module(terminal
     src/changes_model.h src/changes_model.cpp
     src/account_limits.h src/account_limits.cpp
     src/earlier.h
+    src/talk.h
     src/borders.h src/borders.cpp
     src/colours.h src/colours.cpp
     src/contrast.h src/contrast.cpp
@@ -285,9 +286,13 @@ add_window_test(tst_tray)
 add_window_test(tst_own_window)
 add_window_test(tst_drop_down)
 add_window_test(tst_awake)
+target_compile_definitions(tst_awake PRIVATE STAND_IN_CHAT="${CMAKE_SOURCE_DIR}/crates/bridge/tests/chat.sh")
 add_window_test(tst_limits)
 add_window_test(tst_changes)
 add_window_test(tst_calls)
+add_window_test(tst_chats)
+target_compile_definitions(tst_chats PRIVATE STAND_IN_CHAT="${CMAKE_SOURCE_DIR}/crates/bridge/tests/chat.sh"
+                                             STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")
 add_window_test(tst_restore)
 add_window_test(tst_rows)
 target_compile_definitions(tst_rows PRIVATE STAND_IN_CLAUDE="${CMAKE_SOURCE_DIR}/crates/bridge/tests/claude.sh")

@@ -84,7 +84,7 @@ public:
     /// Returns false when there is none.
     Q_INVOKABLE bool openFor(int session, int host);
     /// The same for a conversation that is not open, beside a session.
-    Q_INVOKABLE void openTalk(int host, const QString &account, const QString &conversation);
+    Q_INVOKABLE void openTalk(int host, const Talk &talk);
     Q_INVOKABLE void close();
     /// Does what a line in sight is there for: opens a call, or shows what lies under
     /// it or no longer.
@@ -114,7 +114,7 @@ protected:
 
 private:
     /// Opens the calls of a conversation. `session` is the one that holds it, or 0.
-    void begin(int host, int session, const QString &account, const QString &conversation);
+    void begin(int host, int session, const Talk &talk);
     void enter(const CallLine &call);
     /// Nothing is known of the conversation yet.
     void forget();
@@ -148,8 +148,8 @@ private:
     bool m_open = false;
     int m_host = 0;
     int m_session = 0;
-    QString m_account;
-    QString m_conversation;
+    /// The conversation whose calls they are.
+    Talk m_of;
 
     CallLines m_list;
     core::CalledData m_calls;

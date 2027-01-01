@@ -20,7 +20,7 @@ void Awake::ask()
 {
     m_asking = true;
     QDBusMessage message = call(QStringLiteral("Inhibit"));
-    message << QStringLiteral("Seaglass") << tr("Claude is working");
+    message << QStringLiteral("Seaglass") << tr("An AI is working");
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
         watcher->deleteLater();

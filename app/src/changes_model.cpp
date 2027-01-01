@@ -195,22 +195,19 @@ void ChangesModel::ask()
     const QString folder = m_workspace->workFolder(m_host);
     if (folder.isEmpty())
         return;
-    const QString account = toQt(talk.account);
-    const QString conversation = toQt(talk.conversation);
+    const Talk now = Talk::of(talk.name, talk.folder);
     if (std::exchange(m_hasTalk, talk.known) != talk.known) {
         if (!talk.known && m_since == Since::Talk)
             return setSince(Since::Commit);
         Q_EMIT changed();
     }
-    const bool other = folder != m_folder || (m_since == Since::Talk && conversation != m_conversation);
+    const bool other = folder != m_folder || (m_since == Since::Talk && !now.is(m_talk));
     m_folder = folder;
-    m_account = account;
-    m_conversation = conversation;
+    m_talk = now;
     if (other)
         forget();
-    const bool back = m_since == Since::Talk;
-    (*m_differ)->look(m_turn, toRust(folder.toUtf8()), toRust(back ? account.toUtf8() : QByteArray()),
-                      toRust(back ? conversation.toUtf8() : QByteArray()));
+    // Without a name, it is since the last commit.
+    (*m_differ)->look(m_turn, toRust(folder.toUtf8()), m_since == Since::Talk ? now.name() : core::TalkName{});
 }
 
 void ChangesModel::take()

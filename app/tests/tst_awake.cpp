@@ -55,7 +55,7 @@ private Q_SLOTS:
         QVERIFY(Desk::shows(desk.view, QStringLiteral("status idle")));
         type(desk, QStringLiteral("busy"));
         QTRY_COMPARE(m_power.held.size(), 1);
-        QCOMPARE(m_power.held.values().constFirst(), QStringLiteral("Claude is working"));
+        QCOMPARE(m_power.held.values().constFirst(), QStringLiteral("An AI is working"));
         QTest::qWait(1200);
         QCOMPARE(m_power.asked, 1);
         // While it asks something, nothing goes on.
@@ -64,6 +64,24 @@ private Q_SLOTS:
         type(desk, QStringLiteral("busy"));
         QTRY_COMPARE(m_power.held.size(), 1);
         type(desk, QStringLiteral("idle"));
+        QTRY_VERIFY(m_power.held.isEmpty());
+    }
+
+    void itStaysAwakeWhileCodexWorks()
+    {
+        const Home home;
+        prepare(home);
+        QVERIFY(QFile::copy(QStringLiteral(STAND_IN_CHAT), home.path("home/bin/codex")));
+        QFile::setPermissions(home.path("home/bin/codex"), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        const Desk desk;
+        QVERIFY(ready(desk));
+        type(desk, QStringLiteral("codex"));
+        QTRY_VERIFY(desk.workspace->talks(desk.workspace->focused()));
+        QVERIFY(m_power.held.isEmpty());
+        type(desk, QStringLiteral("ask Mend the gate"));
+        QTRY_COMPARE(m_power.held.size(), 1);
+        QCOMPARE(m_power.held.values().constFirst(), QStringLiteral("An AI is working"));
+        type(desk, QStringLiteral("answer It is mended."));
         QTRY_VERIFY(m_power.held.isEmpty());
     }
 

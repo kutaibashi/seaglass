@@ -47,7 +47,7 @@ std::optional<core::ConversationData> Recent::begin(int session)
     m_commands = 0;
     m_asks = false;
     m_failed = false;
-    m_claude = false;
+    m_talks = false;
     m_known = false;
     if (session <= 0 || !m_workspace)
         return std::nullopt;
@@ -59,7 +59,7 @@ std::optional<core::ConversationData> Recent::begin(int session)
 
 void Recent::forget()
 {
-    if (m_session == 0 && !m_claude)
+    if (m_session == 0 && !m_talks)
         return;
     begin(0);
     Q_EMIT changed();
@@ -68,9 +68,9 @@ void Recent::forget()
 void Recent::look(int session)
 {
     const auto talk = begin(session);
-    m_claude = m_workspace && m_workspace->runsClaude(session);
-    if (talk && m_claude) {
-        (*m_recent)->words(m_turn, talk->account, talk->conversation);
+    m_talks = m_workspace && m_workspace->talks(session);
+    if (talk && m_talks) {
+        (*m_recent)->words(m_turn, talk->name);
     } else if (m_workspace && session > 0) {
         for (const rust::String &line : m_workspace->desk().last_lines(static_cast<quint32>(session)))
             m_lines += toQt(line);
@@ -78,12 +78,12 @@ void Recent::look(int session)
     Q_EMIT changed();
 }
 
-void Recent::read(const QString &account, const QString &conversation)
+void Recent::read(const Talk &talk)
 {
     begin(0);
     if (open()) {
-        m_claude = true;
-        (*m_recent)->words(m_turn, toRust(account.toUtf8()), toRust(conversation.toUtf8()));
+        m_talks = true;
+        (*m_recent)->words(m_turn, talk.name());
     }
     Q_EMIT changed();
 }
@@ -94,7 +94,7 @@ void Recent::list(int session)
     const auto talk = begin(session);
     m_messages = before;
     if (talk)
-        (*m_recent)->messages(m_turn, talk->account, talk->conversation);
+        (*m_recent)->messages(m_turn, talk->name);
     else
         m_known = true;
     Q_EMIT changed();
@@ -131,16 +131,16 @@ void Recent::tell(int session)
     }
     }
     const bool isReply = away.kind == core::AlertKind::NeedsYou || away.kind == core::AlertKind::ReplyFinished;
-    m_claude = isReply && m_workspace->runsClaude(session);
-    if (talk && m_claude)
-        (*m_recent)->since(m_turn, talk->account, talk->conversation, away.begin);
+    m_talks = isReply && m_workspace->talks(session);
+    if (talk && m_talks)
+        (*m_recent)->since(m_turn, talk->name, away.begin);
     Q_EMIT changed();
 }
 
 void Recent::find(int session, int number)
 {
     if (const auto talk = begin(session); talk && number > 0)
-        (*m_recent)->picture(m_turn, talk->account, talk->conversation, static_cast<quint32>(number));
+        (*m_recent)->picture(m_turn, talk->name, static_cast<quint32>(number));
     Q_EMIT changed();
 }
 
