@@ -765,7 +765,7 @@ void Workspace::look()
                 row.progressFailed = session.progress_failed;
                 row.word = tr("%1%").arg(row.progress);
             }
-            row.account = accountName(toQt(session.account));
+            row.account = accountName(toQt(session.account), toQt(session.assistant));
             row.full = session.full;
             row.offersProject = session.offers_project;
             row.branch = toQt(session.branch);
@@ -1304,12 +1304,13 @@ QStringList Workspace::accounts()
     return accounts;
 }
 
-QString Workspace::accountName(const QString &account)
+QString Workspace::accountName(const QString &account, const QString &assistant)
 {
     if (account.isEmpty())
         return {};
     const QByteArray folder = account.toUtf8();
-    const QString name = toQt(core::account_name(toRust(folder)));
+    const QByteArray program = assistant.toUtf8();
+    const QString name = toQt(core::account_name(toRust(program), toRust(folder)));
     return name.isEmpty() ? tr("default") : name;
 }
 

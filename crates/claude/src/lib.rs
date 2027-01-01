@@ -15,7 +15,7 @@ mod running;
 mod told;
 
 pub use asked::{Asked, asked};
-pub use asking::{Asker, find_program};
+pub use asking::{Asker, find, find_program, hear};
 pub use choices::{Choice, choices};
 pub use conversation::{
     Message, Part, Piece, Reply, Saved, Speaker, accounts, began, conversations, first_message,

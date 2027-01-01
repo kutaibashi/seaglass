@@ -904,6 +904,12 @@ The reply as a page, the last reply copied, and the list of what one asked
 After a restart one press goes on with it
     core bridge desk::codex_and_antigravity_are_offered_again
     core projects layout::a_conversation_from_before_is_one_with_claude
+Below the projects stands how much of the limits of each program is used, and how old that is
+    core talks limits
+    core bridge limits
+    core bridge desk::the_limits_of_codex_and_antigravity_are_told
+    window limits eachProgramHasItsOwnRow
+    window limits aMomentIsNamedByItsDay
     window chats itGoesOnAfterARestart
 
 ## Calls to other AIs

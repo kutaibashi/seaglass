@@ -6,6 +6,7 @@
 mod antigravity;
 mod claude_code;
 mod codex;
+mod limits;
 mod reader;
 mod told;
 
@@ -17,6 +18,7 @@ use assistants::Assistant;
 pub use claude::{Deed, Done, LastWords, Latest, Message, Reply, Saved, Step};
 
 pub use claude_code::who_wrote;
+pub use limits::{Limit, Window, ask_antigravity, limits_of_codex};
 pub use reader::{Part, Reader, began, read_from, there};
 pub use told::{done_since, first_asked, last_words, messages, replies, turns};
 

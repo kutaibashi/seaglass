@@ -10,7 +10,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use assistants::{Assistant, Told, told_by};
 use calls::{home_of, went_on_with};
-use claude::{Activity, Asker, Latest, Running, accounts, find_program};
+use claude::{Activity, Asker, Latest, Running, accounts, find, find_program};
 use explain::line::Tongue;
 use explain::tasks::Source;
 use find::{Ran, TalkFound};
@@ -45,6 +45,7 @@ use crate::fixes::{Fix, FixKind, fix_for};
 use crate::guide::{Outcome, guide, lessons_of};
 use crate::learned::Learned;
 use crate::library::{Library, Sought, Typed, spans};
+use crate::limits::{Askers, Meters, Shares};
 use crate::message::{InputBox, Message, Next, Why};
 use crate::moving::{Places, sockets};
 use crate::rows::words;
@@ -110,6 +111,8 @@ pub struct Desk {
     accounts: Vec<PathBuf>,
     /// Asks Claude Code about itself. Without it, nothing is shown.
     watcher: Option<Watcher>,
+    meters: Option<Meters>,
+    limits: Shares,
     /// Out of sight in spite of a window of its own.
     hidden: Option<SessionId>,
     /// What it found.
@@ -352,9 +355,10 @@ impl Desk {
     /// Opens everything that was saved. This always works, if need be with
     /// nothing in it, and [`Desk::take_notices`] says what went wrong.
     pub(crate) fn open(places: &Places, home: &Path, keeping: Option<Keeping>) -> Self {
-        let program = find_program(home, &std::env::var_os("PATH").unwrap_or_default());
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let programs = (find_program(home, &path), find("agy", home, &path));
         let (data, settings_file) = (&places.data, &places.settings_file);
-        let mut desk = Self::open_with(data, settings_file, home, program, keeping);
+        let mut desk = Self::open_with(data, settings_file, home, programs, keeping);
         if places.old_is_open {
             desk.notices
                 .retain(|notice| notice.kind != NoticeKind::SavedElsewhere);
@@ -364,20 +368,25 @@ impl Desk {
         desk
     }
 
-    /// The same with another Claude Code to ask.
+    /// The same with others to ask about themselves, Claude Code and Antigravity.
     fn open_with(
         data: &Path,
         settings_file: &Path,
         home: &Path,
-        program: Option<PathBuf>,
+        (claude, antigravity): (Option<PathBuf>, Option<PathBuf>),
         keeping: Option<Keeping>,
     ) -> Self {
-        let asker = program.map(|program| Asker {
+        let asker = |program| Asker {
             program,
             home: home.to_owned(),
             folder: data.join("asking"),
             variables: term::child_environment(std::env::vars_os()),
-        });
+        };
+        let claude = claude.map(asker);
+        let askers = Askers {
+            claude: claude.clone(),
+            antigravity: antigravity.map(asker),
+        };
         let now = SystemTime::now();
         let (store, mut layout, opened) = Store::open(data, now);
         // Those of another window stay with it.
@@ -420,7 +429,9 @@ impl Desk {
             trouble: None,
             aged: 0,
             accounts: accounts(home),
-            watcher: Watcher::start(asker, data.join("rooms")).ok(),
+            watcher: Watcher::start(claude, data.join("rooms")).ok(),
+            meters: Meters::start(askers).ok(),
+            limits: Shares::new(),
             hidden: None,
             known: Known::default(),
             calling: Calling::start(home.to_owned(), data.join("calls")).ok(),
@@ -878,6 +889,7 @@ impl Desk {
             self.look(id, active, &mut news);
         }
         news.changed |= self.watch();
+        news.changed |= self.measure();
         news.changed |= self.look_for_calls();
         let newest = self.library.as_ref().map(Library::newest);
         let newest = newest.unwrap_or_default();
@@ -1241,21 +1253,32 @@ impl Desk {
     }
 
     fn limits(&self) -> Vec<LimitData> {
-        let several = self.accounts.len() > 1;
-        let limits = self.known.limits.iter().flat_map(|(account, limits)| {
-            let account = if several {
-                account.to_string_lossy()
-            } else {
-                "".into()
-            };
+        let limits = self.limits.iter().flat_map(|((assistant, home), limits)| {
+            let account = self.account_of(*assistant, home);
             limits.iter().map(move |limit| LimitData {
-                account: account.clone().into_owned(),
+                assistant: assistant.command().to_owned(),
+                account: account.clone(),
                 name: plain(&limit.name, 60),
                 used: limit.used,
                 resets: plain(&limit.resets, 60),
+                renews: limit.renews,
+                told: limit.told,
             })
         });
         limits.collect()
+    }
+
+    /// The folder of an account, where there are several.
+    fn account_of(&self, assistant: Assistant, home: &Path) -> String {
+        let several = match assistant {
+            Assistant::Claude => self.accounts.len() > 1,
+            _ => talks::usual_home(assistant, &self.home).is_none_or(|usual| usual != home),
+        };
+        if several {
+            home.to_string_lossy().into_owned()
+        } else {
+            String::new()
+        }
     }
 
     /// What happened in a session while the person was away.
@@ -1361,10 +1384,9 @@ impl Desk {
             claude: live.is_some_and(Live::speaks_as_claude),
             talks: live.is_some_and(|live| live.speaks_as_claude() || live.shows_talk()),
             account: live
-                .filter(|live| self.accounts.len() > 1 && live.shows_claude())
-                .and_then(|live| live.claude.as_ref()?.account.as_ref())
-                .map_or_else(String::new, |account| {
-                    account.to_string_lossy().into_owned()
+                .and_then(Live::account)
+                .map_or_else(String::new, |(assistant, home)| {
+                    self.account_of(assistant, home)
                 }),
             full: live
                 .and_then(Live::talk)
@@ -2626,13 +2648,6 @@ impl Desk {
         known.first.retain(|talk, _| talks.contains(talk));
         known.titles.retain(|talk, _| talks.contains(talk));
         (known.latest).retain(|talk, _| talks.contains(talk) || resting.contains(talk));
-        let used = |account: &PathBuf| {
-            let mut claude = talks
-                .iter()
-                .filter(|talk| talk.assistant == Assistant::Claude);
-            claude.any(|talk| talk.home == *account)
-        };
-        known.limits.retain(|account, _| shown && used(account));
         let runs = self.live.values().filter(|live| live.back);
         let mut runs: Vec<Runs> = runs.filter_map(|live| live.runs.clone()).collect();
         runs.sort_unstable_by_key(|one| one.process);
@@ -2644,6 +2659,30 @@ impl Desk {
         });
         let changed = known != self.known;
         self.known = known;
+        changed
+    }
+
+    /// Says whose limits are wanted, and takes what is known by now. Returns whether
+    /// that has changed.
+    fn measure(&mut self) -> bool {
+        let Some(meters) = &self.meters else {
+            return false;
+        };
+        let mut wanted = Vec::new();
+        if self.settings.claude_limits {
+            let run = self.live.values().filter_map(Live::account);
+            wanted.extend(run.map(|(assistant, home)| (assistant, home.to_owned())));
+            // It is called more often than it runs here, and only its records are read.
+            let usual = talks::usual_home(Assistant::Codex, &self.home);
+            wanted.extend(usual.map(|home| (Assistant::Codex, home)));
+            wanted.sort_unstable();
+            wanted.dedup();
+        }
+        meters.watch(&wanted);
+        let mut limits = meters.known();
+        limits.retain(|account, _| wanted.contains(account));
+        let changed = limits != self.limits;
+        self.limits = limits;
         changed
     }
 
@@ -2681,8 +2720,8 @@ impl Desk {
 
     /// The person wants to know the limits as they are now.
     pub(crate) fn refresh_limits(&self) {
-        if let Some(watcher) = &self.watcher {
-            watcher.refresh();
+        if let Some(meters) = &self.meters {
+            meters.refresh();
         }
     }
 
@@ -2993,6 +3032,19 @@ impl Live {
         let claude = self.claude.as_ref()?;
         let conversation = claude.running.as_ref()?.conversation.as_deref()?;
         Name::new(Assistant::Claude, claude.account.clone()?, conversation)
+    }
+
+    /// The program whose conversations run here, and the folder where it keeps its
+    /// things.
+    fn account(&self) -> Option<(Assistant, &Path)> {
+        if !self.shows_talk() {
+            return None;
+        }
+        if let Some(runs) = &self.runs {
+            return Some((runs.assistant, &runs.home));
+        }
+        let home = self.claude.as_ref()?.account.as_ref()?;
+        Some((Assistant::Claude, home))
     }
 
     /// An AI is in front whose conversations can be read, or was a moment ago.
@@ -3385,7 +3437,8 @@ mod tests {
             let home = folder.path().join("home");
             let config = folder.path().join("config/seaglass/settings.toml");
             // Never the real one.
-            let program = Some(home.join("bin/claude"));
+            let program = |name: &str| Some(home.join("bin").join(name));
+            let programs = (program("claude"), program("agy"));
             let data = folder.path().join("seaglass");
             let keeping = lasting.then(|| {
                 // Above this test, where all programs of the project are built.
@@ -3395,7 +3448,7 @@ mod tests {
                 let keeper = keeper.expect("build it first: cargo build -p term");
                 Keeping::new(keeper, &folder.path().join("run"), &data)
             });
-            let mut desk = Desk::open_with(&data, &config, &home, program, keeping);
+            let mut desk = Desk::open_with(&data, &config, &home, programs, keeping);
             let mut variable = OsString::from("HOME=");
             variable.push(&home);
             desk.shell = vec!["/usr/bin/env".into(), variable];
@@ -4763,6 +4816,41 @@ mod tests {
             assert!(!room.data(id).talks);
             assert_eq!(room.held(id), held(command, 2));
         }
+    }
+
+    #[test]
+    fn the_limits_of_codex_and_antigravity_are_told() {
+        let (mut room, id) = Room::with_chat("agy");
+        room.until("its limits", |room| room.desk.view().limits.len() == 2);
+        let limits = room.desk.view().limits;
+        assert_eq!(
+            (&*limits[0].assistant, &*limits[0].name),
+            ("agy", "session")
+        );
+        assert_eq!((limits[0].used, limits[1].used), (2, 10));
+        assert!(limits[0].renews > 0 && limits[0].told == 0);
+        // Antigravity is asked only while it runs.
+        room.type_in(id, "quit\n");
+        room.until("none", |room| room.desk.view().limits.is_empty());
+
+        let (mut room, id) = Room::with_chat("codex");
+        room.type_in(id, "ask Mend the gate\n");
+        room.until("its conversation", |room| room.held(id) == held("codex", 1));
+        room.type_in(id, "used 61280 12 40\n");
+        room.until("how full it is", |room| room.data(id).full == 20);
+        room.desk.refresh_limits();
+        room.until("its limits", |room| room.desk.view().limits.len() == 2);
+        let limits = room.desk.view().limits;
+        assert_eq!((&*limits[1].assistant, &*limits[1].name), ("codex", "week"));
+        assert_eq!((limits[0].used, limits[1].used), (12, 40));
+        assert!(limits[0].told > 0);
+        assert_eq!(limits[0].account, "");
+        // Others call it, so its limits matter without a session of its own.
+        room.type_in(id, "quit\n");
+        room.until("a prompt", |room| room.live(id).session.shell().at_prompt);
+        assert_eq!(room.desk.view().limits.len(), 2);
+        assert!(room.desk.change_setting("claude_limits", "false"));
+        room.until("none", |room| room.desk.view().limits.is_empty());
     }
 
     #[test]

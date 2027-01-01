@@ -1,6 +1,5 @@
-//! Watches which conversations run, what was said last in them, how full they are, and
-//! how much of the limits is used. A thread of its own reads and asks, because both
-//! take their time.
+//! Watches which conversations run, what was said last in them, and how full they are.
+//! A thread of its own reads and asks, because both take their time.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -10,8 +9,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use assistants::Assistant;
 use claude::{
-    Asker, Held, Latest, Limit, Room, Shortened, Shortenings, first_message, held, latest, limits,
-    usual,
+    Asker, Held, Latest, Room, Shortened, Shortenings, first_message, held, latest, usual,
 };
 use talks::{Name, Reader, titles};
 
@@ -20,10 +18,6 @@ use crate::whose::{Runs, Whose};
 
 /// How often conversations are looked at.
 const OFTEN: Duration = Duration::from_secs(2);
-/// How often the limits are asked for while Claude Code runs.
-const LIMITS: Duration = Duration::from_secs(5 * 60);
-/// An older answer says nothing any more.
-const STALE: Duration = Duration::from_secs(30 * 60);
 /// When to ask again for the room of a model after no answer came.
 const LATER: Duration = Duration::from_secs(60 * 60);
 
@@ -41,8 +35,6 @@ pub(crate) struct Known {
     pub(crate) titles: HashMap<Name, String>,
     /// What came last in each, and when.
     pub(crate) latest: HashMap<Name, (Latest, SystemTime)>,
-    /// The limits of accounts.
-    pub(crate) limits: BTreeMap<PathBuf, Vec<Limit>>,
 }
 
 /// What is to be watched.
@@ -54,15 +46,13 @@ pub(crate) struct Watched {
     pub(crate) talks: Vec<Name>,
     /// Those that could go on, of which only the last words are shown.
     pub(crate) resting: Vec<Name>,
-    /// Claude Code may be asked how much those that run hold and how much is used.
+    /// Claude Code may be asked how much those that run can hold.
     pub(crate) asks: bool,
 }
 
 #[derive(Default)]
 struct Wishes {
     watched: Watched,
-    /// The person wants to know the limits now.
-    fresh: bool,
     changed: bool,
     over: bool,
 }
@@ -106,14 +96,6 @@ impl Watcher {
         }
     }
 
-    /// Asks for the limits again.
-    pub(crate) fn refresh(&self) {
-        let mut wishes = lock(&self.shared.wishes);
-        wishes.fresh = true;
-        wishes.changed = true;
-        self.shared.called.notify_one();
-    }
-
     pub(crate) fn known(&self) -> Known {
         lock(&self.shared.known).clone()
     }
@@ -135,16 +117,14 @@ impl Shared {
         lock(&self.wishes).over
     }
 
-    /// Waits for something new, or for the time to look again. Gives what to
-    /// watch, and whether the limits are wanted now.
-    fn next(&self) -> (Watched, bool) {
+    /// Waits for something new, or for the time to look again. Gives what to watch.
+    fn next(&self) -> Watched {
         let idle = |wishes: &mut Wishes| !wishes.changed && !wishes.over;
         let (mut wishes, _) = (self.called)
             .wait_timeout_while(lock(&self.wishes), OFTEN, idle)
             .unwrap_or_else(PoisonError::into_inner);
         wishes.changed = false;
-        let fresh = std::mem::take(&mut wishes.fresh);
-        (wishes.watched.clone(), fresh)
+        wishes.watched.clone()
     }
 }
 
@@ -169,10 +149,9 @@ fn work(shared: &Shared, asker: Option<Asker>, file: PathBuf) {
     let mut read: HashMap<Name, Read> = HashMap::new();
     let mut whose = Whose::default();
     let mut rooms = Rooms::open(file, asker.as_ref().map(|asker| asker.program.as_path()));
-    let mut asked: HashMap<PathBuf, (Instant, Instant)> = HashMap::new();
     let goes_on = || !shared.is_over();
     loop {
-        let (watched, fresh) = shared.next();
+        let watched = shared.next();
         if shared.is_over() {
             return;
         }
@@ -236,27 +215,6 @@ fn work(shared: &Shared, asker: Option<Asker>, file: PathBuf) {
             if let Some(held) = &read.held {
                 rooms.learn(asker, &talk.home, &held.model, goes_on);
                 lock(&shared.known).full = full(&rooms);
-            }
-        }
-        for account in talks.iter().map(|talk| &talk.home) {
-            let last = asked.get(account).copied();
-            if last.is_some_and(|(asked, _)| asked.elapsed() < LIMITS && !fresh) {
-                continue;
-            }
-            let answer = asker.ask(account, &["/usage"], goes_on);
-            let found = limits(&answer.unwrap_or_default());
-            let now = Instant::now();
-            let mut known = lock(&shared.known);
-            if !found.is_empty() {
-                known.limits.insert(account.clone(), found);
-                asked.insert(account.clone(), (now, now));
-                continue;
-            }
-            // Perhaps there is no network at this moment.
-            let answered = last.map_or(now, |(_, answered)| answered);
-            asked.insert(account.clone(), (now, answered));
-            if answered.elapsed() > STALE {
-                known.limits.remove(account);
             }
         }
     }

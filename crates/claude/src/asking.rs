@@ -1,10 +1,10 @@
 //! Asks Claude Code about itself. Such a question reaches no model, costs
-//! nothing and is not saved.
+//! nothing and is not saved. Others can be asked in the same way.
 
 use std::ffi::{OsStr, OsString};
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::{Duration, Instant};
 
@@ -17,7 +17,7 @@ const OFTEN: Duration = Duration::from_millis(50);
 /// A longer answer is none.
 const LARGEST: u64 = 1024 * 1024;
 
-/// A Claude Code that can be asked.
+/// A program that can be asked about itself.
 #[derive(Clone, Debug)]
 pub struct Asker {
     /// The program.
@@ -33,19 +33,28 @@ pub struct Asker {
 /// The Claude Code that a person would start.
 #[must_use]
 pub fn find_program(home: &Path, path: &OsStr) -> Option<PathBuf> {
+    find("claude", home, path)
+}
+
+/// The program that a person would start with a command.
+#[must_use]
+pub fn find(command: &str, home: &Path, path: &OsStr) -> Option<PathBuf> {
     let usual = [home.join(".local/bin"), home.join(".claude/local")];
     let folders = std::env::split_paths(path).chain(usual);
     folders
         .filter(|folder| folder.is_absolute())
-        .flat_map(|folder| NAMES.iter().map(move |name| folder.join(name)))
+        .flat_map(|folder| {
+            let named = |ending: &&str| folder.join(format!("{command}{ending}"));
+            ENDINGS.iter().map(named).collect::<Vec<_>>()
+        })
         .find(|program| can_run(program))
 }
 
-/// What the file of the program may be called.
-const NAMES: &[&str] = if cfg!(windows) {
-    &["claude.exe", "claude.cmd"]
+/// How the file of a program may end.
+const ENDINGS: &[&str] = if cfg!(windows) {
+    &[".exe", ".cmd"]
 } else {
-    &["claude"]
+    &[""]
 };
 
 fn can_run(program: &Path) -> bool {
@@ -60,8 +69,25 @@ fn can_run(program: &Path) -> bool {
 }
 
 impl Asker {
-    /// Asks something in the name of an account. `None` when no answer came,
-    /// or `goes_on` said that nobody waits for it any more.
+    /// What starts the program in the empty folder, with the variables of the person.
+    #[must_use]
+    pub fn command(&self) -> Option<Command> {
+        std::fs::create_dir_all(&self.folder).ok()?;
+        let mut command = processes::quiet(&self.program);
+        command
+            .current_dir(&self.folder)
+            .env_clear()
+            .envs(self.variables.iter().cloned())
+            .env(
+                if cfg!(windows) { "USERPROFILE" } else { "HOME" },
+                &self.home,
+            )
+            .env("PWD", &self.folder);
+        Some(command)
+    }
+
+    /// Asks Claude Code something in the name of an account. `None` when no answer
+    /// came, or `goes_on` said that nobody waits for it any more.
     #[must_use]
     pub fn ask(
         &self,
@@ -69,47 +95,46 @@ impl Asker {
         question: &[&str],
         goes_on: impl Fn() -> bool,
     ) -> Option<String> {
-        std::fs::create_dir_all(&self.folder).ok()?;
-        let mut command = processes::quiet(&self.program);
+        let mut command = self.command()?;
         command
             .arg("-p")
             .args(question)
             // None of the person's settings, so none of their plugins and hooks.
             .args(["--setting-sources", "", "--strict-mcp-config"])
             .arg("--no-session-persistence")
-            .current_dir(&self.folder)
-            .env_clear()
-            .envs(self.variables.iter().cloned())
             .env_remove("CLAUDE_CONFIG_DIR")
-            .env(
-                if cfg!(windows) { "USERPROFILE" } else { "HOME" },
-                &self.home,
-            )
-            .env("PWD", &self.folder)
             // A question is no moment to install a new version.
-            .env("DISABLE_AUTOUPDATER", "1")
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null());
+            .env("DISABLE_AUTOUPDATER", "1");
         if account != usual_account(&self.home) {
             command.env("CLAUDE_CONFIG_DIR", account);
         }
-        let mut child = command.spawn().ok()?;
-        let answer = answer(&mut child, goes_on);
-        if answer.is_none() {
-            // Fails only when it has ended already.
-            let _ended = child.kill().is_err();
-        }
-        let worked = child.wait().is_ok_and(|status| status.success());
-        answer.filter(|_| worked)
+        hear(command, LONGEST, goes_on)
     }
 }
 
-fn answer(child: &mut Child, goes_on: impl Fn() -> bool) -> Option<String> {
+/// Starts a program that only answers, and waits for that. `None` when no answer came
+/// in time, or `goes_on` said that nobody waits for it any more.
+#[must_use]
+pub fn hear(mut command: Command, longest: Duration, goes_on: impl Fn() -> bool) -> Option<String> {
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    let mut child = command.spawn().ok()?;
+    let answer = answer(&mut child, longest, goes_on);
+    if answer.is_none() {
+        // Fails only when it has ended already.
+        let _ended = child.kill().is_err();
+    }
+    let worked = child.wait().is_ok_and(|status| status.success());
+    answer.filter(|_| worked)
+}
+
+fn answer(child: &mut Child, longest: Duration, goes_on: impl Fn() -> bool) -> Option<String> {
     let output = child.stdout.take()?;
     let (tell, told) = channel();
     std::thread::Builder::new()
-        .name("claude-answer".to_owned())
+        .name("answer".to_owned())
         .spawn(move || {
             let mut text = String::new();
             let read = output.take(LARGEST).read_to_string(&mut text);
@@ -117,7 +142,7 @@ fn answer(child: &mut Child, goes_on: impl Fn() -> bool) -> Option<String> {
             let _late = tell.send(read.is_ok().then_some(text)).is_err();
         })
         .ok()?;
-    let end = Instant::now() + LONGEST;
+    let end = Instant::now() + longest;
     while goes_on() && Instant::now() < end {
         match told.recv_timeout(OFTEN) {
             Ok(answer) => return answer,

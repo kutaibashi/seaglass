@@ -113,7 +113,7 @@ Rectangle {
     }
 
     /// Those of the account that is in use here, if they are known.
-    readonly property var limits: claude ? workspace.limits.find(limits => limits.name === account) ?? null : null
+    readonly property var limits: talks ? workspace.limits.find(limits => limits.assistant === assistant && limits.account === account) ?? null : null
     /// The sidebar tells them all the time. Here they come when they are nearly used
     /// up, or when nobody else tells them.
     readonly property bool tellsLimits: limits !== null && width >= 860 && (workspace.sidebarHidden || apart || Math.max(limits.session, limits.week) >= 75)

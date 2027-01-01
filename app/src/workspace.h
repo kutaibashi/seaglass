@@ -54,7 +54,7 @@ class Workspace : public QObject, public QQmlParserStatus
     Q_PROPERTY(bool earlierFolded READ earlierFolded WRITE setEarlierFolded NOTIFY changed)
     /// How many lines a session has in the sidebar, from 1 to 3.
     Q_PROPERTY(int rowLines READ rowLines NOTIFY settingsChanged)
-    /// The limits of the accounts of Claude Code in use.
+    /// The limits of the accounts in use.
     Q_PROPERTY(QList<AccountLimits> limits READ limits NOTIFY changed)
     /// How many sessions need the person.
     Q_PROPERTY(int waitingCount READ waitingCount NOTIFY changed)
@@ -416,7 +416,7 @@ public:
     /// The folders of the accounts of Claude Code there are now.
     Q_INVOKABLE QStringList accounts();
     /// What such a folder is called in the window.
-    Q_INVOKABLE static QString accountName(const QString &account);
+    Q_INVOKABLE static QString accountName(const QString &account, const QString &assistant = QStringLiteral("claude"));
     /// Without an account, it is up to the shell.
     Q_INVOKABLE void setAccount(int project, const QString &account);
     /// Whether a message was written in a session and not sent.

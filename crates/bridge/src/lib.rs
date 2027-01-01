@@ -27,6 +27,7 @@ mod fixes;
 mod guide;
 mod learned;
 mod library;
+mod limits;
 mod message;
 mod moving;
 mod page;
@@ -667,7 +668,9 @@ mod ffi {
     /// How much of an allowance is used.
     #[derive(Clone, Debug, PartialEq)]
     struct LimitData {
-        /// The folder of the account, where there are several.
+        /// The command of the program.
+        assistant: String,
+        /// Its folder, where there are several.
         account: String,
         /// `session`, or something with `week`.
         name: String,
@@ -675,6 +678,10 @@ mod ffi {
         used: u8,
         /// When it begins anew, such as `Dec 29, 4:20pm (Asia/Damascus)`.
         resets: String,
+        /// The same in seconds since 1970, or 0.
+        renews: i64,
+        /// When the program said so, in seconds since 1970. 0 where it was asked.
+        told: i64,
     }
 
     #[derive(Debug)]
@@ -1502,8 +1509,8 @@ mod ffi {
         fn usual_keys(act: ActKind) -> String;
         /// The commands of the AIs that a session can be known by.
         fn assistants() -> Vec<String>;
-        /// The word for an account of Claude Code, or empty for the usual one.
-        fn account_name(folder: &str) -> String;
+        /// The word for the account of a program, or empty for the usual one.
+        fn account_name(assistant: &str, folder: &str) -> String;
         /// How an AI is called, by the command that starts it. Empty for another word.
         fn assistant_name(command: &str) -> String;
         /// Whether keys can do it.
@@ -2044,8 +2051,9 @@ fn assistant_name(command: &str) -> String {
     assistant.map_or_else(String::new, |assistant| assistant.name().to_owned())
 }
 
-fn account_name(folder: &str) -> String {
-    Assistant::Claude.named(Path::new(folder))
+fn account_name(assistant: &str, folder: &str) -> String {
+    let assistant = Assistant::of_command(assistant).unwrap_or(Assistant::Claude);
+    assistant.named(Path::new(folder))
 }
 
 fn letter_at(place: u32) -> String {

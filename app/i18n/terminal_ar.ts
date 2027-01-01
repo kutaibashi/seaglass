@@ -1517,6 +1517,10 @@ For programs in a session, if the settings allow it:
         <source>%1: %2 used, begins anew: %3</source>
         <translation>%1: استُهلك %2، ويتجدد: %3</translation>
     </message>
+    <message>
+        <source>As of %1, when %2 last answered</source>
+        <translation>حتى %1، عند آخر جواب من %2</translation>
+    </message>
 </context>
 <context>
     <name>Limits</name>

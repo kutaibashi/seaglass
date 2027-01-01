@@ -3,7 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Seaglass
 
-/// How much of Claude's limits each account in use has used up.
+/// How much of its limits each AI in use has used up, and each of its accounts.
 Column {
     id: limits
 
@@ -87,7 +87,7 @@ Column {
                 width: 16
                 height: 16
                 visible: name.visible
-                assistant: "claude"
+                assistant: account.modelData.assistant
             }
             Text {
                 id: name

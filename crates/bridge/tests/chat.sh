@@ -2,9 +2,20 @@
 # Stands in for Codex and Antigravity that somebody talks to, by its own name:
 #   codex [resume CONVERSATION]    agy [--conversation CONVERSATION]
 # Each line it reads is one of these:
-#   ask WORDS   answer WORDS   title WORDS   new   quit
+#   ask WORDS   answer WORDS   title WORDS   used TOKENS PERCENT PERCENT   new   quit
+# The percents are those of the five hours and of the week. Antigravity tells them when
+# it is asked: agy usage --json
 # It counts its conversations, so the first is ...0001.
 who=${0##*/}
+if [[ $1 = usage ]]; then
+    echo usage >> ~/asked
+    bucket() {
+        printf '{"id":"x-%s","window":"%s","remaining_fraction":%s,"reset_time":"%s"}' "$1" "$1" "$2" "$(date -u -d "$3" +%FT%TZ)"
+    }
+    printf '{"command":{"name":"usage","data":{"groups":[{"name":"x","buckets":[%s,%s]}]}}}\n' \
+        "$(bucket weekly 0.9 '5 days')" "$(bucket 5h 0.9797 '3 hours')"
+    exit
+fi
 place=${PWD##*/}
 talk=
 [[ $who = codex ]] && home=~/.codex app=codex || home=~/.gemini/antigravity-cli app=antigravity
@@ -75,6 +86,11 @@ while read -r word words; do
     title)
         [[ $who = codex ]] && printf '{"id":"%s","thread_name":"%s"}\n' "$talk" "$words" >> "$home/session_index.jsonl"
         topic "$words"
+        ;;
+    used)
+        read -r tokens five week <<< "$words"
+        later=$(date +%s)
+        event "{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"total_tokens\":$tokens},\"model_context_window\":258400},\"rate_limits\":{\"limit_id\":\"codex\",\"primary\":{\"used_percent\":$five.0,\"window_minutes\":300,\"resets_at\":$((later + 10800))},\"secondary\":{\"used_percent\":$week.0,\"window_minutes\":10080,\"resets_at\":$((later + 432000))}}}"
         ;;
     new)
         talk=
