@@ -3,11 +3,15 @@
 use std::ffi::{OsStr, OsString};
 
 /// Names other terminals leave behind. Programs change their behaviour when they
-/// see them; Claude Code even reverses Arabic itself for some of them.
-const FOREIGN: [&str; 15] = [
+/// see them; Claude Code even reverses Arabic itself for some of them. And those
+/// that say which chat of an AI started a program: a new session belongs to none.
+const FOREIGN: [&str; 18] = [
     "ALACRITTY_LOG",
     "ALACRITTY_SOCKET",
     "ALACRITTY_WINDOW_ID",
+    "ANTIGRAVITY_CONVERSATION_ID",
+    "CLAUDE_PROJECT_DIR",
+    "CODEX_THREAD_ID",
     "COLORFGBG",
     "COLUMNS",
     "KITTY_PID",
@@ -145,6 +149,9 @@ mod tests {
             ("VTE_VERSION", "1"),
             ("CLAUDECODE", "1"),
             ("CLAUDE_CODE_ENTRYPOINT", "cli"),
+            ("CLAUDE_PROJECT_DIR", "/x"),
+            ("CODEX_THREAD_ID", "1"),
+            ("ANTIGRAVITY_CONVERSATION_ID", "1"),
             ("COLUMNS", "80"),
             ("LINES", "24"),
             ("TERM", "dumb"),

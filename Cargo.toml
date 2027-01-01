@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/arabic", "crates/assistants", "crates/bridge", "crates/changes", "crates/claude", "crates/explain", "crates/find", "crates/grid", "crates/private", "crates/processes", "crates/projects", "crates/settings", "crates/talks", "crates/term", "crates/turned", "crates/voice"]
+members = ["crates/arabic", "crates/assistants", "crates/bridge", "crates/calls", "crates/changes", "crates/claude", "crates/explain", "crates/find", "crates/grid", "crates/private", "crates/processes", "crates/projects", "crates/settings", "crates/talks", "crates/term", "crates/turned", "crates/voice"]
 exclude = ["third-party/tinyasr"]
 
 [workspace.package]
@@ -12,6 +12,7 @@ publish = false
 [workspace.dependencies]
 arabic = { path = "crates/arabic" }
 assistants = { path = "crates/assistants" }
+calls = { path = "crates/calls" }
 changes = { path = "crates/changes" }
 claude = { path = "crates/claude" }
 explain = { path = "crates/explain" }
