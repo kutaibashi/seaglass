@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 /// An AI program that people talk to in a terminal.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Assistant {
     /// Claude Code.
     Claude,

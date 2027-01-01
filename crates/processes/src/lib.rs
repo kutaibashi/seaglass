@@ -13,7 +13,10 @@ use linux as system;
 #[cfg(windows)]
 use windows as system;
 
-pub use system::{Began, arguments, began, below, folder, in_terminal_of, name, parent, variable};
+pub use system::{
+    Began, all, arguments, began, below, folder, has_terminal, in_terminal_of, name, open_files,
+    parent, variable,
+};
 #[cfg(windows)]
 pub use windows::end;
 
@@ -64,6 +67,7 @@ mod tests {
         assert!(is_below(me, above) && !is_below(above, me));
         assert!(began(me).is_some());
         assert_eq!(began(me), began(me));
+        assert!(all().contains(&me) && all().contains(&above));
     }
 
     #[test]
@@ -103,5 +107,6 @@ mod tests {
         assert_eq!(folder(nobody), None);
         assert_eq!(began(nobody), None);
         assert!(below(nobody).is_empty() && in_terminal_of(nobody).is_empty());
+        assert!(open_files(nobody).is_empty() && !all().contains(&nobody));
     }
 }

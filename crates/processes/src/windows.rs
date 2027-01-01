@@ -125,6 +125,24 @@ pub fn folder(process: u32) -> Option<PathBuf> {
     Some(folder.components().collect())
 }
 
+/// The files that a process holds open. Windows doesn't tell.
+#[must_use]
+pub fn open_files(_process: u32) -> Vec<PathBuf> {
+    Vec::new()
+}
+
+/// Whether a process belongs to a terminal. Windows doesn't tell, so each does.
+#[must_use]
+pub fn has_terminal(_process: u32) -> bool {
+    true
+}
+
+/// Every process there is.
+#[must_use]
+pub fn all() -> Vec<u32> {
+    everyone(|everyone| everyone.keys().copied().collect())
+}
+
 /// The process that started another.
 #[must_use]
 pub fn parent(process: u32) -> Option<u32> {

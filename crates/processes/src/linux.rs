@@ -58,6 +58,35 @@ pub fn folder(process: u32) -> Option<PathBuf> {
     std::fs::read_link(about(process).join("cwd")).ok()
 }
 
+/// The files that a process holds open. Nothing of a process of somebody else.
+#[must_use]
+pub fn open_files(process: u32) -> Vec<PathBuf> {
+    let open = std::fs::read_dir(about(process).join("fd"));
+    let open = open.into_iter().flatten().flatten();
+    open.filter_map(|entry| std::fs::read_link(entry.path()).ok())
+        // The others are pipes and the like.
+        .filter(|file| file.is_absolute())
+        .collect()
+}
+
+/// Whether a process belongs to a terminal. One that was started apart from it,
+/// so that it goes on by itself, does not.
+#[must_use]
+pub fn has_terminal(process: u32) -> bool {
+    stat(process)
+        .and_then(|mut about| about.nth(4))
+        .is_some_and(|terminal| terminal != "0")
+}
+
+/// Every process there is.
+#[must_use]
+pub fn all() -> Vec<u32> {
+    let entries = std::fs::read_dir("/proc").into_iter().flatten().flatten();
+    entries
+        .filter_map(|entry| entry.file_name().to_str()?.parse().ok())
+        .collect()
+}
+
 /// The process that started another.
 #[must_use]
 pub fn parent(process: u32) -> Option<u32> {
@@ -86,11 +115,7 @@ pub fn began(process: u32) -> Option<Began> {
 #[must_use]
 pub fn in_terminal_of(leader: u32) -> Vec<u32> {
     let mut groups: BTreeMap<u32, u32> = BTreeMap::new();
-    for entry in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
-        let name = entry.file_name();
-        let Some(process) = name.to_str().and_then(|name| name.parse().ok()) else {
-            continue;
-        };
+    for process in all() {
         let Some(Relations {
             group, terminal, ..
         }) = relations(process)
@@ -144,5 +169,40 @@ mod tests {
         );
         assert_eq!(value(b"CODEX_HOME=\0A=b", "CODEX_HOME"), Some("".into()));
         assert_eq!(value(b"A=b", "CODEX_HOME"), None);
+    }
+
+    #[test]
+    fn the_files_a_process_holds_are_known() {
+        let me = std::process::id();
+        let path = std::env::current_exe().expect("this program");
+        assert!(!open_files(me).contains(&path));
+        let held = std::fs::File::open(&path).expect("open");
+        assert!(open_files(me).contains(&path));
+        drop(held);
+        assert!(!open_files(me).contains(&path));
+    }
+
+    #[test]
+    fn what_goes_on_by_itself_has_no_terminal() {
+        let mut apart = crate::quiet("setsid")
+            .args(["--wait", "cat"])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .expect("started");
+        let begin = std::time::Instant::now();
+        // `setsid` only starts another one if it has to.
+        let goes_apart = |process| name(process).as_deref() == Some("cat");
+        let process = loop {
+            let own = [apart.id()].into_iter().chain(below(apart.id()));
+            if let Some(process) = own.into_iter().find(|process| goes_apart(*process)) {
+                break process;
+            }
+            assert!(begin.elapsed().as_secs() < 5, "nothing came");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        };
+        assert!(!has_terminal(process));
+        drop(apart.stdin.take());
+        apart.wait().expect("gone");
     }
 }
