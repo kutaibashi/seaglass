@@ -43,11 +43,12 @@ arrows_follow_text = true
 # false also deletes, at once, what was kept so far
 keep_output = true
 
-# The computer doesn't go to sleep by itself while Claude works on a reply
+# The computer doesn't go to sleep by itself while an AI works on a reply
 stay_awake = true
 
-# Shows how much of Claude's limits is used, and when a conversation is nearly
-# full. For this, Claude Code is asked every five minutes while it runs
+# Shows how much of the limits of Claude Code, Codex and Antigravity is used, and
+# when a conversation is nearly full. For this, Claude Code and Antigravity are asked
+# every five minutes while they run
 claude_limits = true
 
 # Show which other AIs a chat called, such as Claude Code that asks Codex.

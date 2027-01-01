@@ -35,13 +35,14 @@ right click offers the rest. There, a project also gets its own Claude account, 
 While no session is open, the page shows what you can go on with: the last conversations and your projects. Typing there is a
 search. `Ctrl+Shift+1` to `9` go to the first nine sessions; hold `Ctrl+Shift` to see their numbers.
 
-Below the name of a session stands what was said there last, what Claude does right now, or what it asks you. The ring beside
+Below the name of a session stands what was said there last, what the AI does right now, or what it asks you. The ring beside
 it turns as long as it works, and the mark of the AI is grey while it rests. Press an address such as `localhost:4321` to
 open it. The settings give each session one, two or three lines (`row_lines`). Below the projects are the last conversations
-that are not open: press one to go on with it, or "All conversations" to find an older one.
+that are not open: press one to go on with it, or "All conversations" to find an older one. Once there are some with Codex or
+Antigravity among them, each has the mark of its AI.
 
 Rest the mouse on a session in the sidebar to see what it is about without going there: its whole name, your last message and
-the end of Claude's reply, or the last lines of a shell. A click on the name of a project folds its sessions away; it then says
+the end of the reply, or the last lines of a shell. A click on the name of a project folds its sessions away; it then says
 how many there are and whether one needs you. Drag the edge of the sidebar to make it wider, and double-click it to have the
 usual width again. After you closed a session, "Undo" brings it back.
 
@@ -55,24 +56,25 @@ which one; "Go there" takes you to it. If the window is out of sight, the deskto
 look stands in bold letters until you have seen it.
 
 When you come back to a session after a minute or more, a strip above it says what happened there: how it ended, how many files
-Claude changed, and its last words. It goes when you begin to type. The settings turn it off, under "Claude".
+were changed, and the last words. It goes when you begin to type. The settings turn it off, under "Claude".
 
 Closing the window stops nothing: sessions go on without it, also when it crashes, and are there again as they were when you
 open it. While Claude or a command works, the program stays without a window, so that the desktop can tell you how it ends.
 Closing a session ends it, and "Stop everything and close" in the search ends them all. Logging out ends them, too.
 
 After a restart of the computer everything is where it was, with the old output dimmed above the new prompt. A conversation
-with Claude Code waits for `Enter` to go on, in the same account and folder. Other commands are only offered. Old output is
+with Claude Code, Codex or Antigravity waits for `Enter` to go on, in the same account and folder. Other commands are only offered. Old output is
 kept for 14 days and can be turned off for each project. Closing asks first when something would stop. A closed session can
 come back, with its output, until the window closes.
 
-## While Claude works
+## While an AI works
 
 The computer does not go to sleep by itself during a reply. Below the projects stands how much of your limits is used, the
 five hours and the week, for each account in use; rest on it to see when they begin anew, click it to ask again. The head of a
 session shows how full its conversation is. From 80% on it is marked, before Claude Code shortens the conversation by
 itself. For both, the window asks Claude Code itself every five minutes while it runs. That reaches no model and costs
-nothing.
+nothing. Antigravity is asked in the same way. Codex notes its limits with each answer, so they are as old as the last one; rest
+on them to see from when they are. How full a conversation is can be seen for Claude Code and Codex.
 
 What you said to Claude stands on a band of its own, so that your place in a long conversation is easy to find.
 `Ctrl+Shift+M` lists everything you asked, the newest first; a press opens that place in the reading page.
@@ -113,14 +115,16 @@ which one you speak. Arabic is best in فصحى; a dialect gives more mistakes, 
 getting wrong go into the settings, such as `Itqan, red me = README`. It all happens on this computer: what you say is neither
 sent nor kept. It ends by itself after 30 seconds without words, and after 10 minutes in all.
 
-**Long replies:** `Ctrl+Shift+L` shows Claude's newest reply as a page beside the session: every paragraph from its own
-side, real tables, code with a copy button. `Alt+Left` and `Alt+Right` go through the replies. Links show where they lead.
+**Long replies:** `Ctrl+Shift+L` shows the newest reply of Claude Code, Codex or Antigravity as a page beside the session: every
+paragraph from its own side, real tables, code with a copy button. `Alt+Left` and `Alt+Right` go through the replies. Links show
+where they lead. With Codex and Antigravity this begins after your first message, because only then it is known which
+conversation runs there.
 
 **Plans and notes:** a Markdown file opens as such a page, too: `Ctrl` and a click on its name, or "Read a Markdown file" in
 the search. It follows the file as it changes. The pencil opens it in your editor.
 
 **What changed:** `Ctrl+Shift+G` shows the files that changed around the session, with their new and old lines, since the
-last commit or since the conversation with Claude began. Changed lines have the colours of their language. It uses Git,
+last commit or since the conversation began. Changed lines have the colours of their language. It uses Git,
 which only reads and runs nothing of the project. Click a line, or drag over several, and write what you think of them. "Put
 into the message" takes all your notes into the writing box, each with its file and lines; you read them there and send
 them. Until then they are kept, like a draft.
@@ -142,7 +146,8 @@ so `Enter` goes back. Typing finds sessions, projects, actions, settings, what w
 commands you ran, and the files of the project. `Tab` goes through these kinds. Beside the list stands what the chosen one
 is, with a button for each thing you can do:
 
-- A conversation goes on where it was, or opens only for reading.
+- A conversation goes on where it was, or opens only for reading. The mark says with which AI it was. What another AI or a
+  command asked stands below the others with the word "call", and `Enter` opens it for reading.
 - A command is put at the prompt and never run.
 - A setting changes right there.
 - A file opens in your editor, or its path goes into the message.
@@ -171,14 +176,14 @@ also with patterns, and says which other sessions have it.
 | `Ctrl+Shift+F` | Find in the session |
 | `Ctrl+Shift+E` | Write a long message to Claude |
 | `Ctrl+Shift+Space` | Type by speaking, when it is turned on: held, or pressed once and once more |
-| `Ctrl+Shift+L` | Read Claude's reply as a page |
+| `Ctrl+Shift+L` | Read the last reply as a page |
 | `Ctrl+Shift+G` | Show what changed in the files |
 | `Ctrl+Shift+A` | The calls to other AIs in this conversation |
 | `Ctrl+Shift+M` | Your messages in this conversation |
 | `Ctrl+Shift+,` | Settings |
 | `F2` in the sidebar | Rename the session |
 | `Ctrl+Shift+C` / `V` | Copy / paste |
-| `Ctrl+Shift+O` | Copy the last output, or Claude's last reply |
+| `Ctrl+Shift+O` | Copy the last output, or the last reply |
 | `Ctrl+Shift+Up` / `Down` | The command before / after |
 | `Ctrl+Shift+X` | Move the paragraph under the mouse or cursor to the other side |
 | `Ctrl` and a click | Open a link or a file; a Markdown file opens as a page |
@@ -207,7 +212,7 @@ click makes it fill the screen.
 
 `Ctrl+Shift+,` or "Settings" in the sidebar opens the panel, in groups and with a search of its own: language, day or night,
 the colour of the glass (smoke, blue or teal), text size, fonts, the space between lines, the colours of sessions (also
-those of Konsole), solid panels, alerts, staying awake, Claude's limits, calls to other AIs, sessions that go on, how many lines are kept, saved
+those of Konsole), solid panels, alerts, staying awake, the limits, calls to other AIs, sessions that go on, how many lines are kept, saved
 output and every shortcut. Everything counts at once.
 
 **New to terminals** helps people who have not used one before. The first start asks once and turns on what fits:

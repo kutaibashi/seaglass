@@ -4,6 +4,18 @@ What is new in each version, for people who use Seaglass.
 
 ## Next
 
+**Conversations with Codex and Antigravity**
+
+- They are known like those with Claude Code. The sidebar shows the title and what was said last, `Ctrl+Shift+L` opens the
+  reply as a page, `Ctrl+Shift+M` lists what you asked, `Ctrl+Shift+O` copies the last reply, and `Ctrl+Shift+G` shows what
+  changed since the conversation began. All of it is there once you have sent a message.
+- After a restart, `Enter` goes on with them, as with Claude.
+- The search finds what was said in them, and "Earlier" lists them. What another AI or a command asked stands below your own
+  conversations, with the word "call", and opens as a page.
+- Their limits stand below the projects. Those of Codex are as old as its last answer, and say so. For Codex you also see how
+  full the conversation is.
+- The box for long messages and the answers to press are still for Claude Code only.
+
 **When Claude asks other AIs**
 
 - When Claude Code runs Codex, Antigravity or another Claude, often in the background, you see it: the mark of each stands at

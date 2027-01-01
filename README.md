@@ -121,8 +121,8 @@ Arabic](docs/arabic.md) has the exact rules, which may also help people who work
 
 Each session shows the icon of the AI that works in it, the account it uses and its state. When one of them needs an answer
 while you are looking elsewhere, the bar at the top turns amber, and a click takes you there. Seaglass recognises Claude Code,
-Codex, Antigravity, Gemini, Copilot, OpenCode, Cursor and Qwen. Claude Code has the most support, because Seaglass can also
-read its conversations; the others show what they report to the terminal.
+Codex, Antigravity, Gemini, Copilot, OpenCode, Cursor and Qwen. It can also read the conversations of Claude Code, Codex and
+Antigravity; the others show what they report to the terminal.
 
 ### Type by speaking
 
@@ -256,7 +256,7 @@ All of it is optional. The first start asks what you came for and turns on what 
 - Sessions go on when the window closes or crashes
 - Projects, sessions, places, names, drafts and the window come back after a restart
 - Old output stands dimmed above the new prompt, for 14 days; it can be turned off for a project
-- A conversation with Claude goes on with `Enter`, in its account and folder
+- A conversation with Claude, Codex or Antigravity goes on with `Enter`, in its account and folder
 - Other commands are offered again and never run by themselves
 - Closing asks when something would stop, and names it
 - Everything can be stopped at once
@@ -285,6 +285,20 @@ All of it is optional. The first start asks what you came for and turns on what 
 - Old conversations are found, read, and continued in their folder and account
 - The answers below a question as rows to press *(optional)*
 - It runs the real Claude Code, and never changes its files, its settings or its login
+
+</details>
+
+<details open>
+<summary><b>Codex and Antigravity</b></summary>
+
+- The title of the conversation and what was said last, in the sidebar
+- Replies as a page (`Ctrl+Shift+L`), and the last one copied (`Ctrl+Shift+O`)
+- A list of everything you asked (`Ctrl+Shift+M`)
+- What changed in the files since the conversation began (`Ctrl+Shift+G`)
+- How much of the limits is used; for Codex also how full the conversation is
+- Old conversations are found, read and continued
+- The computer stays awake during a reply
+- It runs the real programs, and never changes their files, their settings or their login
 
 </details>
 
@@ -385,7 +399,7 @@ All of it is optional. The first start asks what you came for and turns on what 
 What Seaglass saves stays on your computer, readable only by you, in `~/.local/share/seaglass`
 (`%LOCALAPPDATA%\seaglass` on Windows). Once a day it asks GitHub
 whether there is a newer version. GitHub sees your internet address then, as with any page you open, and nothing about you or
-your sessions. One switch turns that off, and nothing is ever installed by itself. Seaglass reports nothing. It reads what Claude Code, Codex and Antigravity save about their conversations, and never changes it. Claude Code itself is asked how much of your limits is used, which can be turned off. Speech is understood on
+your sessions. One switch turns that off, and nothing is ever installed by itself. Seaglass reports nothing. It reads what Claude Code, Codex and Antigravity save about their conversations, and never changes it. Claude Code and Antigravity themselves are asked how much of your limits is used, which can be turned off. Speech is understood on
 your computer and never saved, and the microphone is on only from your press until you end it. The helper is the only
 part that sends text anywhere, and only after you turned it on and pressed send.
 
@@ -424,9 +438,11 @@ step makes an `.rpm`. On Arch, `makepkg -si` with [PKGBUILD](packaging/arch/PKGB
 - The Windows version is built and tested on Windows Server 2025, and has been used on Windows 11 only for a short time. The clear glass
   needs Windows 11 22H2 or newer. Windows 10 has not been tried.
 - Prompts and commands are recognised in Bash, and in PowerShell on Windows. Zsh and Fish run, without the features that need this.
-- Codex and the other AI programs show what they report to the terminal. Their states were tested with stand-ins, not with every
-  real program. The reading page, the writing box and the limits are for
-  Claude Code.
+- The writing box and the answers to press are for Claude Code. Gemini, Copilot, OpenCode, Cursor and Qwen only show what they
+  report to the terminal, and that was tested with stand-ins.
+- Conversations with Codex and Antigravity were tried with Codex 0.180 and Antigravity 1.6 on Linux. Both may change how they save
+  them. Which one runs in a session is known after your first message; where it is not certain, Seaglass shows none. Codex in a
+  folder of its own (`CODEX_HOME`) is known in its session, but the search does not look there.
 - Calls to other AIs are found by looking at running programs every two seconds. Shorter ones, and those made while Seaglass was
   closed, are looked for in what the programs saved, and only counted where it is certain who made them. So the numbers can be
   too low. A helper that stays and works for several conversations is only counted for what it is asked right after its start.
